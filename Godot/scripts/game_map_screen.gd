@@ -209,9 +209,13 @@ func _add_map_right_rail(parent: Control) -> void:
 	ap_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if not auto_unlocked:
 		ap_icon.modulate = Color(0.4, 0.4, 0.4, 0.5)
+		var lock_badge := g._label("🔒", 9, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		lock_badge.position = Vector2(26, 2)
+		lock_badge.size = Vector2(18, 14)
+		lock_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		auto_push_btn.add_child(lock_badge)
 	auto_push_btn.add_child(ap_icon)
-	var ap_label_text: String = ("🔒" + g.t("ui.auto_battle")) if not auto_unlocked else g.t("ui.auto_battle")
-	var ap_lbl := g._label(ap_label_text, 9, g.MUTED if not auto_unlocked else (g.GOLD if g.auto_battle_active else g.TEXT), HORIZONTAL_ALIGNMENT_CENTER)
+	var ap_lbl := g._label(g.t("ui.auto_battle"), 9, g.MUTED if not auto_unlocked else (g.GOLD if g.auto_battle_active else g.TEXT), HORIZONTAL_ALIGNMENT_CENTER)
 	ap_lbl.position = Vector2(0, 30)
 	ap_lbl.size = Vector2(46, 14)
 	ap_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE

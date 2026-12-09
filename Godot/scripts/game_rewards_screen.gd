@@ -667,7 +667,14 @@ func show_reward_details() -> void:
 	spoils.alignment = BoxContainer.ALIGNMENT_CENTER
 	spoils.add_theme_constant_override("separation", 14)
 	page.add_child(spoils)
-	spoils.add_child(g._label(g.tf("ui.reward_gold_line", int(g.pending_rewards.get("gold", 0))), 15, g.GOLD))
+	var gold_amt: int = int(g.pending_rewards.get("gold", 0))
+	var gold_row := HBoxContainer.new()
+	gold_row.name = "RewardGoldRow"
+	gold_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	gold_row.add_theme_constant_override("separation", 5)
+	gold_row.add_child(g._currency_icon("gold", 16))
+	gold_row.add_child(g._label(g.tf("ui.reward_gold_line", gold_amt), 15, g.GOLD))
+	spoils.add_child(gold_row)
 	var s_bonus: int = int(g.pending_rewards.get("streak_bonus_gold", 0))
 	if s_bonus > 0:
 		var streak_pill := g._label("🔥 " + g.t("ui.win_streak_bonus") + " (+%d)" % s_bonus, 12, Color("ffa94d"))
@@ -892,7 +899,7 @@ func _reward_card_row(card: Dictionary) -> Control:
 		right.add_child(g._label(g.t("ui.card_synergy_badge"), 10, Color("6ee7b7")))
 
 	right.add_child(g._label(g.content.text(card.nameKey, g.lang), 14, Color("fff2b2") if is_cap else g.TEXT))
-	right.add_child(g._label("%s · %s · %s" % [g.t("kind.%s" % card.get("kind", "Skill")), g.t("element.%s" % card.get("element", "spirit")), card.rarity], 9, g.GOLD))
+	right.add_child(g._label("%s · %s · %s" % [g.t("kind.%s" % card.get("kind", "Skill")), g.t("element.%s" % card.get("element", "spirit")), g.t("rarity.%s" % str(card.get("rarity", "Common")))], 9, g.GOLD))
 	var desc := g._label(g._card_description(card), 10, Color("cfe3e0"), HORIZONTAL_ALIGNMENT_LEFT, true)
 	desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.add_child(desc)

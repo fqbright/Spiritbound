@@ -89,9 +89,27 @@ func _containment_breach(c: Control) -> Dictionary:
 		if p is Control:
 			var pc: Control = p
 			if pc.visible and pc.size.x > 1.0 and pc.size.y > 1.0 and pc.clip_contents:
-				var pr: Rect2 = _rect_of(pc)
-				var cx: float = maxf(maxf(pr.position.x - r.position.x, r.end.x - pr.end.x), 0.0)
-				var cy: float = maxf(maxf(pr.position.y - r.position.y, r.end.y - pr.end.y), 0.0)
+				# Transform c's 4 local corners into pc's local coordinate space so a shared
+				# rotation (such as fanned HandCards in battle) does not produce an expanded
+				# world-space AABB false positive against pc's unrotated rect.
+				var xform: Transform2D = pc.get_global_transform_with_canvas().affine_inverse() * c.get_global_transform_with_canvas()
+				var corners: Array[Vector2] = [
+					xform * Vector2.ZERO,
+					xform * Vector2(c.size.x, 0.0),
+					xform * Vector2(0.0, c.size.y),
+					xform * c.size,
+				]
+				var min_x: float = corners[0].x
+				var max_x: float = corners[0].x
+				var min_y: float = corners[0].y
+				var max_y: float = corners[0].y
+				for pt: Vector2 in corners:
+					min_x = minf(min_x, pt.x)
+					max_x = maxf(max_x, pt.x)
+					min_y = minf(min_y, pt.y)
+					max_y = maxf(max_y, pt.y)
+				var cx: float = maxf(maxf(-min_x, max_x - pc.size.x), 0.0)
+				var cy: float = maxf(maxf(-min_y, max_y - pc.size.y), 0.0)
 				if cx > 1.0 or cy > 1.0:
 					return {
 						"kind": "clipped",
@@ -132,29 +150,36 @@ func _rect_to_a(r: Rect2) -> Array:
 func _font_size_of(c: Control) -> int:
 	return c.get_theme_font_size("font_size")
 
-## True when the control's own text is wider than the control and the control is configured to
-## hide that fact (clip_text or an overrun/trim setting) — i.e. the player sees "…" or a cut-off
-## word rather than the string the code intended to show.
+## True when the control's own single-line text is wider than the control's available content
+## width (accounting for Button stylebox margins) — catching both silent `clip_text` truncation
+## and controls forced narrower than their label. Intentionally autowrapping Labels are skipped.
 func _truncates_text(c: Control) -> bool:
 	var txt: String = _label_of(c)
-	if txt == "":
+	if txt.strip_edges() == "":
 		return false
-	var hides: bool = false
 	if c is Label:
 		var l: Label = c
-		hides = l.clip_text or l.text_overrun_behavior != TextServer.OVERRUN_NO_TRIMMING
+		if l.autowrap_mode != TextServer.AUTOWRAP_OFF:
+			return false
 	elif c is Button:
-		hides = (c as Button).clip_text
+		pass
 	elif c is RichTextLabel:
 		return false
-	if not hides:
+	else:
 		return false
 	var f: Font = c.get_theme_font("font")
 	if f == null:
 		return false
 	var fs: int = _font_size_of(c)
-	var need: float = f.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-	return need > c.size.x + 1.0
+	var avail_w: float = c.size.x
+	if c is Button:
+		var sb: StyleBox = (c as Button).get_theme_stylebox("normal")
+		if sb != null:
+			avail_w = maxf(0.0, avail_w - maxf(0.0, sb.get_margin(SIDE_LEFT)) - maxf(0.0, sb.get_margin(SIDE_RIGHT)))
+	var need: float = 0.0
+	for line: String in txt.split("\n"):
+		need = maxf(need, f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+	return need > avail_w + 1.0
 
 ## Emoji and standalone symbol glyphs are excluded from contrast measurement, deliberately.
 ## They are drawn by the system colour-emoji font, not by this theme's font — a "🧪" or "🔒" is a
@@ -319,7 +344,7 @@ func _is_large_text(c: Control) -> bool:
 
 # ---------------------------------------------------------------- one screen
 
-func _audit_screen(game: Control, name: String) -> void:
+func _audit_screen(game: Control, name: String, lang_code: String) -> void:
 	for _i: int in 4:
 		await process_frame
 	# Freeze ambient motion and settle entrance fades so the sampled frame matches the settled layout.
@@ -336,10 +361,14 @@ func _audit_screen(game: Control, name: String) -> void:
 	for t in game.get_tree().get_processed_tweens():
 		if t and t.is_valid():
 			t.pause()
-	RenderingServer.force_draw(true)
-	await process_frame
-	_img = root.get_texture().get_image()
-	_img_scale = float(_img.get_width()) / float(root.size.x) if _img != null else 1.0
+	if DisplayServer.get_name() != "headless":
+		RenderingServer.force_draw(true)
+		await process_frame
+		_img = root.get_texture().get_image()
+		_img_scale = float(_img.get_width()) / float(root.size.x) if _img != null else 1.0
+	else:
+		_img = null
+		_img_scale = 1.0
 
 	var touch: Array[Dictionary] = []
 	var overflow: Array[Dictionary] = []
@@ -392,6 +421,7 @@ func _audit_screen(game: Control, name: String) -> void:
 
 	_screens.append({
 		"screen": name,
+		"lang": lang_code,
 		"rendered": _img != null,
 		"touch_violations": touch,
 		"overflow": overflow,
@@ -440,8 +470,8 @@ func _report_and_quit(status: int) -> void:
 		total_trunc += tr.size()
 		for e: Dictionary in s["font_sizes"]:
 			font_hist[int(e["size"])] = int(font_hist.get(int(e["size"]), 0)) + 1
-		print("%-26s touch<44:%-3d (enabled %-3d, wired %-3d) clipped:%-3d contrast:%-3d truncated:%-3d" % [
-			s["screen"], t.size(), live, wired, o.size(), c.size(), tr.size(),
+		print("%-26s [%7s] touch<44:%-3d (enabled %-3d, wired %-3d) clipped:%-3d contrast:%-3d truncated:%-3d" % [
+			s["screen"], str(s.get("lang", "")), t.size(), live, wired, o.size(), c.size(), tr.size(),
 		])
 		for e: Dictionary in t:
 			smallest.append({"screen": s["screen"], "d": e})
@@ -490,65 +520,80 @@ func _run() -> void:
 	root.add_child(game)
 	await process_frame
 
-	# Same deterministic profile as visual_snapshots.gd, minus the screenshot writing — the two
-	# must agree on what state each screen is audited in, or the numbers describe a screen no
-	# player ever sees.
-	game.profile = SpiritSave.defaults(game.content)
-	game.profile.gold = 420
-	game.profile.spirit_jade = 85
-	game.profile.currencies = {"gold": 420, "spirit_jade": 85, "trial_token": 60, "abyss_shard": 15}
-	game.profile.stamina = {"current": 85, "max": 100, "last_regen_time": 1700000000}
-	game.profile.daily_reset_at = 1700086400
-	game.profile.weekly_reset_at = 1700600000
-	game.profile.tutorial_seen = true
-	game.profile.tutorials_seen = {"shop_overview": true, "deck_synergies": true, "card_exchange": true}
-	game.lang = "zh-Hans"
-	game.test_day_override = 20000
-	await process_frame
+	var langs: Array[String] = ["zh-Hans", "en"]
+	var cli_args: PackedStringArray = OS.get_cmdline_user_args()
+	if cli_args.is_empty():
+		cli_args = OS.get_cmdline_args()
+	for i: int in cli_args.size():
+		if cli_args[i] == "--lang" and i + 1 < cli_args.size():
+			langs = [cli_args[i + 1]]
+		elif cli_args[i] == "--all-langs":
+			langs = ["zh-Hans", "en"]
 
-	game.show_map()
-	await _audit_screen(game, "01_map_screen")
+	for lang_code: String in langs:
+		# Same deterministic profile as visual_snapshots.gd, minus the screenshot writing — the two
+		# must agree on what state each screen is audited in, or the numbers describe a screen no
+		# player ever sees.
+		game.profile = SpiritSave.defaults(game.content)
+		game.profile.gold = 420
+		game.profile.spirit_jade = 85
+		game.profile.currencies = {"gold": 420, "spirit_jade": 85, "trial_token": 60, "abyss_shard": 15}
+		game.profile.stamina = {"current": 85, "max": 100, "last_regen_time": 1700000000}
+		game.profile.daily_reset_at = 1700086400
+		game.profile.weekly_reset_at = 1700600000
+		game.profile.tutorial_seen = true
+		game.profile.tutorials_seen = {"shop_overview": true, "deck_synergies": true, "card_exchange": true}
+		game.lang = lang_code
+		game.profile.language = lang_code
+		game.camp_tab = "character"
+		game.shop_tab = "curated"
+		game.test_day_override = 20000
+		await process_frame
 
-	game.begin_battle(0)
-	await process_frame
-	if game.combat.state.enemies.size() > 1:
-		game.combat.state.enemies.resize(1)
-	game.combat.state.hand = [
-		{"uid": 90001, "card_id": "strike"},
-		{"uid": 90002, "card_id": "ward"},
-		{"uid": 90003, "card_id": "strike"},
-		{"uid": 90004, "card_id": "ward"},
-		{"uid": 90005, "card_id": "strike"},
-	]
-	game.show_battle()
-	await _audit_screen(game, "02_battle_screen")
+		game.show_map()
+		await _audit_screen(game, "01_map_screen", lang_code)
 
-	game._grant_stage_rewards()
-	game.show_reward_details()
-	await _audit_screen(game, "03_rewards_screen")
+		game.begin_battle(0)
+		await process_frame
+		if game.combat.state.enemies.size() > 1:
+			game.combat.state.enemies.resize(1)
+		game.combat.state.hand = [
+			{"uid": 90001, "card_id": "strike"},
+			{"uid": 90002, "card_id": "ward"},
+			{"uid": 90003, "card_id": "strike"},
+			{"uid": 90004, "card_id": "ward"},
+			{"uid": 90005, "card_id": "strike"},
+		]
+		game.show_battle()
+		await _audit_screen(game, "02_battle_screen", lang_code)
 
-	game.show_shop()
-	await _audit_screen(game, "04_shop_screen")
+		game._grant_stage_rewards()
+		game.show_reward_details()
+		await _audit_screen(game, "03_rewards_screen", lang_code)
 
-	game.show_deck()
-	await _audit_screen(game, "05_deck_screen")
+		game.show_shop()
+		await _audit_screen(game, "04_shop_screen", lang_code)
 
-	game.show_camp()
-	await _audit_screen(game, "06_camp_screen")
+		game.show_deck()
+		await _audit_screen(game, "05_deck_screen", lang_code)
 
-	game.show_map()
-	await process_frame
-	game.show_treasury_inspector()
-	await _audit_screen(game, "07_treasury_inspector")
+		game.camp_tab = "character"
+		game.show_camp()
+		await _audit_screen(game, "06_camp_screen", lang_code)
 
-	game.compendium_tab = "codex"
-	game.show_compendium()
-	await _audit_screen(game, "08_codex_screen")
+		game.show_map()
+		await process_frame
+		game.show_treasury_inspector()
+		await _audit_screen(game, "07_treasury_inspector", lang_code)
 
-	game.profile.unlocked = 20
-	game.profile.difficulty = 1
-	game.camp_tab = "challenges"
-	game.show_challenges()
-	await _audit_screen(game, "09_challenges_screen")
+		game.compendium_tab = "codex"
+		game.show_compendium()
+		await _audit_screen(game, "08_codex_screen", lang_code)
+
+		game.profile.unlocked = 20
+		game.profile.difficulty = 1
+		game.camp_tab = "challenges"
+		game.show_challenges()
+		await _audit_screen(game, "09_challenges_screen", lang_code)
 
 	_report_and_quit(0)

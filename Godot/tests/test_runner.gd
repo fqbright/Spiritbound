@@ -2421,6 +2421,36 @@ func run() -> void:
 	check(int(pre_boss.get("unlocked", 0)) < SpiritRate.FIRST_GREAT_BOSS_STAGE,
 		"a fresh profile has not reached the first Great Boss, so the ask has not been earned yet")
 
+	# Milestone #003: UI_TEXT bilingual localization hygiene & deterministic countdown
+	for m3_key in [
+		"ui.account_guest_name",
+		"ui.hero_switch_confirm_title",
+		"ui.hero_switch_confirm_body",
+		"ui.reward_gold_line",
+		"ui.shop_restock_btn",
+	]:
+		var m3_entry: Dictionary = SpiritContent.UI_TEXT.get(m3_key, {})
+		var zh_val: String = str(m3_entry.get("zh-Hans", "")).strip_edges()
+		var en_val: String = str(m3_entry.get("en", "")).strip_edges()
+		check(not zh_val.is_empty() and not en_val.is_empty(),
+			"Milestone #003 UI_TEXT key '%s' exists in both zh-Hans and en" % m3_key)
+		check(not ("◆" in zh_val) and not ("◆" in en_val) and not ("🪙" in zh_val) and not ("🪙" in en_val),
+			"Milestone #003 UI_TEXT key '%s' contains no ◆ or 🪙 glyphs" % m3_key)
+
+	var m3_game := SpiritGame.new()
+	m3_game.test_day_override = 20000
+	var expected_midday: int = 20000 * SpiritGame.DAY_SECONDS + 12 * 3600
+	check(m3_game._now_unix() == expected_midday,
+		"SpiritGame._now_unix() returns deterministic midday (%d) when test_day_override = 20000" % expected_midday)
+	var reset_at_20000: int = m3_game._shop_deck_screen._shop_reset_at()
+	m3_game.lang = "zh-Hans"
+	check(m3_game._format_countdown(reset_at_20000) == "12时00分",
+		"CampScreen._format_countdown() returns deterministic '12时00分' in zh-Hans (got '%s')" % m3_game._format_countdown(reset_at_20000))
+	m3_game.lang = "en"
+	check(m3_game._format_countdown(reset_at_20000) == "12h00m",
+		"CampScreen._format_countdown() returns deterministic '12h00m' in en (got '%s')" % m3_game._format_countdown(reset_at_20000))
+	m3_game.free()
+
 	print("SPIRITBOUND TESTS: %d checks, %d failures" % [checks,failures])
 	quit(1 if failures else 0)
 

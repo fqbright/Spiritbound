@@ -331,7 +331,13 @@ func show_battle() -> void:
 	var top := HBoxContainer.new(); top.custom_minimum_size.y = 32
 	top.add_theme_constant_override("separation", 6)
 
-	var stage_lbl := g._label("%d-%d  %s" % [encounter.chapter, encounter.level, g._current_stage_label()], 12, g.JADE)
+	var stage_text: String = "%d-%d  %s" % [encounter.chapter, encounter.level, g._current_stage_label()]
+	var stage_fs: int = 12
+	if g.font_cjk:
+		while stage_fs > 9 and g.font_cjk.get_string_size(stage_text, HORIZONTAL_ALIGNMENT_LEFT, -1, stage_fs).x > 134.0:
+			stage_fs -= 1
+	var stage_lbl := g._label(stage_text, stage_fs, g.JADE)
+	stage_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stage_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	stage_lbl.clip_text = true
 	stage_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -341,10 +347,6 @@ func show_battle() -> void:
 	var turn_lbl := g._label("· " + g.tf("ui.turn_n", g.combat.state.turn), 11, g.GOLD)
 	turn_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top.add_child(turn_lbl)
-
-	var spacer := Control.new()
-	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(spacer)
 
 	var max_speed: float = g.get_max_allowed_speed()
 	var speed_unlocked: bool = max_speed >= 2.0 or g.battle_speed > 1.0
