@@ -4555,7 +4555,15 @@ const UI_TEXT = {
 	"element.short.void": {"zh-Hans":"虚", "en":"VOD"},
 	"element.short.wood": {"zh-Hans":"木", "en":"WOD"},
 	"element.short.earth": {"zh-Hans":"土", "en":"ERT"},
-	"element.short.celestial": {"zh-Hans":"天", "en":"CEL"}
+	"element.short.celestial": {"zh-Hans":"天", "en":"CEL"},
+	"ui.deck_import_unowned_toast": {"zh-Hans":"牌组包含未拥有或数量不足的卡牌，无法导入！", "en":"Deck contains unowned cards or too many copies!"},
+	"ui.deck_import_curse_blocked": {"zh-Hans":"牌组代码不能包含诅咒卡牌！", "en":"Deck code cannot contain Curse cards!"},
+	"ui.combat_player_burn_toast": {"zh-Hans":"灼烧 −%d", "en":"Burn −%d"},
+	"ui.combat_player_poison_toast": {"zh-Hans":"剧毒 −%d", "en":"Poison −%d"},
+	"ui.combat_float_poison_fmt": {"zh-Hans":"剧毒 +%d", "en":"POISON +%d"},
+	"ui.combat_poison_on_hit_toast": {"zh-Hans":"染毒：附加 %d 层剧毒！", "en":"Venom Strike: +%d Poison!"},
+	"ui.log_player_poison_fmt": {"zh-Hans":"剧毒造成 %d 点伤害", "en":"Poison dealt %d damage"},
+	"ui.auth_provider_disabled_fmt": {"zh-Hans":"暂未开启 %s 登录服务，请稍后再试或使用其他方式登录。", "en":"%s sign-in is currently unavailable. Please try again later or use another sign-in method."}
 }
 
 static func load_game_font() -> Font:

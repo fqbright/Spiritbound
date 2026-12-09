@@ -89,7 +89,7 @@ func show_deck_purge(return_callback: Callable, cost := 0, on_done := Callable()
 				if dust_bonus > 0:
 					g.profile.spirit_dust = int(g.profile.get("spirit_dust", 0)) + dust_bonus
 				g.profile["purged_cards_count"] = int(g.profile.get("purged_cards_count", 0)) + 1
-				g._deck_entry_snapshot = g.profile.deck.duplicate()
+				g._reconcile_all_deck_presets()
 				SpiritSave.write(g.profile)
 				g._haptic("heavy")
 				var rep_card: Dictionary = g.content.card(replacement_id)
@@ -118,7 +118,7 @@ func show_deck_purge(return_callback: Callable, cost := 0, on_done := Callable()
 						if owned_n <= in_deck_n:
 							continue
 						var cand: Dictionary = g.content.card(cid)
-						if cand.is_empty():
+						if cand.is_empty() or str(cand.get("rarity", "")) == "Curse":
 							continue
 						var sc: float = _card_build_score(cand)
 						if cid != str(card.id):
@@ -136,7 +136,7 @@ func show_deck_purge(return_callback: Callable, cost := 0, on_done := Callable()
 				if dust_bonus > 0:
 					g.profile.spirit_dust = int(g.profile.get("spirit_dust", 0)) + dust_bonus
 				g.profile["purged_cards_count"] = int(g.profile.get("purged_cards_count", 0)) + 1
-				g._deck_entry_snapshot = g.profile.deck.duplicate()
+				g._reconcile_all_deck_presets()
 				SpiritSave.write(g.profile)
 				g._haptic("heavy")
 				if dust_bonus > 0:
@@ -1023,9 +1023,7 @@ func _build_shop_exchange(page: VBoxContainer) -> void:
 								else:
 									g.profile.collection["strike"] = int(g.profile.collection.get("strike", 0)) + 1
 									g.profile.deck[idx] = "strike"
-						if g.profile.get("deck_presets") is Dictionary:
-							g.profile.deck_presets[str(g.profile.get("active_deck_preset", 1))] = g.profile.deck.duplicate()
-						g._deck_entry_snapshot = g.profile.deck.duplicate()
+						g._reconcile_all_deck_presets()
 						SpiritSave.write(g.profile)
 						g._haptic("tap")
 						g._toast(g.tf("ui.recycle_success_toast", dust_val), g.JADE)
@@ -1892,16 +1890,20 @@ func show_deck() -> void:
 			var btn_label: String = preset_name
 			var target_slot: int = slot_idx
 			var on_slot_select := func():
-				if not g.profile.get("deck_presets") is Dictionary:
+				if not (g.profile.get("deck_presets") is Dictionary):
 					g.profile.deck_presets = {}
-				g.profile.deck_presets[str(g.profile.get("active_deck_preset", 1))] = g.profile.deck.duplicate()
+				var old_slot_key: String = str(int(g.profile.get("active_deck_preset", 1)))
+				var outgoing_raw: Variant = g.profile.get("deck", [])
+				var outgoing_deck: Array = _reconcile_deck_against_collection(outgoing_raw if outgoing_raw is Array else [])
+				g.profile.deck_presets[old_slot_key] = outgoing_deck.duplicate()
 				g.profile.active_deck_preset = target_slot
-				if g.profile.deck_presets.has(str(target_slot)):
-					var loaded_deck: Array = g.profile.deck_presets[str(target_slot)]
-					if loaded_deck.size() >= 12:
-						g.profile.deck = loaded_deck.duplicate()
-				if g.profile.deck.size() == 25:
-					g._deck_entry_snapshot = g.profile.deck.duplicate()
+				var target_key: String = str(target_slot)
+				var loaded_raw: Variant = g.profile.deck_presets.get(target_key, outgoing_deck)
+				var loaded_deck: Array = loaded_raw if loaded_raw is Array else outgoing_deck
+				var clean_target: Array = _reconcile_deck_against_collection(loaded_deck)
+				g.profile.deck = clean_target
+				g.profile.deck_presets[target_key] = clean_target.duplicate()
+				g._deck_entry_snapshot = g.profile.deck.duplicate()
 				SpiritSave.write(g.profile)
 				g._toast("%s" % btn_label, g.GOLD)
 				show_deck()
@@ -2281,7 +2283,7 @@ func _show_import_deck_dialog() -> void:
 	head.add_child(close_btn)
 	list.add_child(head)
 
-	list.add_child(g._label(g.t("ui.deck_code_import_desc") if g.content.UI_TEXT.has("ui.deck_code_import_desc") else "Paste deck share code below:", 10, g.MUTED))
+	list.add_child(g._label(g.t("ui.deck_code_import_desc"), 10, g.MUTED))
 
 	var code_input := LineEdit.new()
 	code_input.name = "DeckCodeInput"
@@ -2321,15 +2323,23 @@ func _show_import_deck_dialog() -> void:
 			g._toast(g.t("ui.deck_invalid_toast"), g.EMBER)
 			return
 		var counts: Dictionary = {}
+		var clean_deck: Array = []
 		for cid in imported_cards:
 			var card_id := str(cid)
-			if g.content.card(card_id).is_empty():
+			var card_def: Dictionary = g.content.card(card_id)
+			if card_def.is_empty():
 				g._toast(g.t("ui.deck_invalid_toast"), g.EMBER)
+				return
+			if str(card_def.get("rarity", "")) == "Curse":
+				g._toast(g.t("ui.deck_import_curse_blocked"), g.EMBER)
 				return
 			counts[card_id] = int(counts.get(card_id, 0)) + 1
 			if int(counts[card_id]) > int(g.profile.collection.get(card_id, 0)):
-				g.profile.collection[card_id] = int(counts[card_id])
-		g.profile.deck = imported_cards
+				g._toast(g.t("ui.deck_import_unowned_toast"), g.EMBER)
+				return
+			clean_deck.append(card_id)
+		g.profile.deck = clean_deck
+		_sync_active_deck_preset()
 		g._deck_entry_snapshot = g.profile.deck.duplicate()
 		SpiritSave.write(g.profile)
 		modal.queue_free()
@@ -2655,10 +2665,75 @@ func _toggle_foil_reforge(card: Dictionary) -> void:
 	g._toast(g.t("ui.foil_inscribed_tag") + " ✦ " + g.content.text(card.nameKey, g.lang), Color("ffd700"))
 	show_deck()
 
+func _sync_active_deck_preset() -> void:
+	if not (g.profile.get("deck_presets") is Dictionary):
+		g.profile.deck_presets = {}
+	g.profile.deck_presets[str(int(g.profile.get("active_deck_preset", 1)))] = g.profile.deck.duplicate()
+
+func _reconcile_deck_against_collection(deck_in: Array) -> Array:
+	var sanitized: Array = []
+	var used_counts: Dictionary = {}
+	for raw_cid in deck_in:
+		if sanitized.size() >= 25:
+			break
+		var cid: String = str(raw_cid)
+		if cid.is_empty():
+			continue
+		var card_def: Dictionary = g.content.card(cid)
+		if card_def.is_empty() or str(card_def.get("rarity", "")) == "Curse":
+			continue
+		var owned_n: int = int(g.profile.collection.get(cid, 0))
+		var used_n: int = int(used_counts.get(cid, 0))
+		if used_n >= owned_n:
+			continue
+		sanitized.append(cid)
+		used_counts[cid] = used_n + 1
+	while sanitized.size() < 25:
+		var best_id: String = ""
+		var best_score: float = -INF
+		for raw_key in g.profile.collection.keys():
+			var cid: String = str(raw_key)
+			var owned_n: int = int(g.profile.collection.get(cid, 0))
+			if owned_n <= int(used_counts.get(cid, 0)):
+				continue
+			var cand: Dictionary = g.content.card(cid)
+			if cand.is_empty() or str(cand.get("rarity", "")) == "Curse":
+				continue
+			var sc: float = _card_build_score(cand)
+			if sc > best_score:
+				best_score = sc
+				best_id = cid
+		if not best_id.is_empty():
+			sanitized.append(best_id)
+			used_counts[best_id] = int(used_counts.get(best_id, 0)) + 1
+		else:
+			g.profile.collection["strike"] = int(g.profile.collection.get("strike", 0)) + 1
+			sanitized.append("strike")
+			used_counts["strike"] = int(used_counts.get("strike", 0)) + 1
+	return sanitized
+
+func _reconcile_all_deck_presets() -> void:
+	if not (g.profile.get("deck_presets") is Dictionary):
+		g.profile.deck_presets = {}
+	var active_key: String = str(int(g.profile.get("active_deck_preset", 1)))
+	var current_raw: Variant = g.profile.get("deck", [])
+	var clean_active: Array = _reconcile_deck_against_collection(current_raw if current_raw is Array else [])
+	g.profile.deck = clean_active
+	g.profile.deck_presets[active_key] = clean_active.duplicate()
+	for slot_key_raw in g.profile.deck_presets.keys():
+		var slot_key: String = str(slot_key_raw)
+		if slot_key == active_key:
+			continue
+		var slot_raw: Variant = g.profile.deck_presets.get(slot_key, [])
+		var slot_deck: Array = slot_raw if slot_raw is Array else []
+		g.profile.deck_presets[slot_key] = _reconcile_deck_against_collection(slot_deck)
+	g._deck_entry_snapshot = g.profile.deck.duplicate()
+
 func _confirm_deck() -> void:
 	if g.profile.deck.size() != 25:
 		g._toast(g.tf("ui.deck_sub", g.profile.deck.size()))
 		return
+	_sync_active_deck_preset()
 	g._deck_entry_snapshot = g.profile.deck.duplicate()
 	SpiritSave.write(g.profile)
 	g.show_map()
@@ -2669,7 +2744,8 @@ func _is_valid_deck_snapshot(snapshot: Array) -> bool:
 	var counts: Dictionary = {}
 	for cid in snapshot:
 		var card_id: String = str(cid)
-		if g.content.card(card_id).is_empty():
+		var card_def: Dictionary = g.content.card(card_id)
+		if card_def.is_empty() or str(card_def.get("rarity", "")) == "Curse":
 			return false
 		counts[card_id] = int(counts.get(card_id, 0)) + 1
 		if int(counts[card_id]) > int(g.profile.collection.get(card_id, 0)):
@@ -2678,6 +2754,7 @@ func _is_valid_deck_snapshot(snapshot: Array) -> bool:
 
 func _exit_deck() -> void:
 	if g.profile.deck.size() == 25:
+		_sync_active_deck_preset()
 		g._deck_entry_snapshot = g.profile.deck.duplicate()
 		SpiritSave.write(g.profile)
 		g.show_map()
@@ -2688,6 +2765,7 @@ func _exit_deck() -> void:
 		var rebuilt: Array = _compute_auto_build_deck()
 		if rebuilt.size() == 25:
 			g.profile.deck = rebuilt
+	_sync_active_deck_preset()
 	g._deck_entry_snapshot = g.profile.deck.duplicate()
 	SpiritSave.write(g.profile)
 	g.show_map()
@@ -2749,6 +2827,8 @@ func _card_build_score(card: Dictionary) -> float:
 func _compute_auto_build_deck() -> Array:
 	var pool: Array = []
 	for card in g.content.cards:
+		if str(card.get("rarity", "")) == "Curse":
+			continue
 		for i in int(g.profile.collection.get(card.id, 0)): pool.append(card)
 	if pool.size() < 25:
 		return []
@@ -2782,6 +2862,7 @@ func _auto_build_deck() -> void:
 		g._toast(g.t("ui.deck_need_cards"))
 		return
 	g.profile.deck = picked
+	_sync_active_deck_preset()
 	g._deck_entry_snapshot = g.profile.deck.duplicate()
 	SpiritSave.write(g.profile)
 	show_deck()

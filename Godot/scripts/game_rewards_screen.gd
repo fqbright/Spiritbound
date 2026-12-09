@@ -1926,6 +1926,7 @@ func _format_battle_log_entry(entry: Dictionary) -> String:
 		"death": return g.t("ui.log_death")
 		"player_hit": return g.tf("ui.log_player_hit_fmt", int(payload.get("amount", 0)))
 		"player_burn": return g.tf("ui.log_player_burn_fmt", int(payload.get("amount", 0)))
+		"player_poison": return g.tf("ui.log_player_poison_fmt", int(payload.get("amount", 0)))
 		"equipment":
 			var item: Dictionary = g.content.equipment(str(payload.get("id", "")))
 			return g.tf("ui.log_equipment_fmt", g._equip_name(item)) if not item.is_empty() else ""

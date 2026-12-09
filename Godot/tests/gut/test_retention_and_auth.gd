@@ -480,6 +480,9 @@ func test_deck_code_export_and_import_roundtrip():
 	# Pad to 25 cards
 	while game.profile.deck.size() < 25:
 		game.profile.deck.append("strike")
+	game.profile.collection["strike"] = maxi(int(game.profile.collection.get("strike", 0)), 22)
+	game.profile.collection["ward"] = maxi(int(game.profile.collection.get("ward", 0)), 25)
+	game.profile.collection["foxfire"] = maxi(int(game.profile.collection.get("foxfire", 0)), 1)
 
 	var original_deck: Array = game.profile.deck.duplicate()
 	game._export_deck_code()

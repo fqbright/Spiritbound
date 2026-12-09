@@ -199,6 +199,11 @@ static func sign_in(email: String, password: String, node: Node = null) -> Dicti
 			return {"ok": true, "session": sess, "error": ""}
 	return {"ok": false, "session": {}, "error": str(res.get("error", "Invalid login credentials"))}
 
+static func _format_provider_disabled_error(provider: String, lang_code: String = "zh-Hans") -> String:
+	var normalized: String = provider.strip_edges().to_lower()
+	var provider_label: String = "Apple" if normalized == "apple" else ("Google" if normalized == "google" else provider.strip_edges().capitalize())
+	return SpiritContent.ui_text("ui.auth_provider_disabled_fmt", lang_code) % provider_label
+
 static func sign_in_with_id_token(provider: String, id_token: String, nonce: String = "", node: Node = null) -> Dictionary:
 	var url := SUPABASE_URL + "/auth/v1/token?grant_type=id_token"
 	var body := {
@@ -217,7 +222,12 @@ static func sign_in_with_id_token(provider: String, id_token: String, nonce: Str
 	var err_str: String = str(res.get("error", "Third-party login failed"))
 	var err_lower := err_str.to_lower()
 	if err_lower.contains("not enabled") or err_lower.contains("unsupported provider"):
-		err_str = "Supabase 后台未开启 %s 登录提供商 (Provider not enabled)" % provider
+		var lang_code := "zh-Hans"
+		if node != null and is_instance_valid(node) and "lang" in node:
+			var node_lang: Variant = node.get("lang")
+			if node_lang is String and not (node_lang as String).is_empty():
+				lang_code = node_lang as String
+		err_str = _format_provider_disabled_error(provider, lang_code)
 	return {"ok": false, "session": {}, "error": err_str}
 
 static func get_oauth_authorize_url(provider: String, redirect_to: String = "spiritbound://auth-callback") -> String:
