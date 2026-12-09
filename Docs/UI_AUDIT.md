@@ -20,7 +20,31 @@ holding a phone. Nothing here would have failed a headless test — a 26-pixel-t
 Thresholds are borrowed, not invented: 44x44 pt is Apple's HIG minimum for a hit target; 4.5:1 and
 3.0:1 are WCAG 2.1 AA for normal and large text.
 
-## Measured state (Milestone #010 — 14 screens × 2 locales = 28 audits)
+## Measured state (Milestone #011 — 14 screens × 2 locales = 28 audits)
+
+Milestone #011 replaced the broken empty `""` deck element filter chip with all 8 `core.json` elements (`spirit`, `fire`, `water`, `gale`, `stone`, `poison`, `thunder`, `void` + `all` in a 3×3 `DeckElementChips` grid at 44pt HIG height), separated `Tactic` and `Curse` counts in `_build_deck_analytics_box()`, differentiated ZH `ui.deck_dominant_element` (`"主修灵属"`) from `ui.run_recap_archetype` (`"主修流派"`), added `void` stance and element pill support to `DeckSynergyCompass`, translated all 50 ZH elite guardian lore element IDs and localized device auth default names, gated OAuth cancel/failure callbacks on `ok == true` and hardened offline `sync_cloud_save()` to fail closed, decluttered Title Screen (`TitleDeviceAuthBtn` consolidated into `AuthModal`), unified Account Setup with painted `TitleScreenLogo` (`240×62`), improved EN covered-card `/` separator and balanced 2-line title wrapping, replaced raw OS emojis on Map (`MapAutoPushBtn`), Camp (`HeroSpotlightRealmIcon`, `CelestialTimeIcon`), Settings (`EcoModeBtn`), and Deck Lens with painted/localized UI, and uplifted every remaining non-card-fan audited 9pt label across Map, Battle HUD, Camp, Treasury, Settings, Samsara, and Auth modals to `10pt+` (13 of 14 screens now have zero 9pt nodes).
+
+| Screen | `zh-Hans` touch<44 | `en` touch<44 | cut off / overflow | low contrast | truncated | `≤ 8pt` nodes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 01 map | 0 | 0 | 0 | 0 | 0 | 0 |
+| 02 battle | 0 | 0 | 0 | 0 | 0 | 0 |
+| 03 rewards | 0 | 0 | 0 | 0 | 0 | 0 |
+| 04 shop | 0 | 0 | 0 | 0 | 0 | 0 |
+| 05 deck | 0 | 0 | 0 | 0 | 0 | 0 |
+| 06 camp | 0 | 0 | 0 | 0 | 0 | 0 |
+| 07 treasury | 0 | 0 | 0 | 0 | 0 | 0 |
+| 08 codex | 0 | 0 | 0 | 0 | 0 | 0 |
+| 09 challenges | 0 | 0 | 0 | 0 | 0 | 0 |
+| 10 title | 0 | 0 | 0 | 0 | 0 | 0 |
+| 11 account setup | 0 | 0 | 0 | 0 | 0 | 0 |
+| 12 settings modal | 0 | 0 | 0 | 0 | 0 | 0 |
+| 13 season pass | 0 | 0 | 0 | 0 | 0 | 0 |
+| 14 deck expanded | 0 | 0 | 0 | 0 | 0 | 0 |
+| **total (28 audits)** | **0** | **0** | **0** | **0** | **0** | **0** |
+
+Font-size distribution across all 28 audits: **0** nodes at ≤ 8pt, **22** nodes at 9pt (down from 54 in Milestone #010 — all 32 remaining non-card-fan 9pt labels elevated; 13 of 14 screens now have zero 9pt nodes, leaving only the 22 compact 5-card Battle fan card labels), **643** at 10pt (up from 613), **292** at 11pt (up from 288), **727** at 12pt+.
+
+## Historical measured state (Milestone #010 — 14 screens × 2 locales = 28 audits)
 
 Milestone #010 added compact 3-char EN / 1-char ZH covered-card subtitles (`ATK·STN` / `攻·岩`) across all 167+ cards and full element/kind localization keys in `UI_TEXT`, brightened `BattleStageLabel` (`#b6f7dc`) with single-space truncation-safe auto-shrink at 10pt+, enlarged the Title Screen `TitleScreenLogo` to `300×78` with leak-free tween teardown and a dark `TitleSubtitleScrim` pill (`11pt`), fixed Expanded Deck Tools Dominant Element rendering and painted `DeckArchetypeIcon` (replacing raw `"⬡"` glyphs), unified element pill terminology (`Water`, `Gale`, `Thunder`, `Stone`, `Poison`) with `HFlowContainer` wrapping, added Camp `CelestialTimeIcon` and active-highlighted `"▾ "` Challenges section-jump buttons, and uplifted 149 additional 9pt micro-typography nodes to 10pt+ (bringing 10 of 14 screens to zero 9pt labels).
 

@@ -2649,6 +2649,50 @@ func run() -> void:
 		check(content.ui(qk, "zh-Hans") != qk and content.ui(qk, "en") != qk,
 			"enrage_quote_key resolves cleanly in both zh-Hans and en")
 
+	# Milestone #011 data & localization invariants:
+	# 1. All core.json elements are non-empty and map to UI_TEXT element filter keys.
+	var m11_core_data: Dictionary = JSON.parse_string(FileAccess.open("res://data/core.json", FileAccess.READ).get_as_text())
+	var m11_elems := {}
+	for c_var in m11_core_data.get("cards", []):
+		var el: String = str(c_var.get("element", ""))
+		check(not el.is_empty(), "core.json card '%s' has non-empty element" % str(c_var.get("id", "")))
+		m11_elems[el] = true
+	for el_k in m11_elems.keys():
+		var fkey := "ui.deck_filter_elem_%s" % str(el_k)
+		check(SpiritContent.UI_TEXT.has(fkey), "UI_TEXT defines deck element filter key '%s'" % fkey)
+	# 2. Zero ENEMIES ZH lore entries contain raw English ASCII tokens.
+	var m11_rx := RegEx.new()
+	m11_rx.compile("[A-Za-z]+")
+	var m11_eng_lore := 0
+	for en_var in SpiritContent.ENEMIES:
+		if m11_rx.search(str(en_var.get("lore", ""))) != null:
+			m11_eng_lore += 1
+	check(m11_eng_lore == 0, "all ENEMIES ZH lore entries are free of untranslated English element IDs")
+	# 3. Localized device credentials & distinct ZH dominant element label.
+	var m11_zh_creds: Dictionary = SupabaseClient.get_device_credentials("zh-Hans")
+	var m11_en_creds: Dictionary = SupabaseClient.get_device_credentials("en")
+	check(str(m11_zh_creds.get("display_name", "")).begins_with("驭灵仙友_"), "zh-Hans device default name is localized")
+	check(str(m11_en_creds.get("display_name", "")).begins_with("SpiritTamer_"), "en device default name is localized")
+	check(content.ui("ui.deck_dominant_element", "zh-Hans") == "主修灵属", "ZH ui.deck_dominant_element uses '主修灵属'")
+	# 4. Offline sync_cloud_save fails closed when unauthenticated.
+	var m11_had_sess := FileAccess.file_exists(SupabaseClient.SESSION_PATH)
+	var m11_saved_sess := FileAccess.open(SupabaseClient.SESSION_PATH, FileAccess.READ).get_as_text() if m11_had_sess else ""
+	SupabaseClient.clear_session()
+	var m11_game: SpiritGame = load("res://scripts/game.gd").new()
+	m11_game.content = content
+	m11_game.lang = "en"
+	m11_game.profile = SpiritSave.defaults(content)
+	m11_game.profile.account.cloud_synced_at = 0
+	var m11_sync_ok: Array = [null]
+	SpiritAuth.sync_cloud_save(m11_game, func(ok: bool): m11_sync_ok[0] = ok)
+	check(m11_sync_ok[0] == false, "offline SpiritAuth.sync_cloud_save invokes on_done(false)")
+	check(int(m11_game.profile.account.cloud_synced_at) == 0, "offline SpiritAuth.sync_cloud_save does not bump cloud_synced_at")
+	m11_game.free()
+	if m11_had_sess:
+		FileAccess.open(SupabaseClient.SESSION_PATH, FileAccess.WRITE).store_string(m11_saved_sess)
+	else:
+		SupabaseClient.clear_session()
+
 	print("SPIRITBOUND TESTS: %d checks, %d failures" % [checks,failures])
 	quit(1 if failures else 0)
 

@@ -2953,11 +2953,15 @@ func _run() -> void:
 	var sign_out_btn := settings_modal.find_child("SignOutBtn", true, false) as Button
 	check(sign_out_btn != null, "SignOutBtn exists when linked")
 
-	# Test Cloud Sync
+	# Test Cloud Sync offline failure semantics (unauthenticated Supabase session must not fake success)
 	if cloud_sync_btn != null:
-		cloud_sync_btn.emit_signal("pressed")
+		SupabaseClient.clear_session()
+		var prev_synced: int = int(game.profile.account.cloud_synced_at)
+		var sync_done_box: Array = [null]
+		SpiritAuth.sync_cloud_save(game, func(ok: bool): sync_done_box[0] = ok)
 		await process_frame
-		check(int(game.profile.account.cloud_synced_at) > 0, "cloud_synced_at timestamp updated")
+		check(sync_done_box[0] == false, "offline sync_cloud_save returns false when unauthenticated")
+		check(int(game.profile.account.cloud_synced_at) == prev_synced, "offline sync_cloud_save does not fake cloud_synced_at bump")
 
 	# Test Sign Out reverting to guest
 	if sign_out_btn != null:
@@ -3127,6 +3131,19 @@ func _run() -> void:
 	check(game.root.find_child("DeckSearchInput", true, false) != null, "DeckSearchInput exists in expanded deck drawer")
 	check(game.root.find_child("DeckKindChips", true, false) != null, "DeckKindChips exists in expanded deck drawer")
 	check(game.root.find_child("DeckElementChips", true, false) != null, "DeckElementChips exists in expanded deck drawer")
+	var elem_chips_box: GridContainer = game.root.find_child("DeckElementChips", true, false) as GridContainer
+	check(elem_chips_box != null and elem_chips_box.get_child_count() == 9, "DeckElementChips renders all 9 element filter chips (All + 8 core elements)")
+	check(game.root.find_child("DeckElemChip_spirit", true, false) != null and game.root.find_child("DeckElemChip_thunder", true, false) != null and game.root.find_child("DeckElemChip_void", true, false) != null, "DeckElementChips exposes spirit, thunder, and void filter chips")
+	var spirit_chip: Button = game.root.find_child("DeckElemChip_spirit", true, false) as Button
+	if spirit_chip != null:
+		spirit_chip.pressed.emit()
+		await process_frame
+		check(game.deck_filter_element == "spirit", "tapping DeckElemChip_spirit filters deck to spirit element")
+		var all_elem_chip: Button = game.root.find_child("DeckElemChip_all", true, false) as Button
+		if all_elem_chip != null:
+			all_elem_chip.pressed.emit()
+			await process_frame
+			check(game.deck_filter_element == "all", "tapping DeckElemChip_all resets element filter")
 	var kind_chips_box: Control = game.root.find_child("DeckKindChips", true, false) as Control
 	if kind_chips_box != null and kind_chips_box.get_child_count() > 1:
 		(kind_chips_box.get_child(1) as Button).pressed.emit()

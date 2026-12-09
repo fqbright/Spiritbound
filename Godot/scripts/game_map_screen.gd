@@ -112,7 +112,7 @@ func _add_map_right_rail(parent: Control) -> void:
 	rail.anchor_right = 1.0
 	rail.anchor_top = 0.0
 	rail.anchor_bottom = 0.0
-	rail.offset_left = -58.0
+	rail.offset_left = -62.0
 	rail.offset_right = -12.0
 	rail.offset_top = float(g._safe_top()) + 102.0
 	rail.offset_bottom = float(g._safe_top()) + 260.0
@@ -123,9 +123,9 @@ func _add_map_right_rail(parent: Control) -> void:
 
 	# 1. 宗门灵修 (Idle Harvest)
 	var unclaimed := g.get_idle_harvest_unclaimed_gold()
-	var harvest_btn := g._button("", g.show_idle_harvest_modal, Color("142c33"), Vector2(46, 46))
+	var harvest_btn := g._button("", g.show_idle_harvest_modal, Color("142c33"), Vector2(50, 46))
 	harvest_btn.name = "MapIdleHarvestBtn"
-	harvest_btn.custom_minimum_size = Vector2(46, 46)
+	harvest_btn.custom_minimum_size = Vector2(50, 46)
 	harvest_btn.size = harvest_btn.custom_minimum_size
 	var harvest_icon := TextureRect.new()
 	harvest_icon.texture = load("res://assets/icons/pouch.png")
@@ -133,11 +133,11 @@ func _add_map_right_rail(parent: Control) -> void:
 	harvest_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	harvest_icon.custom_minimum_size = Vector2(28, 28)
 	harvest_icon.size = harvest_icon.custom_minimum_size
-	harvest_icon.position = Vector2(9, 9)
+	harvest_icon.position = Vector2(11, 9)
 	harvest_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	harvest_btn.add_child(harvest_icon)
 	if unclaimed > 0:
-		_add_notification_dot(harvest_btn, Vector2(46, 46))
+		_add_notification_dot(harvest_btn, Vector2(50, 46))
 	rail.add_child(harvest_btn)
 
 	# 2. 待领取奖励 (Today's Digest / Quests / Login Rewards)
@@ -145,13 +145,13 @@ func _add_map_right_rail(parent: Control) -> void:
 	if count > 0:
 		var banner_holder := Control.new()
 		banner_holder.name = "MapDigestBanner"
-		banner_holder.custom_minimum_size = Vector2(46, 46)
+		banner_holder.custom_minimum_size = Vector2(50, 46)
 		banner_holder.size = banner_holder.custom_minimum_size
 		banner_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-		var digest_btn := g._button("", _open_map_digest, Color(0.22, 0.16, 0.06, 0.95), Vector2(46, 46))
+		var digest_btn := g._button("", _open_map_digest, Color(0.22, 0.16, 0.06, 0.95), Vector2(50, 46))
 		digest_btn.name = "MapDigestButton"
-		digest_btn.custom_minimum_size = Vector2(46, 46)
+		digest_btn.custom_minimum_size = Vector2(50, 46)
 		digest_btn.size = digest_btn.custom_minimum_size
 		var digest_icon := TextureRect.new()
 		digest_icon.texture = load("res://assets/icons/quest.png")
@@ -159,7 +159,7 @@ func _add_map_right_rail(parent: Control) -> void:
 		digest_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		digest_icon.custom_minimum_size = Vector2(28, 28)
 		digest_icon.size = digest_icon.custom_minimum_size
-		digest_icon.position = Vector2(9, 9)
+		digest_icon.position = Vector2(11, 9)
 		digest_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		digest_btn.add_child(digest_icon)
 
@@ -195,9 +195,9 @@ func _add_map_right_rail(parent: Control) -> void:
 			return
 		g.toggle_auto_battle(true)
 		_next_stage()
-	, Color("142226") if not auto_unlocked else (Color("1d4d3a") if g.auto_battle_active else Color("142c33")), Vector2(46, 46))
+	, Color("142226") if not auto_unlocked else (Color("1d4d3a") if g.auto_battle_active else Color("142c33")), Vector2(50, 46))
 	auto_push_btn.name = "MapAutoPushBtn"
-	auto_push_btn.custom_minimum_size = Vector2(46, 46)
+	auto_push_btn.custom_minimum_size = Vector2(50, 46)
 	auto_push_btn.size = auto_push_btn.custom_minimum_size
 	var ap_icon := TextureRect.new()
 	ap_icon.texture = load("res://assets/icons/arrow.png")
@@ -205,19 +205,15 @@ func _add_map_right_rail(parent: Control) -> void:
 	ap_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	ap_icon.custom_minimum_size = Vector2(24, 24)
 	ap_icon.size = ap_icon.custom_minimum_size
-	ap_icon.position = Vector2(11, 5)
+	ap_icon.position = Vector2(13, 5)
 	ap_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if not auto_unlocked:
-		ap_icon.modulate = Color(0.4, 0.4, 0.4, 0.5)
-		var lock_badge := g._label("🔒", 9, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-		lock_badge.position = Vector2(26, 2)
-		lock_badge.size = Vector2(18, 14)
-		lock_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		auto_push_btn.add_child(lock_badge)
+		ap_icon.modulate = Color(0.42, 0.45, 0.48, 0.55)
 	auto_push_btn.add_child(ap_icon)
-	var ap_lbl := g._label(g.t("ui.auto_battle"), 9, g.MUTED if not auto_unlocked else (g.GOLD if g.auto_battle_active else g.TEXT), HORIZONTAL_ALIGNMENT_CENTER)
+	var ap_lbl := g._label(g.t("ui.auto_battle"), 10, g.MUTED if not auto_unlocked else (g.GOLD if g.auto_battle_active else g.TEXT), HORIZONTAL_ALIGNMENT_CENTER)
+	ap_lbl.name = "MapAutoPushLabel"
 	ap_lbl.position = Vector2(0, 26)
-	ap_lbl.size = Vector2(46, 14)
+	ap_lbl.size = Vector2(50, 16)
 	ap_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	auto_push_btn.add_child(ap_lbl)
 	rail.add_child(auto_push_btn)
@@ -1280,7 +1276,7 @@ func _add_stage_pin(index: int) -> void:
 		label_pad.add_child(label_stack)
 		label_stack.add_child(g._label("%d-%d" % [encounter.chapter, encounter.level], 13 if is_boss else 11, g.TEXT, HORIZONTAL_ALIGNMENT_CENTER))
 		if is_boss:
-			label_stack.add_child(g._label(g.t("ui.node_greatboss") if is_great else g.t("ui.node_boss"), 9, border_color, HORIZONTAL_ALIGNMENT_CENTER))
+			label_stack.add_child(g._label(g.t("ui.node_greatboss") if is_great else g.t("ui.node_boss"), 10, border_color, HORIZONTAL_ALIGNMENT_CENTER))
 		pin_stack.add_child(label_strip)
 
 	if is_current and not locked:
@@ -1373,17 +1369,17 @@ func _add_stage_pin(index: int) -> void:
 		var aff: Dictionary = affixes[index % affixes.size()]
 		var aff_badge := Panel.new()
 		aff_badge.name = "AffixBadge_%d" % index
-		aff_badge.custom_minimum_size = Vector2(52, 16)
+		aff_badge.custom_minimum_size = Vector2(68, 18)
 		aff_badge.size = aff_badge.custom_minimum_size
 		var has_branches: bool = branch_options.size() == 2
-		var y_aff_pos: float = badge_bottom_y - pin_size.y - (74.0 if has_branches else 16.0)
-		aff_badge.position = Vector2(point.x - 26.0, y_aff_pos)
+		var y_aff_pos: float = badge_bottom_y - pin_size.y - (74.0 if has_branches else 18.0)
+		aff_badge.position = Vector2(clampf(point.x - 34.0, 4.0, 390.0 - 72.0), y_aff_pos)
 		var aff_style := g._panel(Color("101d22", 0.92), 4, aff["col"])
 		aff_style.border_width_left = 1; aff_style.border_width_right = 1
 		aff_style.border_width_top = 1; aff_style.border_width_bottom = 1
 		aff_badge.add_theme_stylebox_override("panel", aff_style)
 		aff_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var a_lbl := g._label(aff["name_en"] if g.lang == "en" else aff["name"], 9, aff["col"], HORIZONTAL_ALIGNMENT_CENTER)
+		var a_lbl := g._label(aff["name_en"] if g.lang == "en" else aff["name"], 10, aff["col"], HORIZONTAL_ALIGNMENT_CENTER)
 		a_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		a_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		a_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1669,10 +1665,10 @@ func _show_locked_node_intel(index: int) -> void:
 
 		var exp_reward := int(encounter.get("reward", 30))
 		var rew_line := "预计收益: ~%d 金币 · 灵尘与卡牌机缘" % exp_reward if g.lang != "en" else "Rewards: ~%d Gold · Spirit Dust & Cards" % exp_reward
-		ib_vbox.add_child(g._label(rew_line, 9, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
+		ib_vbox.add_child(g._label(rew_line, 10, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
 		list.add_child(info_box)
 
-	var locked_hint := g._label(g.t("ui.map_intel_locked"), 9, Color("e09252"), HORIZONTAL_ALIGNMENT_CENTER, true)
+	var locked_hint := g._label(g.t("ui.map_intel_locked"), 10, Color("e09252"), HORIZONTAL_ALIGNMENT_CENTER, true)
 	list.add_child(locked_hint)
 
 	var ok_btn := g._button(g.t("ui.confirm") if g.content.UI_TEXT.has("ui.confirm") else "OK", func(): modal.queue_free(), Color("1b3d45"), Vector2(0, 44))

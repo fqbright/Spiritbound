@@ -1293,7 +1293,7 @@ func _build_deck_analytics_box() -> PanelContainer:
 	curve_vbox.add_child(curve_hdr)
 
 	var cost_counts := {0: 0, 1: 0, 2: 0, 3: 0}
-	var type_counts := {"Attack": 0, "Skill": 0, "Power": 0}
+	var type_counts := {"Attack": 0, "Skill": 0, "Power": 0, "Tactic": 0, "Curse": 0}
 	var elem_counts := {}
 
 	for card_id in g.profile.deck:
@@ -1350,24 +1350,41 @@ func _build_deck_analytics_box() -> PanelContainer:
 	type_vbox.add_child(type_title)
 
 	var t_row := HFlowContainer.new()
+	t_row.name = "DeckTypeCountsRow"
 	t_row.add_theme_constant_override("h_separation", 6)
 	t_row.add_theme_constant_override("v_separation", 2)
 	t_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var atk_pair := HBoxContainer.new()
+	atk_pair.name = "DeckTypeAttackPair"
 	atk_pair.add_theme_constant_override("separation", 3)
 	atk_pair.add_child(g._inline_icon("res://assets/icons/swords.png", 12.0))
 	atk_pair.add_child(g._label("%s: %d" % [g.t("ui.deck_type_attack"), type_counts["Attack"]], 10, Color("fca5a5")))
 	t_row.add_child(atk_pair)
 	var skl_pair := HBoxContainer.new()
+	skl_pair.name = "DeckTypeSkillPair"
 	skl_pair.add_theme_constant_override("separation", 3)
 	skl_pair.add_child(g._inline_icon("res://assets/icons/shield.png", 12.0))
 	skl_pair.add_child(g._label("%s: %d" % [g.t("ui.deck_type_skill"), type_counts["Skill"]], 10, Color("93c5fd")))
 	t_row.add_child(skl_pair)
 	var pwr_pair := HBoxContainer.new()
+	pwr_pair.name = "DeckTypePowerPair"
 	pwr_pair.add_theme_constant_override("separation", 3)
 	pwr_pair.add_child(g._inline_icon("res://assets/icons/star.png", 12.0))
 	pwr_pair.add_child(g._label("%s: %d" % [g.t("ui.deck_type_power"), type_counts["Power"]], 10, Color("fde047")))
 	t_row.add_child(pwr_pair)
+	var tac_pair := HBoxContainer.new()
+	tac_pair.name = "DeckTypeTacticPair"
+	tac_pair.add_theme_constant_override("separation", 3)
+	tac_pair.add_child(g._inline_icon("res://assets/icons/cards.png", 12.0))
+	tac_pair.add_child(g._label("%s: %d" % [g.t("ui.deck_type_tactic"), type_counts["Tactic"]], 10, Color("67e8f9")))
+	t_row.add_child(tac_pair)
+	if int(type_counts["Curse"]) > 0:
+		var crs_pair := HBoxContainer.new()
+		crs_pair.name = "DeckTypeCursePair"
+		crs_pair.add_theme_constant_override("separation", 3)
+		crs_pair.add_child(g._inline_icon("res://assets/icons/cursedTome.png", 12.0))
+		crs_pair.add_child(g._label("%s: %d" % [g.t("ui.deck_type_curse"), type_counts["Curse"]], 10, Color("f0abfc")))
+		t_row.add_child(crs_pair)
 	type_vbox.add_child(t_row)
 
 	# Dominant Element (if any element has >= 2 cards)
@@ -1556,7 +1573,7 @@ func _rename_preset_modal(slot_idx: int) -> void:
 func _render_archetype_synergy_compass(parent: Control) -> Control:
 	if parent == null or not is_instance_valid(parent): return null
 	var deck: Array = g.profile.deck if (g.profile and g.profile.get("deck") is Array) else []
-	var counts := {"fire": 0, "water": 0, "frost": 0, "thunder": 0, "gale": 0, "stone": 0, "poison": 0}
+	var counts := {"fire": 0, "water": 0, "frost": 0, "thunder": 0, "gale": 0, "stone": 0, "poison": 0, "void": 0}
 	for cid in deck:
 		var c := g.content.card(cid)
 		var el: String = str(c.get("element", "")).to_lower()
@@ -1572,6 +1589,7 @@ func _render_archetype_synergy_compass(parent: Control) -> Control:
 	var fire_cnt: int = counts["fire"]
 	var stone_cnt: int = counts["stone"]
 	var poison_cnt: int = counts["poison"]
+	var void_cnt: int = counts["void"]
 
 	var top_type := "balanced"
 	var max_cnt := 0
@@ -1591,6 +1609,9 @@ func _render_archetype_synergy_compass(parent: Control) -> Control:
 	if poison_cnt > max_cnt:
 		max_cnt = poison_cnt
 		top_type = "poison"
+	if void_cnt > max_cnt:
+		max_cnt = void_cnt
+		top_type = "void"
 
 	if max_cnt < 3:
 		top_type = "balanced"
@@ -1628,6 +1649,10 @@ func _render_archetype_synergy_compass(parent: Control) -> Control:
 			arch_title = g.t("ui.stance_poison")
 			arch_color = Color("4ade80")
 			arch_icon_path = "res://assets/icons/rune_siphon.png"
+		"void":
+			arch_title = g.t("ui.stance_void")
+			arch_color = Color("a78bfa")
+			arch_icon_path = "res://assets/icons/nav_abyss.png"
 		_:
 			arch_title = g.t("ui.stance_balanced")
 			arch_color = g.GOLD
@@ -1695,6 +1720,8 @@ func _render_archetype_synergy_compass(parent: Control) -> Control:
 		add_el_pill.call(g.tf("ui.elem_pill_stone", stone_cnt), Color("fde68a"))
 	if poison_cnt > 0:
 		add_el_pill.call(g.tf("ui.elem_pill_poison", poison_cnt), Color("86efac"))
+	if void_cnt > 0:
+		add_el_pill.call(g.tf("ui.elem_pill_void", void_cnt), Color("ddd6fe"))
 	if el_row.get_child_count() > 0:
 		compass_stack.add_child(el_row)
 
@@ -1888,15 +1915,26 @@ func show_deck() -> void:
 		# 6. Element Filter Chips
 		var elem_chips := GridContainer.new()
 		elem_chips.name = "DeckElementChips"
-		elem_chips.columns = 4
+		elem_chips.columns = 3
 		elem_chips.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		elem_chips.add_theme_constant_override("h_separation", 4)
 		elem_chips.add_theme_constant_override("v_separation", 4)
-		for item in [["all", g.t("ui.deck_filter_elem_all")], ["", g.t("ui.deck_filter_elem_none")], ["fire", g.t("ui.deck_filter_elem_fire")], ["gale", g.t("ui.deck_filter_elem_gale")], ["stone", g.t("ui.deck_filter_elem_stone")], ["water", g.t("ui.deck_filter_elem_water")], ["poison", g.t("ui.deck_filter_elem_poison")]]:
+		for item in [
+			["all", g.t("ui.deck_filter_elem_all")],
+			["spirit", g.t("ui.deck_filter_elem_spirit")],
+			["fire", g.t("ui.deck_filter_elem_fire")],
+			["water", g.t("ui.deck_filter_elem_water")],
+			["gale", g.t("ui.deck_filter_elem_gale")],
+			["stone", g.t("ui.deck_filter_elem_stone")],
+			["poison", g.t("ui.deck_filter_elem_poison")],
+			["thunder", g.t("ui.deck_filter_elem_thunder")],
+			["void", g.t("ui.deck_filter_elem_void")],
+		]:
 			var e_id: String = item[0]
 			var e_name: String = item[1]
 			var active: bool = g.deck_filter_element == e_id
 			var chip := g._button(e_name, func(): g.deck_filter_element = e_id; show_deck(), g.JADE if active else Color("112226"), Vector2(0, 44))
+			chip.name = "DeckElemChip_%s" % e_id
 			chip.add_theme_font_size_override("font_size", 11)
 			chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			for st_name in ["normal", "hover", "pressed", "disabled"]:
@@ -2027,17 +2065,20 @@ func _show_deck_lens_modal() -> void:
 	var avg_cost: float = float(total_cost) / float(maxi(1, total_cards))
 
 	var curve_box := VBoxContainer.new()
-	curve_box.add_child(g._label("⚡ 法力曲线 (Cost Curve): 均费 %.1f" % avg_cost if g.lang != "en" else "⚡ Energy Curve: Avg %.1f" % avg_cost, 11, g.GOLD))
+	var curve_hdr := HBoxContainer.new()
+	curve_hdr.add_theme_constant_override("separation", 4)
+	curve_hdr.add_child(g._inline_icon("res://assets/icons/hud_stamina.png", 12.0))
+	curve_hdr.add_child(g._label(g.tf("ui.deck_lens_energy_curve_fmt", avg_cost), 11, g.GOLD))
+	curve_box.add_child(curve_hdr)
 	var curve_row := HBoxContainer.new()
 	curve_row.add_theme_constant_override("separation", 8)
 	for cost_val in [0, 1, 2, 3]:
-		var cost_label: String = "%d费" % cost_val if cost_val < 3 else "3+费"
-		if g.lang == "en": cost_label = "%d Cost" % cost_val if cost_val < 3 else "3+ Cost"
+		var cost_label: String = g.tf("ui.deck_lens_cost_fmt", cost_val) if cost_val < 3 else g.t("ui.deck_lens_cost_3plus")
 		var cnt: int = int(costs.get(cost_val, 0))
 		var col_box := VBoxContainer.new()
 		col_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		col_box.add_child(g._label(str(cnt), 12, Color("38bdf8"), HORIZONTAL_ALIGNMENT_CENTER))
-		col_box.add_child(g._label(cost_label, 9, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
+		col_box.add_child(g._label(cost_label, 10, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
 		curve_row.add_child(col_box)
 	curve_box.add_child(curve_row)
 	list.add_child(curve_box)

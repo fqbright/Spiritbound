@@ -1831,8 +1831,17 @@ func _hero_spotlight_section() -> Control:
 
 	var realm_idx: int = clampi(int(g.profile.get("cultivation_realm", 0)), 0, 4)
 	var realm_name: String = g.t("ui.cultivation_realm_%d" % realm_idx)
-	var realm_lbl := g._label("☯ " + realm_name, 11, r_col)
-	details.add_child(realm_lbl)
+	var realm_row := HBoxContainer.new()
+	realm_row.name = "HeroSpotlightRealmRow"
+	realm_row.add_theme_constant_override("separation", 4)
+	var realm_icon := g._inline_icon("res://assets/icons/star.png", 13.0)
+	realm_icon.name = "HeroSpotlightRealmIcon"
+	realm_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	realm_row.add_child(realm_icon)
+	var realm_lbl := g._label(realm_name, 11, r_col)
+	realm_lbl.name = "HeroSpotlightRealmLabel"
+	realm_row.add_child(realm_lbl)
+	details.add_child(realm_row)
 
 	var hero_xp: int = int(g.profile.get("hero_masteries", {}).get(current_class_id, {}).get("xp", 0))
 	var hero_level: int = g.content.mastery_level_for_xp(hero_xp)
@@ -2157,11 +2166,11 @@ func _samsara_section() -> Control:
 		bonus_box.add_child(g._label(g.tf("ui.samsara_count_fmt", samsara_cnt), 10, Color("80d4ff"), HORIZONTAL_ALIGNMENT_LEFT))
 		var active_bonuses: Dictionary = g.content.samsara_bonuses(samsara_cnt)
 		if active_bonuses.max_hp > 0:
-			bonus_box.add_child(g._label(g.tf("ui.samsara_blessing_hp", active_bonuses.max_hp), 9, Color("76e59b")))
+			bonus_box.add_child(g._label(g.tf("ui.samsara_blessing_hp", active_bonuses.max_hp), 10, Color("76e59b")))
 		if active_bonuses.starting_shield > 0:
-			bonus_box.add_child(g._label(g.tf("ui.samsara_blessing_shield", active_bonuses.starting_shield), 9, Color("68c5ff")))
+			bonus_box.add_child(g._label(g.tf("ui.samsara_blessing_shield", active_bonuses.starting_shield), 10, Color("68c5ff")))
 		if active_bonuses.turn1_draw > 0:
-			bonus_box.add_child(g._label(g.tf("ui.samsara_blessing_draw", active_bonuses.turn1_draw), 9, Color("ffd860")))
+			bonus_box.add_child(g._label(g.tf("ui.samsara_blessing_draw", active_bonuses.turn1_draw), 10, Color("ffd860")))
 		vbox.add_child(bonus_box)
 	else:
 		var sam_none_lbl := g._label(g.t("ui.samsara_none"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true)
@@ -2732,7 +2741,7 @@ func _hero_archetypes_section() -> Control:
 			rec_style.content_margin_top = 1
 			rec_style.content_margin_bottom = 1
 			rec_badge.add_theme_stylebox_override("panel", rec_style)
-			rec_badge.add_child(g._label(g.t("ui.hero_rec_badge"), 9, Color("ffd700"), HORIZONTAL_ALIGNMENT_CENTER))
+			rec_badge.add_child(g._label(g.t("ui.hero_rec_badge"), 10, Color("ffd700"), HORIZONTAL_ALIGNMENT_CENTER))
 			name_row.add_child(rec_badge)
 		texts.add_child(name_row)
 		if h.id == "fox_spirit":
@@ -2744,7 +2753,7 @@ func _hero_archetypes_section() -> Control:
 		# Docs/GROWTH_ROADMAP.md's D3 note for what a real fix needs). Surfacing that honestly
 		# in the UI beats silently reusing another hero's face and hoping nobody notices.
 		if art_pending:
-			texts.add_child(g._label(g.t("ui.hero_art_pending"), 9, Color("ff9868")))
+			texts.add_child(g._label(g.t("ui.hero_art_pending"), 10, Color("ff9868")))
 
 		var hero_xp: int = int(g.profile.get("hero_masteries", {}).get(h.id, {}).get("xp", 0))
 		var hero_level: int = g.content.mastery_level_for_xp(hero_xp)
@@ -5849,9 +5858,9 @@ func _get_celestial_info() -> Dictionary:
 	var dt := Time.get_datetime_dict_from_system()
 	var hour: int = int(dt.get("hour", 12))
 	if hour >= 5 and hour < 11:
-		return {"name": g.t("ui.celestial_dawn"), "color": Color("f59e0b"), "bg": Color("241708"), "icon_path": "res://assets/icons/rune_burning.png"}
+		return {"name": g.t("ui.celestial_dawn"), "color": Color("f59e0b"), "bg": Color("241708"), "icon_path": "res://assets/icons/starShard.png"}
 	elif hour >= 11 and hour < 17:
-		return {"name": g.t("ui.celestial_noon"), "color": Color("38bdf8"), "bg": Color("0b2333"), "icon_path": "res://assets/icons/rune_burning.png"}
+		return {"name": g.t("ui.celestial_noon"), "color": Color("38bdf8"), "bg": Color("0b2333"), "icon_path": "res://assets/icons/starShard.png"}
 	elif hour >= 17 and hour < 21:
 		return {"name": g.t("ui.celestial_dusk"), "color": Color("f43f5e"), "bg": Color("2e0d17"), "icon_path": "res://assets/icons/campfire.png"}
 	else:

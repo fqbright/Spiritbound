@@ -1394,10 +1394,10 @@ func _build_player_stage() -> Control:
 		used_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pill_btn.add_child(used_lbl)
 	if total_pills > 0:
-		var cnt_badge := g._label(str(total_pills), 9, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+		var cnt_badge := g._label(str(total_pills), 10, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 		cnt_badge.name = "PillCountBadge"
-		cnt_badge.position = Vector2(24.0, 27.0)
-		cnt_badge.size = Vector2(18.0, 14.0)
+		cnt_badge.position = Vector2(22.0, 25.0)
+		cnt_badge.size = Vector2(20.0, 16.0)
 		cnt_badge.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
 		cnt_badge.add_theme_constant_override("outline_size", 2)
 		cnt_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1777,7 +1777,7 @@ func _pile_chip(count: int, caption: String, number_color: Color, on_tap: Callab
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chip.add_child(stack)
 	stack.add_child(g._label(str(count), 15, number_color, HORIZONTAL_ALIGNMENT_CENTER))
-	stack.add_child(g._label(caption, 9, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
+	stack.add_child(g._label(caption, 10, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
 
 	if on_tap.is_valid():
 		var btn := Button.new()
@@ -1849,10 +1849,10 @@ func _add_hand(page: VBoxContainer) -> void:
 	orb_stack.add_theme_constant_override("separation", -3)
 	orb_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	orb.add_child(orb_stack)
-	var energy_lbl := g._label(str(int(g.combat.state.energy)), 18, Color("cdf1ff"), HORIZONTAL_ALIGNMENT_CENTER)
+	var energy_lbl := g._label(str(int(g.combat.state.energy)), 17, Color("cdf1ff"), HORIZONTAL_ALIGNMENT_CENTER)
 	energy_lbl.name = "EnergyValueLabel"
 	orb_stack.add_child(energy_lbl)
-	orb_stack.add_child(g._label(g.t("ui.energy_label"), 9, Color("8fd9f2"), HORIZONTAL_ALIGNMENT_CENTER))
+	orb_stack.add_child(g._label(g.t("ui.energy_label"), 10, Color("8fd9f2"), HORIZONTAL_ALIGNMENT_CENTER))
 	status.add_child(orb)
 
 	# Phase 13: Hero Ultimate Qi Meter Button
@@ -1935,7 +1935,7 @@ func _add_hand(page: VBoxContainer) -> void:
 		leak_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var b_lbl := Label.new()
 		b_lbl.text = "💀" if is_lethal else "-%d" % leak_dmg
-		b_lbl.add_theme_font_size_override("font_size", 9)
+		b_lbl.add_theme_font_size_override("font_size", 10)
 		b_lbl.add_theme_color_override("font_color", Color("fca5a5") if is_lethal else Color("fef08a"))
 		leak_badge.add_child(b_lbl)
 		leak_badge.position = Vector2(pass_btn.custom_minimum_size.x - 14, -6)
@@ -2976,9 +2976,22 @@ func _card_view(instance: Dictionary, index: int, count: int) -> HandCard:
 	if use_compact_fan and g.lang == "en" and " " in name_text:
 		name_fs = 9
 		if g.font_cjk == null or g.font_cjk.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, name_fs).x > 43.0:
-			var sp_idx := name_text.find(" ")
-			if sp_idx > 0:
-				name_text = name_text.substr(0, sp_idx) + "\n" + name_text.substr(sp_idx + 1)
+			var words: PackedStringArray = name_text.split(" ", false)
+			if words.size() == 2:
+				name_text = "%s\n%s" % [words[0], words[1]]
+			elif words.size() >= 3:
+				var best_split := 1
+				var best_max_w := 999999.0
+				for split_at in range(1, words.size()):
+					var line_a := " ".join(words.slice(0, split_at))
+					var line_b := " ".join(words.slice(split_at))
+					var wa: float = g.font_cjk.get_string_size(line_a, HORIZONTAL_ALIGNMENT_LEFT, -1, name_fs).x if g.font_cjk else float(line_a.length() * 5)
+					var wb: float = g.font_cjk.get_string_size(line_b, HORIZONTAL_ALIGNMENT_LEFT, -1, name_fs).x if g.font_cjk else float(line_b.length() * 5)
+					var max_w := maxf(wa, wb)
+					if max_w < best_max_w:
+						best_max_w = max_w
+						best_split = split_at
+				name_text = "%s\n%s" % [" ".join(words.slice(0, best_split)), " ".join(words.slice(best_split))]
 	var name_lbl := g._label(name_text, name_fs, Color("fff8eb"), title_align)
 	name_lbl.name = "CardNameLabel"
 	name_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))

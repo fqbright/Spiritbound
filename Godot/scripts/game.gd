@@ -984,26 +984,10 @@ func show_title_screen() -> void:
 	start_btn.tree_exited.connect(s_tw.kill)
 	page.add_child(start_btn)
 
-	# Secondary Sync / Auth Entry Row (44pt Apple HIG touch targets)
+	# Secondary Cloud Account entry (44pt Apple HIG touch target; one-click device sync lives inside AuthModal)
 	var auth_row := HBoxContainer.new()
+	auth_row.name = "TitleAuthRow"
 	auth_row.add_theme_constant_override("separation", 6)
-	if not is_linked:
-		var dev_label: String = t("ui.auth_btn_device")
-		var device_btn := _button(dev_label, func():
-			SpiritAuth.sign_in_with_device(self, func(ok, _p):
-				if ok:
-					show_title_screen()
-			)
-		, Color("143b35"), Vector2(0, 44))
-		device_btn.name = "TitleDeviceAuthBtn"
-		device_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if font_cjk: device_btn.add_theme_font_override("font", font_cjk)
-		device_btn.add_theme_font_size_override("font_size", 12)
-		for st in ["normal", "hover", "pressed"]:
-			var s := _button_style(Color("143b35"), 8, JADE if st == "hover" else Color("2a4e45"), st)
-			s.content_margin_left = 6; s.content_margin_right = 6
-			device_btn.add_theme_stylebox_override(st, s)
-		auth_row.add_child(device_btn)
 
 	var auth_label: String = (t("ui.auth_switch_account") if is_linked else t("ui.auth_cloud_account"))
 	var auth_btn := _button(auth_label, func():
@@ -1028,10 +1012,16 @@ func show_title_screen() -> void:
 		oauth_stack.add_theme_constant_override("separation", 6)
 
 		oauth_stack.add_child(_oauth_button("apple", func():
-			SpiritAuth.sign_in_with_apple(self, func(_ok, _p): show_map())
+			SpiritAuth.sign_in_with_apple(self, func(ok, _p):
+				if ok:
+					show_map()
+			)
 		, "TitleAppleBtn"))
 		oauth_stack.add_child(_oauth_button("google", func():
-			SpiritAuth.sign_in_with_google(self, func(_ok, _p): show_map())
+			SpiritAuth.sign_in_with_google(self, func(ok, _p):
+				if ok:
+					show_map()
+			)
 		, "TitleGoogleBtn"))
 
 		page.add_child(oauth_stack)
@@ -1094,7 +1084,14 @@ func show_account_setup(from_rename: bool = false) -> void:
 	crest.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	page.add_child(crest)
 
-	page.add_child(_label("SPIRITBOUND", 22, TEXT, HORIZONTAL_ALIGNMENT_CENTER))
+	var setup_logo := TextureRect.new()
+	setup_logo.name = "TitleScreenLogo"
+	setup_logo.texture = load("res://assets/ui/spiritbound_logo.png")
+	setup_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	setup_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	setup_logo.custom_minimum_size = Vector2(240, 62)
+	setup_logo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	page.add_child(setup_logo)
 	page.add_child(_label(t("ui.account_welcome"), 14, JADE, HORIZONTAL_ALIGNMENT_CENTER))
 	page.add_child(_label(t("ui.account_prompt"), 11, MUTED, HORIZONTAL_ALIGNMENT_CENTER))
 
@@ -1126,18 +1123,34 @@ func show_account_setup(from_rename: bool = false) -> void:
 
 	auth_stack.add_child(_oauth_button("apple", func():
 		var chosen_name := field.text.strip_edges()
-		if chosen_name.is_empty(): chosen_name = t("ui.default_player_name")
-		_create_account(chosen_name)
-		_track_account_setup_completed("apple")
-		SpiritAuth.sign_in_with_apple(self, func(_ok, _p): show_map())
+		SpiritAuth.sign_in_with_apple(self, func(ok, _p):
+			if ok:
+				if not profile.get("account") is Dictionary:
+					profile.account = SpiritSave.new_account()
+				if not chosen_name.is_empty():
+					profile.account.name = chosen_name
+				elif str(profile.account.get("name", "")).strip_edges().is_empty():
+					profile.account.name = t("ui.default_player_name")
+				SpiritSave.write(profile)
+				_track_account_setup_completed("apple")
+				show_map()
+		)
 	, "SignInWithAppleBtn"))
 
 	auth_stack.add_child(_oauth_button("google", func():
 		var chosen_name := field.text.strip_edges()
-		if chosen_name.is_empty(): chosen_name = t("ui.default_player_name")
-		_create_account(chosen_name)
-		_track_account_setup_completed("google")
-		SpiritAuth.sign_in_with_google(self, func(_ok, _p): show_map())
+		SpiritAuth.sign_in_with_google(self, func(ok, _p):
+			if ok:
+				if not profile.get("account") is Dictionary:
+					profile.account = SpiritSave.new_account()
+				if not chosen_name.is_empty():
+					profile.account.name = chosen_name
+				elif str(profile.account.get("name", "")).strip_edges().is_empty():
+					profile.account.name = t("ui.default_player_name")
+				SpiritSave.write(profile)
+				_track_account_setup_completed("google")
+				show_map()
+		)
 	, "SignInWithGoogleBtn"))
 
 	page.add_child(auth_stack)
@@ -3164,14 +3177,14 @@ func show_samsara_modal() -> void:
 	var lore_pad := MarginContainer.new()
 	for s in ["left", "right", "top", "bottom"]: lore_pad.add_theme_constant_override("margin_%s" % s, 8)
 	lore_panel.add_child(lore_pad)
-	lore_pad.add_child(_label(t("ui.samsara_modal_lore"), 9, MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	lore_pad.add_child(_label(t("ui.samsara_modal_lore"), 10, MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	vbox.add_child(lore_panel)
 
 	var details_box := VBoxContainer.new()
 	details_box.add_theme_constant_override("separation", 6)
-	details_box.add_child(_label(t("ui.samsara_modal_kept"), 9, Color("8af0a0"), HORIZONTAL_ALIGNMENT_LEFT, true))
-	details_box.add_child(_label(t("ui.samsara_modal_reset"), 9, Color("ffd080"), HORIZONTAL_ALIGNMENT_LEFT, true))
-	details_box.add_child(_label(t("ui.samsara_modal_gain"), 9, Color("70dcff"), HORIZONTAL_ALIGNMENT_LEFT, true))
+	details_box.add_child(_label(t("ui.samsara_modal_kept"), 10, Color("8af0a0"), HORIZONTAL_ALIGNMENT_LEFT, true))
+	details_box.add_child(_label(t("ui.samsara_modal_reset"), 10, Color("ffd080"), HORIZONTAL_ALIGNMENT_LEFT, true))
+	details_box.add_child(_label(t("ui.samsara_modal_gain"), 10, Color("70dcff"), HORIZONTAL_ALIGNMENT_LEFT, true))
 	vbox.add_child(details_box)
 
 	var preview_box := VBoxContainer.new()
@@ -3179,13 +3192,13 @@ func show_samsara_modal() -> void:
 	preview_box.add_child(_label(t("ui.samsara_active_blessings"), 10, GOLD, HORIZONTAL_ALIGNMENT_LEFT))
 	var next_bonuses: Dictionary = content.samsara_bonuses(next_count)
 	if next_bonuses.max_hp > 0:
-		preview_box.add_child(_label(tf("ui.samsara_blessing_hp", next_bonuses.max_hp), 9, JADE))
+		preview_box.add_child(_label(tf("ui.samsara_blessing_hp", next_bonuses.max_hp), 10, JADE))
 	if next_bonuses.starting_shield > 0:
-		preview_box.add_child(_label(tf("ui.samsara_blessing_shield", next_bonuses.starting_shield), 9, Color("68c5ff")))
+		preview_box.add_child(_label(tf("ui.samsara_blessing_shield", next_bonuses.starting_shield), 10, Color("68c5ff")))
 	if next_bonuses.turn1_draw > 0:
-		preview_box.add_child(_label(tf("ui.samsara_blessing_draw", next_bonuses.turn1_draw), 9, Color("ffd860")))
+		preview_box.add_child(_label(tf("ui.samsara_blessing_draw", next_bonuses.turn1_draw), 10, Color("ffd860")))
 	if next_bonuses.starting_gold > 0:
-		preview_box.add_child(_label(tf("ui.samsara_blessing_gold", next_bonuses.starting_gold), 9, GOLD))
+		preview_box.add_child(_label(tf("ui.samsara_blessing_gold", next_bonuses.starting_gold), 10, GOLD))
 	vbox.add_child(preview_box)
 
 	var btn_box := HBoxContainer.new()
@@ -3371,16 +3384,18 @@ func show_settings() -> void:
 		account_box.add_child(open_auth_btn)
 
 		account_box.add_child(_oauth_button("apple", func():
-			SpiritAuth.sign_in_with_apple(self, func(_ok, _p):
-				_close_settings()
-				show_settings()
+			SpiritAuth.sign_in_with_apple(self, func(ok, _p):
+				if ok:
+					_close_settings()
+					show_settings()
 			)
 		, "SignInWithAppleBtn"))
 
 		account_box.add_child(_oauth_button("google", func():
-			SpiritAuth.sign_in_with_google(self, func(_ok, _p):
-				_close_settings()
-				show_settings()
+			SpiritAuth.sign_in_with_google(self, func(ok, _p):
+				if ok:
+					_close_settings()
+					show_settings()
 			)
 		, "SignInWithGoogleBtn"))
 	else:
@@ -3673,7 +3688,7 @@ func show_settings() -> void:
 
 	# Eco Mode toggle
 	var eco_active: bool = bool(profile.get("eco_mode", false))
-	var eco_label: String = "🌱 " + (t("ui.eco_mode_label") + ": " + (t("ui.settings_on") if eco_active else t("ui.settings_off")))
+	var eco_label: String = t("ui.eco_mode_label") + ": " + (t("ui.settings_on") if eco_active else t("ui.settings_off"))
 	var eco_btn := _button(eco_label, func():
 		SpiritSave.set_eco_mode(profile, not eco_active)
 		_apply_performance_settings()
@@ -4073,7 +4088,7 @@ func show_auth_modal(on_success: Callable = Callable()) -> void:
 	vbox.add_child(device_auth_btn)
 
 	# Quick OAuth divider
-	vbox.add_child(_label(t("ui.auth_or_continue"), 9, MUTED, HORIZONTAL_ALIGNMENT_CENTER))
+	vbox.add_child(_label(t("ui.auth_or_continue"), 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER))
 
 	var oauth_stack := VBoxContainer.new()
 	oauth_stack.name = "AuthModalOAuthStack"
@@ -5104,7 +5119,8 @@ func _kind_element_line(card: Dictionary) -> String:
 	return base if tags.is_empty() else "%s  %s" % [base, tags]
 
 func _kind_element_compact_line(card: Dictionary) -> String:
-	return "%s·%s" % [t("kind.short.%s" % card.get("kind", "Skill")), t("element.short.%s" % card.get("element", "spirit"))]
+	var sep := "/" if lang == "en" else "·"
+	return "%s%s%s" % [t("kind.short.%s" % card.get("kind", "Skill")), sep, t("element.short.%s" % card.get("element", "spirit"))]
 
 func _rune_color(id: String, fallback: Color) -> Color:
 	var rune := content.rune(id); return fallback if rune.is_empty() else Color(rune.color)
