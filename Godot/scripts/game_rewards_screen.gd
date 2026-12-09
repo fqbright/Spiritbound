@@ -1450,15 +1450,15 @@ func _show_victory_card_modal() -> void:
 	var mvp_card_name := "—"
 	if not best_card_id.is_empty():
 		var c_data := g.content.card(best_card_id)
-		mvp_card_name = str(c_data.get("name_en", c_data.get("name", ""))) if g.lang == "en" else str(c_data.get("name", ""))
+		mvp_card_name = g._card_name(c_data, best_card_id)
 		cb_vbox.add_child(g._label("★ %s: %s (+%d)" % [g.t("ui.mvp_card"), mvp_card_name, best_score], 11, g.GOLD))
 
 	vbox.add_child(card_box)
 
 	var copy_btn := g._button("📋 " + g.t("ui.share"), func():
-		var share_text := "【Spiritbound 灵境决】道印战报\n称号：%s\n首领战：%s\n战绩：%d回合 | 输出%d | 护盾%d\nMVP神牌：%s" % [
+		var share_text := g.tf("ui.victory_card_share_fmt", [
 			title_str, enc_name, turns_val, dmg_val, blk_val, mvp_card_name
-		]
+		])
 		g._clipboard_set(share_text)
 		g._toast(g.t("ui.victory_card_copied"), g.GOLD)
 	, g.GOLD, Vector2(0, 36))
@@ -1506,15 +1506,15 @@ func _show_battle_chronicle_modal() -> void:
 	var mvp_c: String = str(stats.get("mvp_card", "strike"))
 	var mvp_dmg: int = int(stats.get("mvp_card_damage", 0))
 
-	vbox.add_child(g._label("⚔️ 总伤害: %d" % dmg_dealt, 13, g.EMBER))
-	vbox.add_child(g._label("🛡️ 护盾抵御: %d" % sh_blocked, 13, Color("67e8f9")))
-	vbox.add_child(g._label("🎴 出牌总数: %d" % cards_pl, 13, g.GOLD))
+	vbox.add_child(g._label(g.tf("ui.chronicle_stat_dmg", dmg_dealt), 13, g.EMBER))
+	vbox.add_child(g._label(g.tf("ui.chronicle_stat_blk", sh_blocked), 13, Color("67e8f9")))
+	vbox.add_child(g._label(g.tf("ui.chronicle_stat_cards", cards_pl), 13, g.GOLD))
 	var card_data := g.content.card(mvp_c)
-	var mvp_name: String = str(card_data.get("name_zh" if g.lang != "en" else "name", mvp_c))
-	vbox.add_child(g._label("👑 核心斩敌单卡: %s (%d 伤害)" % [mvp_name, mvp_dmg], 13, Color("f472b6")))
+	var mvp_name: String = g._card_name(card_data, mvp_c)
+	vbox.add_child(g._label(g.tf("ui.chronicle_stat_mvp", [mvp_name, mvp_dmg]), 13, Color("f472b6")))
 	var t_dmg: Array = stats.get("turn_damage", [])
 	if not t_dmg.is_empty():
-		vbox.add_child(g._label("📈 各回合输出推演: %s" % str(t_dmg), 11, Color("94a3b8")))
+		vbox.add_child(g._label(g.tf("ui.chronicle_stat_turns", str(t_dmg)), 11, Color("94a3b8")))
 
 func show_run_recap() -> void:
 	g._clear(); g._play_music(false)
@@ -1793,24 +1793,23 @@ func _format_battle_log_entry(entry: Dictionary) -> String:
 func _show_victory_scroll_modal() -> void:
 	if g.overlay == null: return
 	_clear_victory_scroll_modal()
-	var backdrop := Panel.new()
-	backdrop.name = "VictoryScrollModal"
-	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	backdrop.add_theme_stylebox_override("panel", g._panel(Color(0, 0, 0, 0.75), 0))
-	backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
-	g.overlay.add_child(backdrop)
+	var modal := g._modal_dialog("VictoryScrollModal", _clear_victory_scroll_modal)
+
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	modal.add_child(center)
 
 	var scroll_panel := PanelContainer.new()
 	scroll_panel.custom_minimum_size = Vector2(340, 520)
-	scroll_panel.size = scroll_panel.custom_minimum_size
-	scroll_panel.position = Vector2(17, 100)
 	var scroll_style := g._panel(Color("2d1e12"), 14, Color("d4af37"))
 	scroll_style.border_width_left = 3
 	scroll_style.border_width_right = 3
 	scroll_style.border_width_top = 8
 	scroll_style.border_width_bottom = 8
 	scroll_panel.add_theme_stylebox_override("panel", scroll_style)
-	backdrop.add_child(scroll_panel)
+	scroll_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	center.add_child(scroll_panel)
 
 	var inner_pad := MarginContainer.new()
 	for s in ["left", "right", "top", "bottom"]: inner_pad.add_theme_constant_override("margin_%s" % s, 12)
@@ -1836,14 +1835,14 @@ func _show_victory_scroll_modal() -> void:
 	var header_lbl := g._label("📜 " + g.t("ui.victory_scroll_title"), 18, Color("4a2810"), HORIZONTAL_ALIGNMENT_CENTER)
 	vbox.add_child(header_lbl)
 
-	var sub_lbl := g._label("太上清微 · 降魔伏妖录", 10, Color("8c6239"), HORIZONTAL_ALIGNMENT_CENTER)
+	var sub_lbl := g._label(g.t("ui.victory_scroll_sub"), 10, Color("8c6239"), HORIZONTAL_ALIGNMENT_CENTER)
 	vbox.add_child(sub_lbl)
 
 	var div := HSeparator.new()
 	vbox.add_child(div)
 
-	var stage_name := "关卡 %d" % (g.current_stage + 1)
-	var boss_lbl := g._label("✦ 降伏妖魔: " + stage_name, 12, Color("2b1b11"))
+	var stage_name := g.tf("ui.victory_scroll_stage_fmt", g.current_stage + 1)
+	var boss_lbl := g._label(g.tf("ui.victory_scroll_foe_fmt", stage_name), 12, Color("2b1b11"))
 	vbox.add_child(boss_lbl)
 
 	var turns: int = int(g.battle_telemetry.get("turns", 1)) if g.battle_telemetry else 1
@@ -1852,9 +1851,9 @@ func _show_victory_scroll_modal() -> void:
 
 	var stats_col := VBoxContainer.new()
 	stats_col.add_theme_constant_override("separation", 4)
-	stats_col.add_child(g._label("• 鏖战回合: %d" % turns, 11, Color("423226")))
-	stats_col.add_child(g._label("• 倾泻灵威: %d 点" % dmg, 11, Color("802020")))
-	stats_col.add_child(g._label("• 御气化盾: %d 点" % blk, 11, Color("205080")))
+	stats_col.add_child(g._label(g.tf("ui.victory_scroll_turns_fmt", turns), 11, Color("423226")))
+	stats_col.add_child(g._label(g.tf("ui.victory_scroll_dmg_fmt", dmg), 11, Color("802020")))
+	stats_col.add_child(g._label(g.tf("ui.victory_scroll_blk_fmt", blk), 11, Color("205080")))
 	vbox.add_child(stats_col)
 
 	var impacts: Dictionary = g.battle_telemetry.get("card_impact", {}) if g.battle_telemetry else {}
@@ -1864,16 +1863,16 @@ func _show_victory_scroll_modal() -> void:
 		if int(impacts[cid]) > best_score:
 			best_score = int(impacts[cid])
 			best_card_id = cid
-	var mvp_card_name := "普攻刺击"
+	var mvp_card_name := g.t("ui.victory_scroll_default_mvp")
 	if not best_card_id.is_empty():
 		var c_data := g.content.card(best_card_id)
-		mvp_card_name = str(c_data.get("name_en", c_data.get("name", ""))) if g.lang == "en" else str(c_data.get("name", ""))
+		mvp_card_name = g._card_name(c_data, best_card_id)
 	var mvp_box := PanelContainer.new()
 	var m_style := g._panel(Color("f4eedb"), 6, Color("c29e46"))
 	m_style.content_margin_left = 8; m_style.content_margin_right = 8
 	m_style.content_margin_top = 4; m_style.content_margin_bottom = 4
 	mvp_box.add_theme_stylebox_override("panel", m_style)
-	var mvp_text := g._label("★ 本命通天灵牌: " + mvp_card_name, 11, Color("6b4c1b"), HORIZONTAL_ALIGNMENT_CENTER)
+	var mvp_text := g._label(g.tf("ui.victory_scroll_mvp_fmt", mvp_card_name), 11, Color("6b4c1b"), HORIZONTAL_ALIGNMENT_CENTER)
 	mvp_box.add_child(mvp_text)
 	vbox.add_child(mvp_box)
 
@@ -1884,12 +1883,12 @@ func _show_victory_scroll_modal() -> void:
 	seal_style.border_width_left = 2; seal_style.border_width_right = 2
 	seal_style.border_width_top = 2; seal_style.border_width_bottom = 2
 	seal_box.add_theme_stylebox_override("panel", seal_style)
-	var seal_lbl := g._label("【诛邪降魔印】", 11, Color("fff176"), HORIZONTAL_ALIGNMENT_CENTER)
+	var seal_lbl := g._label(g.t("ui.victory_scroll_seal"), 11, Color("fff176"), HORIZONTAL_ALIGNMENT_CENTER)
 	seal_box.add_child(seal_lbl)
 	vbox.add_child(seal_box)
 
-	var copy_btn := g._button("复制战绩密卷", func():
-		var share_text := "【灵缚·降妖画卷】\n关卡: %s\n回合: %d | 伤害: %d | 抵御: %d\n本命神牌: %s\n印戳: 诛邪降魔印" % [stage_name, turns, dmg, blk, mvp_card_name]
+	var copy_btn := g._button(g.t("ui.victory_scroll_copy_btn"), func():
+		var share_text := g.tf("ui.victory_scroll_share_fmt", [stage_name, turns, dmg, blk, mvp_card_name])
 		DisplayServer.clipboard_set(share_text)
 		g._toast(g.t("ui.victory_scroll_copied"), g.GOLD)
 	, Color("8c2d19"), Vector2(0, 32))
@@ -1903,7 +1902,9 @@ func _show_victory_scroll_modal() -> void:
 func _clear_victory_scroll_modal() -> void:
 	if g.overlay == null: return
 	var old := g.overlay.get_node_or_null("VictoryScrollModal")
-	if old and is_instance_valid(old): old.queue_free()
+	if old and is_instance_valid(old):
+		if old.get_parent(): old.get_parent().remove_child(old)
+		old.queue_free()
 
 func _spawn_victory_coin_fountain(parent: Control) -> void:
 	if parent == null or not is_instance_valid(parent): return

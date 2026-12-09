@@ -482,16 +482,16 @@ func show_battle() -> void:
 		var arc_col: Color = g.GOLD
 		match arc_id:
 			"archetype_fire":
-				arc_name = "🔥 烈火焚身"
+				arc_name = g.t("ui.battle_arch_fire")
 				arc_col = Color("f97316")
 			"archetype_stone":
-				arc_name = "🗿 不动金刚"
+				arc_name = g.t("ui.battle_arch_stone")
 				arc_col = Color("eab308")
 			"archetype_poison":
-				arc_name = "🐍 万毒噬心"
+				arc_name = g.t("ui.battle_arch_poison")
 				arc_col = Color("4ade80")
 			"archetype_wind":
-				arc_name = "🌪️ 疾风连击"
+				arc_name = g.t("ui.battle_arch_wind")
 				arc_col = Color("38bdf8")
 		var a_style := g._panel(Color("162426"), 8, arc_col)
 		a_style.content_margin_left = 6; a_style.content_margin_right = 6
@@ -504,16 +504,16 @@ func show_battle() -> void:
 	if season_id != "":
 		var season_badge := PanelContainer.new()
 		season_badge.name = "SeasonBadge"
-		var s_name := "🌸 节气·灵雨"
+		var s_name := g.t("ui.battle_season_spring")
 		var s_col := Color("38bdf8")
 		if season_id == "season_summer_blaze":
-			s_name = "☀️ 节气·炽炎"
+			s_name = g.t("ui.battle_season_summer")
 			s_col = Color("f97316")
 		elif season_id == "season_autumn_wind":
-			s_name = "🍂 节气·金风"
+			s_name = g.t("ui.battle_season_autumn")
 			s_col = Color("facc15")
 		elif season_id == "season_winter_frost":
-			s_name = "❄️ 节气·霜降"
+			s_name = g.t("ui.battle_season_winter")
 			s_col = Color("93c5fd")
 		var s_style := g._panel(Color("162426"), 8, s_col)
 		s_style.content_margin_left = 6; s_style.content_margin_right = 6
@@ -528,7 +528,7 @@ func show_battle() -> void:
 		t_style.content_margin_left = 6; t_style.content_margin_right = 6
 		t_style.content_margin_top = 2; t_style.content_margin_bottom = 2
 		trib_badge.add_theme_stylebox_override("panel", t_style)
-		trib_badge.add_child(g._label("⚡ 紫霄雷劫", 10, Color("e879f9"), HORIZONTAL_ALIGNMENT_CENTER))
+		trib_badge.add_child(g._label(g.t("ui.battle_tribulation_badge"), 10, Color("e879f9"), HORIZONTAL_ALIGNMENT_CENTER))
 		top_sub.add_child(trib_badge)
 	if top_sub.get_child_count() > 0:
 		page.add_child(top_sub)
@@ -1172,7 +1172,7 @@ func _enemy_view(index: int, depth_t := 0.0) -> Control:
 		var rage_cur: int = int(enemy.get("rage", 0))
 		var is_enraged: bool = bool(enemy.get("is_enraged", false))
 		var rage_color: Color = Color("ef4444") if is_enraged else Color("f97316")
-		var rage_text: String = "狂暴 MAX!" if is_enraged else "怒气 %d/100" % rage_cur
+		var rage_text: String = g.t("ui.boss_rage_max") if is_enraged else g.tf("ui.boss_rage_fmt", rage_cur)
 		var rage_bar := g._stat_bar(hp_bar_w, 10.0, rage_cur, 100, rage_color, rage_text, 8)
 		rage_bar.name = "BossRageBar"
 		rage_bar.position = Vector2(6.0, next_y)
@@ -1238,7 +1238,7 @@ func _build_player_stage() -> Control:
 	var fam_qi: int = int(g.combat.state.get("familiar_qi", 0)) if (g.combat and g.combat.state) else 0
 	var can_fam_ult: bool = (fam_qi >= 100)
 	fam_btn.text = "🦊" if not can_fam_ult else "🦊⚡"
-	fam_btn.tooltip_text = g.t("ui.familiar_ultimate_ready") if can_fam_ult else "灵宠本命灵技 (打出卡牌蓄力: %d%%)" % fam_qi
+	fam_btn.tooltip_text = g.t("ui.familiar_ultimate_ready") if can_fam_ult else g.tf("ui.familiar_ult_charge_tooltip", fam_qi)
 	fam_btn.custom_minimum_size = Vector2(34.0, 34.0)
 	fam_btn.size = fam_btn.custom_minimum_size
 	fam_btn.position = Vector2(player_x + 58.0, 48.0)
@@ -1293,7 +1293,7 @@ func _build_player_stage() -> Control:
 		quick_btn.name = "CombatQuickPouchBtn"
 		quick_btn.text = "⚡" if not pill_used else "🔒"
 		var quick_name: String = str(quick_recipe.get("name_en" if g.lang == "en" else "name_zh", quick_pk))
-		quick_btn.tooltip_text = "一键快捷服丹: %s (余量: %d)" % [quick_name, int(pills_inv.get(quick_pk, 0))]
+		quick_btn.tooltip_text = g.tf("ui.pill_quick_tooltip_fmt", [quick_name, int(pills_inv.get(quick_pk, 0))])
 		quick_btn.custom_minimum_size = Vector2(28.0, 28.0)
 		quick_btn.size = quick_btn.custom_minimum_size
 		quick_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -1743,9 +1743,9 @@ func _add_hand(page: VBoxContainer) -> void:
 					break
 		if has_playable and unspent > 0 and not pass_confirm_active[0]:
 			pass_confirm_active[0] = true
-			g._toast("尚有余力未发，再按一次结束", g.GOLD)
+			g._toast(g.t("ui.pass_turn_confirm_toast"), g.GOLD)
 			if pass_btn != null and is_instance_valid(pass_btn):
-				pass_btn.text = "确认?"
+				pass_btn.text = g.t("ui.pass_turn_confirm_btn")
 				var reset_tw := pass_btn.create_tween()
 				pass_btn.tree_exited.connect(reset_tw.kill)
 				reset_tw.tween_interval(3.0)
@@ -4317,7 +4317,7 @@ func _advance_to_reward() -> void:
 		g.in_sandbox = false
 		if g.active_modifier.get("is_tribulation", false):
 			SpiritSave.advance_cultivation_realm(g.profile)
-			g._toast("✦ 雷劫散去，大境界突破成功！", g.GOLD)
+			g._toast(g.t("ui.tribulation_victory_toast"), g.GOLD)
 			g.show_camp()
 			if g._camp_screen and g._camp_screen.has_method("_show_realm_breakthrough_ceremony"):
 				g._camp_screen._show_realm_breakthrough_ceremony(int(g.profile.get("cultivation_realm", 0)))
@@ -4327,7 +4327,7 @@ func _advance_to_reward() -> void:
 			if not g.profile.lethal_puzzles_cleared.has(pid):
 				g.profile.lethal_puzzles_cleared.append(pid)
 				SpiritSave.write(g.profile)
-			g._toast("✦ 残局破解！神识大增！", g.JADE)
+			g._toast(g.t("ui.puzzle_cleared_toast"), g.JADE)
 		else:
 			g._toast(g.t("ui.sandbox_complete_toast"), g.JADE)
 		g.show_camp()
@@ -4902,13 +4902,15 @@ func _combat_event(kind: String, payload: Dictionary) -> void:
 	elif kind == "player_burn": g._toast("♨ −%d" % payload.amount, Color("ff9868"))
 	elif kind == "thorns": g._toast(g.tf("ui.thorns_toast", payload.amount), Color("ff8a8a"))
 	elif kind == "revive": g._toast(g.tf("ui.revive_toast", payload.amount),Color("9bffd3"))
-	elif kind == "ultimate_cast": g._toast("✦ %s ✦" % payload.get("name", "Ultimate"), Color("ffd700"))
+	elif kind == "ultimate_cast":
+		var ult_name: String = str(payload.get("name_en", payload.get("name", "Ultimate"))) if g.lang == "en" else str(payload.get("name", "Ultimate"))
+		g._toast("✦ %s ✦" % ult_name, Color("ffd700"))
 	elif kind == "boss_phase_transition":
 		_shake_screen(18.0, 0.6)
 		g.play_sfx("attack_heavy")
 		g._haptic("crit")
 		_show_boss_enrage_cinematic(0)
-		_spawn_enemy_floating_text(0, "【法相天地 · 狂暴】", Color("ef4444"), 32, true)
+		_spawn_enemy_floating_text(0, g.t("ui.combat_boss_phase_banner"), Color("ef4444"), 32, true)
 
 	elif kind == "boss_weakpoint_broken":
 		_shake_screen(14.0, 0.4)
@@ -4918,39 +4920,39 @@ func _combat_event(kind: String, payload: Dictionary) -> void:
 	elif kind == "boss_enraged":
 		_shake_screen(10.0, 0.35)
 		g.play_sfx("attack_heavy")
-		_spawn_enemy_floating_text(int(payload.get("enemy", 0)), "⚠️ 狂暴 MAX!", Color("ef4444"), 28, true)
-		g._toast("首领陷入狂暴状态！攻击力大幅提升！", Color("ef4444"))
+		_spawn_enemy_floating_text(int(payload.get("enemy", 0)), g.t("ui.combat_boss_enraged_float"), Color("ef4444"), 28, true)
+		g._toast(g.t("ui.combat_boss_enraged_toast"), Color("ef4444"))
 	elif kind == "boss_calmed":
-		_spawn_enemy_floating_text(int(payload.get("enemy", 0)), "怒气平息", Color("60a5fa"), 20)
+		_spawn_enemy_floating_text(int(payload.get("enemy", 0)), g.t("ui.combat_boss_calmed"), Color("60a5fa"), 20)
 	elif kind == "dual_vaporize":
-		_spawn_enemy_floating_text(int(payload.get("target", 0)), "💨 蒸腾 +%d" % payload.get("damage", 8), Color("38bdf8"), 24)
+		_spawn_enemy_floating_text(int(payload.get("target", 0)), g.tf("ui.combat_dual_vaporize", int(payload.get("damage", 8))), Color("38bdf8"), 24)
 	elif kind == "dual_magma_molten":
-		_spawn_enemy_floating_text(int(payload.get("target", 0)), "🌋 崩岳 +%d" % payload.get("bonus", 6), Color("f97316"), 24)
+		_spawn_enemy_floating_text(int(payload.get("target", 0)), g.tf("ui.combat_dual_magma", int(payload.get("bonus", 6))), Color("f97316"), 24)
 	elif kind == "dual_thunder_earth":
-		_spawn_enemy_floating_text(int(payload.get("target", 0)), "⚡ 碎岳夺甲 -%d" % payload.get("stolen_shield", 0), Color("fbbf24"), 22)
+		_spawn_enemy_floating_text(int(payload.get("target", 0)), g.tf("ui.combat_dual_thunder_earth", int(payload.get("stolen_shield", 0))), Color("fbbf24"), 22)
 	elif kind == "familiar_assist":
-		_spawn_player_floating_text("🐾 灵宠庇护 +%d" % payload.get("shield", 3), Color("6ee7b7"), 22)
+		_spawn_player_floating_text(g.tf("ui.combat_familiar_assist", int(payload.get("shield", 3))), Color("6ee7b7"), 22)
 	elif kind == "leyline_surge":
-		_spawn_player_floating_text("🌀 地脉灵涌 +%d 灵气" % payload.get("qi", 15), Color("a78bfa"), 20)
+		_spawn_player_floating_text(g.tf("ui.combat_leyline_surge", int(payload.get("qi", 15))), Color("a78bfa"), 20)
 	elif kind == "elemental_cycle_proc":
 		var c_type: String = str(payload.get("type", ""))
-		var c_name := "☯ 五行相生"
+		var c_name := g.t("ui.combat_cycle_default")
 		var c_color := Color("5ffbe2")
 		match c_type:
 			"wood_fire":
-				c_name = "☯ 木生火 · 炽烈爆燃"
+				c_name = g.t("ui.combat_cycle_wood_fire")
 				c_color = Color("f97316")
 			"fire_earth":
-				c_name = "☯ 火生土 · 熔岩凝甲"
+				c_name = g.t("ui.combat_cycle_fire_earth")
 				c_color = Color("fbbf24")
 			"earth_metal":
-				c_name = "☯ 土生金 · 金石破障"
+				c_name = g.t("ui.combat_cycle_earth_metal")
 				c_color = Color("facc15")
 			"metal_water":
-				c_name = "☯ 金生水 · 甘霖反哺"
+				c_name = g.t("ui.combat_cycle_metal_water")
 				c_color = Color("38bdf8")
 			"water_wood":
-				c_name = "☯ 水生木 · 万物滋荣"
+				c_name = g.t("ui.combat_cycle_water_wood")
 				c_color = Color("4ade80")
 		_spawn_player_floating_text(c_name, c_color, 24)
 		g._toast(c_name, c_color)
@@ -4961,25 +4963,25 @@ func _combat_event(kind: String, payload: Dictionary) -> void:
 		_flash_screen_bloom()
 		g.play_sfx("attack_heavy")
 		g._haptic("lethal")
-		_spawn_player_floating_text("⚡【大五行造化圆满】-%d!⚡" % payload.get("damage", 25), Color("ffd700"), 30)
-		g._toast("⚡ 天地共鸣！大五行造化圆满降临！", Color("ffd700"))
+		_spawn_player_floating_text(g.tf("ui.combat_great_wheel_float", int(payload.get("damage", 25))), Color("ffd700"), 30)
+		g._toast(g.t("ui.combat_great_wheel_toast"), Color("ffd700"))
 	elif kind == "destiny_boon_proc":
 		var b_id: String = str(payload.get("id", ""))
-		var b_title := "✦ 仙命觉醒 ✦"
-		if b_id == "heavenly_roots": b_title = "🌱 天灵根 · 灵气回流 +1"
-		elif b_id == "avatar_of_thunder": b_title = "⚡ 雷霆化身 · 天雷轰顶 -%d" % payload.get("damage", 5)
-		elif b_id == "pure_mind": b_title = "💧 清心无妄 · 涤尘回春 +%d" % payload.get("heal", 2)
-		elif b_id == "phoenix_rebirth": b_title = "🔥 涅槃真火 · 死境重生 +%d!" % payload.get("heal", 15)
+		var b_title := g.t("ui.combat_boon_default")
+		if b_id == "heavenly_roots": b_title = g.t("ui.combat_boon_roots")
+		elif b_id == "avatar_of_thunder": b_title = g.tf("ui.combat_boon_thunder", int(payload.get("damage", 5)))
+		elif b_id == "pure_mind": b_title = g.tf("ui.combat_boon_pure_mind", int(payload.get("heal", 2)))
+		elif b_id == "phoenix_rebirth": b_title = g.tf("ui.combat_boon_phoenix", int(payload.get("heal", 15)))
 		_spawn_player_floating_text(b_title, Color("ffd700"), 22)
 		g._toast(b_title, Color("ffd700"))
 	elif kind == "archetype_proc":
 		var t_type := str(payload.get("type", ""))
 		if t_type == "wind":
-			_spawn_player_floating_text("🌪️ 疾风连击 +1 能量", Color("38bdf8"), 22)
+			_spawn_player_floating_text(g.t("ui.combat_arch_proc_wind"), Color("38bdf8"), 22)
 		elif t_type == "stone":
-			_spawn_player_floating_text("🗿 金刚磐石 +3 护盾", Color("eab308"), 22)
+			_spawn_player_floating_text(g.t("ui.combat_arch_proc_stone"), Color("eab308"), 22)
 		elif t_type == "fire":
-			_spawn_enemy_floating_text(int(payload.get("target", 0)), "🔥 烈火焚身 +1 灼烧", Color("f97316"), 22)
+			_spawn_enemy_floating_text(int(payload.get("target", 0)), g.t("ui.combat_arch_proc_fire"), Color("f97316"), 22)
 	elif kind == "equipment":
 		var item := g.content.equipment(payload.id); if not item.is_empty(): g._toast("%s %s" % [item.icon, g._equip_name(item)],g.GOLD)
 	elif kind == "card":
@@ -5016,7 +5018,7 @@ func _combat_event(kind: String, payload: Dictionary) -> void:
 			var col: Color = Color("f87171")
 			var f_size: int = 24
 			if is_lethal:
-				txt = "☠ −%d 诛" % dmg
+				txt = g.tf("ui.combat_dmg_lethal_fmt", dmg)
 				col = Color("ef4444")
 				f_size = 30
 			elif is_heavy:
@@ -5024,7 +5026,7 @@ func _combat_event(kind: String, payload: Dictionary) -> void:
 				col = Color("fbbf24")
 				f_size = 28
 			elif is_pierce:
-				txt = "🗡 −%d 破" % dmg
+				txt = g.tf("ui.combat_dmg_pierce_fmt", dmg)
 				col = Color("c084fc")
 				f_size = 25
 			elif is_vuln:
@@ -5090,14 +5092,14 @@ func _combat_event(kind: String, payload: Dictionary) -> void:
 	elif kind == "shatter":
 		var enemy_idx: int = int(payload.get("enemy", 0))
 		var s_amt: int = int(payload.get("amount", 8))
-		g._toast("❄ 寒霜碎裂 −%d" % s_amt, Color("80d8ff"))
+		g._toast(g.tf("ui.combat_shatter_toast", s_amt), Color("80d8ff"))
 		_spawn_enemy_floating_text(enemy_idx, "❄ −%d" % s_amt, Color("80d8ff"))
 	elif kind == "dodge":
 		var enemy_idx: int = int(payload.get("enemy", 0))
-		g._toast("⚡ 闪避 (DODGE)!", Color("ffe066"))
+		g._toast(g.t("ui.combat_dodge_toast"), Color("ffe066"))
 		_spawn_enemy_floating_text(enemy_idx, "DODGE!", Color("ffe066"))
 	elif kind == "mirror_shield_blocked":
-		g._toast("✦ 镜盾抵消 (NEGATED) ✦", Color("c084fc"))
+		g._toast(g.t("ui.combat_mirror_negated_toast"), Color("c084fc"))
 		_spawn_player_floating_text("NEGATED", Color("c084fc"))
 	elif kind == "boss_phase_change":
 		g._set_boss_phase_music(true)
@@ -5111,22 +5113,22 @@ func _combat_event(kind: String, payload: Dictionary) -> void:
 		var e_idx: int = int(payload.get("enemy", 0))
 		if m_kind == "undying":
 			_shake_screen(10.0, 0.5)
-			g._toast("☠ 不灭复生 (UNDYING)!", Color("ff5959"))
+			g._toast(g.t("ui.combat_undying_toast"), Color("ff5959"))
 			_spawn_enemy_floating_text(e_idx, "REVIVED!", Color("ff5959"))
 		elif m_kind == "mark":
-			g._toast("🎯 猎人印记 −%d" % payload.get("amount", 0), Color("ff8a8a"))
+			g._toast(g.tf("ui.combat_mark_toast", int(payload.get("amount", 0))), Color("ff8a8a"))
 		elif m_kind == "counterspell":
-			g._toast("⚡ 咒法反制: 灼烧 +%d" % payload.get("amount", 0), Color("ff9868"))
+			g._toast(g.tf("ui.combat_counterspell_toast", int(payload.get("amount", 0))), Color("ff9868"))
 		elif m_kind == "absorb_burn":
-			g._toast("🔥 灼烧汲取: 护盾 +%d" % payload.get("amount", 0), Color("ffa94d"))
+			g._toast(g.tf("ui.combat_absorb_burn_toast", int(payload.get("amount", 0))), Color("ffa94d"))
 			_spawn_enemy_floating_text(e_idx, "🛡 +%d" % payload.get("amount", 0), Color("ffa94d"))
 		elif m_kind == "enrage":
-			g._toast("💢 激怒: 攻击 +%d" % payload.get("amount", 0), Color("ff4d4d"))
+			g._toast(g.tf("ui.combat_enrage_toast", int(payload.get("amount", 0))), Color("ff4d4d"))
 			_spawn_enemy_floating_text(e_idx, "ENRAGE +%d" % payload.get("amount", 0), Color("ff4d4d"))
 		elif m_kind == "soul_tide":
-			g._toast("🌀 魂潮侵蚀: 诅咒入魂", Color("a78bfa"))
+			g._toast(g.t("ui.combat_soul_tide_toast"), Color("a78bfa"))
 		elif m_kind == "mirror_shield":
-			g._toast("🛡 镜盾构筑完成", Color("60a5fa"))
+			g._toast(g.t("ui.combat_mirror_built_toast"), Color("60a5fa"))
 		elif m_kind == "heal_on_attack":
 			_spawn_enemy_floating_text(e_idx, "+%d HP" % payload.get("amount", 0), Color("9bffd3"))
 		elif m_kind == "burn_on_hit":
@@ -5257,7 +5259,7 @@ func _show_boss_intro_banner(encounter: Dictionary) -> void:
 	var prefix_lbl := g._label(prefix_text, 11, Color("ffb076"), HORIZONTAL_ALIGNMENT_CENTER, true)
 	vbox.add_child(prefix_lbl)
 
-	var boss_name: String = str(encounter.get("name", "领主"))
+	var boss_name: String = g._enemy_name(encounter)
 	var name_lbl := g._label(boss_name, 20, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER, true)
 	vbox.add_child(name_lbl)
 
@@ -5804,19 +5806,18 @@ func _spawn_boss_bark(enemy_idx: int, text: String) -> void:
 func _show_combat_pill_modal() -> void:
 	if g.overlay == null or g.combat == null: return
 	_clear_combat_pill_modal()
-	var backdrop := Panel.new()
-	backdrop.name = "CombatPillModal"
-	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	backdrop.add_theme_stylebox_override("panel", g._panel(Color(0, 0, 0, 0.65), 0))
-	backdrop.mouse_filter = Control.MOUSE_FILTER_STOP
-	g.overlay.add_child(backdrop)
+	var modal := g._modal_dialog("CombatPillModal", _clear_combat_pill_modal)
+
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	modal.add_child(center)
 
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(300, 260)
-	panel.size = panel.custom_minimum_size
-	panel.position = Vector2(37, 240)
 	panel.add_theme_stylebox_override("panel", g._panel(Color("0f241d"), 14, Color("10b981")))
-	backdrop.add_child(panel)
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	center.add_child(panel)
 
 	var pad := MarginContainer.new()
 	for s in ["left", "right", "top", "bottom"]: pad.add_theme_constant_override("margin_%s" % s, 12)
@@ -5826,7 +5827,7 @@ func _show_combat_pill_modal() -> void:
 	vbox.add_theme_constant_override("separation", 8)
 	pad.add_child(vbox)
 
-	vbox.add_child(g._label("💊 灵丹破局 (每场限服一粒)", 14, Color("a7f3d0"), HORIZONTAL_ALIGNMENT_CENTER))
+	vbox.add_child(g._label(g.t("ui.combat_pill_modal_title"), 14, Color("a7f3d0"), HORIZONTAL_ALIGNMENT_CENTER))
 
 	var pills_inv: Dictionary = g.profile.get("alchemy_pills", {})
 	for recipe_id in SpiritContent.ALCHEMY_RECIPES:
@@ -5839,7 +5840,7 @@ func _show_combat_pill_modal() -> void:
 		row.add_theme_constant_override("separation", 8)
 		var info_col := VBoxContainer.new()
 		info_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		info_col.add_child(g._label("%s (存量: %d)" % [r_name, count], 11, Color("ffd700") if count > 0 else g.MUTED))
+		info_col.add_child(g._label("%s (%s)" % [r_name, g.tf("ui.alchemy_stock_fmt", count)], 11, Color("ffd700") if count > 0 else g.MUTED))
 		info_col.add_child(g._label(r_desc, 9, Color("94a3b8")))
 		row.add_child(info_col)
 
@@ -5850,17 +5851,21 @@ func _show_combat_pill_modal() -> void:
 				_clear_combat_pill_modal()
 				show_battle()
 		, Color("059669") if count > 0 else Color("1e293b"), Vector2(60, 28))
+		use_btn.name = "CombatPillUseBtn_%s" % recipe_id
 		use_btn.disabled = count <= 0
 		row.add_child(use_btn)
 		vbox.add_child(row)
 
 	var cancel_btn := g._button(g.t("ui.cancel"), _clear_combat_pill_modal, Color("334155"), Vector2(0, 30))
+	cancel_btn.name = "CombatPillCancelBtn"
 	vbox.add_child(cancel_btn)
 
 func _clear_combat_pill_modal() -> void:
 	if g.overlay == null: return
 	var old := g.overlay.get_node_or_null("CombatPillModal")
-	if old and is_instance_valid(old): old.queue_free()
+	if old and is_instance_valid(old):
+		if old.get_parent(): old.get_parent().remove_child(old)
+		old.queue_free()
 
 class HeroShaderLightingController extends Node:
 	var sprite: Sprite2D

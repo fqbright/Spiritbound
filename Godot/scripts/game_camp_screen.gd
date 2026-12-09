@@ -1338,15 +1338,15 @@ func _sanctuary_garden_section() -> Control:
 
 	var stg_info := HBoxContainer.new()
 	stg_info.add_theme_constant_override("separation", 6)
-	var fox_avatar := g._label("🦊 灵狐", 13, Color("fba542"))
+	var fox_avatar := g._label(g.t("ui.familiar_fox_label"), 13, Color("fba542"))
 	fox_avatar.name = "FoxAvatar"
 	stg_info.add_child(fox_avatar)
 	stg_info.add_child(g._label("【%s】" % stg_name, 11, Color("ffd700")))
 	stg_info.add_child(g._label(perk_desc, 9, Color("93c5fd")))
 	if fam_stg < 3:
-		stg_info.add_child(g._label("契合: %d/100" % fam_aff, 9, Color("a7f3d0")))
+		stg_info.add_child(g._label(g.tf("ui.familiar_affinity_fmt", fam_aff), 9, Color("a7f3d0")))
 	else:
-		stg_info.add_child(g._label("★ 极境成道 ★", 9, Color("ffd700")))
+		stg_info.add_child(g._label(g.t("ui.familiar_max_stage"), 9, Color("ffd700")))
 	vbox.add_child(stg_info)
 
 	var on_pet := func():
@@ -1377,7 +1377,7 @@ func _sanctuary_garden_section() -> Control:
 		if aff >= 100 and stg < 3:
 			stg += 1
 			aff = 0
-			g._toast("✦ 灵狐突破！升至【%s】！" % g.t("ui.familiar_stage_%d" % stg), Color("ffd700"))
+			g._toast(g.tf("ui.familiar_breakthrough_toast", g.t("ui.familiar_stage_%d" % stg)), Color("ffd700"))
 		g.profile.familiar_stage = stg
 		g.profile.familiar_affinity = aff
 		SpiritSave.write(g.profile)
@@ -1395,7 +1395,7 @@ func _sanctuary_garden_section() -> Control:
 	var on_feed := func():
 		var dust: int = int(g.profile.get("card_dust", 0))
 		if dust < 15:
-			g._toast("需 15 灵尘投喂灵狐", Color("ff8a8a"))
+			g._toast(g.t("ui.familiar_feed_need_dust"), Color("ff8a8a"))
 			return
 		g.profile.card_dust = dust - 15
 		var aff: int = int(g.profile.get("familiar_affinity", 0)) + 25
@@ -1403,7 +1403,7 @@ func _sanctuary_garden_section() -> Control:
 		if aff >= 100 and stg < 3:
 			stg += 1
 			aff = 0
-			g._toast("✦ 灵狐突破！升至【%s】！" % g.t("ui.familiar_stage_%d" % stg), Color("ffd700"))
+			g._toast(g.tf("ui.familiar_breakthrough_toast", g.t("ui.familiar_stage_%d" % stg)), Color("ffd700"))
 		g.profile.familiar_stage = stg
 		g.profile.familiar_affinity = aff
 		SpiritSave.write(g.profile)
@@ -1499,10 +1499,10 @@ func _herb_garden_and_cauldron_section() -> Control:
 
 		var craft_btn := g._button(g.t("ui.craft_pill_btn"), func():
 			if SpiritSave.craft_pill(g.profile, r_id):
-				g._toast("✦ " + r_name + " 炼制成功！", g.GOLD)
+				g._toast(g.tf("ui.pill_crafted_fmt", r_name), g.GOLD)
 				show_camp()
 			else:
-				g._toast("灵草不足，无法开炉炼制", Color("f87171"))
+				g._toast(g.t("ui.pill_insufficient_herbs"), Color("f87171"))
 		, Color("2d261e"), Vector2(56, 30))
 		craft_btn.name = "CraftPillBtn_" + r_id
 		r_row.add_child(craft_btn)
@@ -1555,7 +1555,7 @@ func _astral_roots_section() -> Control:
 			if cur_sparks <= 0:
 				var d_cost := 40
 				if int(g.profile.get("card_dust", 0)) < d_cost:
-					g._toast("需 1 星魄或 40 灵尘点亮", Color("ff8a8a"))
+					g._toast(g.t("ui.astral_need_cost_toast"), Color("ff8a8a"))
 					return
 				g.profile.card_dust = int(g.profile.get("card_dust", 0)) - d_cost
 			else:
@@ -3052,7 +3052,7 @@ func _show_player_deck_inspector_modal(player_name: String, char_id: String, cat
 		card_list.add_child(c_panel)
 
 	# Footer runes & inscriptions
-	vbox.add_child(g._label(g.t("ui.deck_inspector_runes") + ": ✦ 乾坤灵火纹 · ✦ 金石重甲印", 9, Color("78e9c0"), HORIZONTAL_ALIGNMENT_CENTER))
+	vbox.add_child(g._label(g.t("ui.deck_inspector_runes") + ": " + g.t("ui.deck_inspector_runes_sample"), 9, Color("78e9c0"), HORIZONTAL_ALIGNMENT_CENTER))
 
 func begin_daily_trial() -> void:
 	g._maybe_show_tutorial("daily_trial")
@@ -3221,19 +3221,19 @@ func _season_pass_banner() -> Control:
 func _get_season_pass_rewards(tier: int) -> Dictionary:
 	var free_gold: int = 40 + tier * 15
 	var free_reward: Dictionary = {"type": "gold", "amount": free_gold, "desc": "%d %s" % [free_gold, g.t("ui.gold")]}
-	if tier == 5: free_reward = {"type": "rune", "id": "rune_swift", "desc": "符文·迅捷"}
-	elif tier == 10: free_reward = {"type": "rune", "id": "rune_burning", "desc": "符文·灼热"}
-	elif tier == 15: free_reward = {"type": "rune", "id": "rune_chain", "desc": "符文·连锁"}
-	elif tier == 20: free_reward = {"type": "rune", "id": "rune_vampiric", "desc": "符文·吸血"}
+	if tier == 5: free_reward = {"type": "rune", "id": "rune_swift", "desc": g.t("ui.season_pass_rune_swift")}
+	elif tier == 10: free_reward = {"type": "rune", "id": "rune_burning", "desc": g.t("ui.season_pass_rune_burning")}
+	elif tier == 15: free_reward = {"type": "rune", "id": "rune_chain", "desc": g.t("ui.season_pass_rune_chain")}
+	elif tier == 20: free_reward = {"type": "rune", "id": "rune_vampiric", "desc": g.t("ui.season_pass_rune_vampiric")}
 
 	var prem_gold: int = 80 + tier * 30
 	var prem_reward: Dictionary = {"type": "gold", "amount": prem_gold, "desc": "%d %s" % [prem_gold, g.t("ui.gold")]}
-	if tier == 3: prem_reward = {"type": "equip", "id": "emberBlade", "desc": "烬火长刀"}
-	elif tier == 7: prem_reward = {"type": "equip", "id": "jadePlate", "desc": "翠玉战甲"}
-	elif tier == 10: prem_reward = {"type": "equip", "id": "stormBow", "desc": "逐电长弓"}
-	elif tier == 14: prem_reward = {"type": "equip", "id": "thornArmor", "desc": "荆棘铠甲"}
-	elif tier == 18: prem_reward = {"type": "equip", "id": "focusCharm", "desc": "凝神灵镜"}
-	elif tier == 20: prem_reward = {"type": "equip", "id": "phoenixMail", "desc": "涅槃羽衣"}
+	if tier == 3: prem_reward = {"type": "equip", "id": "emberBlade", "desc": g._equip_name(g.content.equipment("emberBlade"))}
+	elif tier == 7: prem_reward = {"type": "equip", "id": "jadePlate", "desc": g._equip_name(g.content.equipment("jadePlate"))}
+	elif tier == 10: prem_reward = {"type": "equip", "id": "stormBow", "desc": g._equip_name(g.content.equipment("stormBow"))}
+	elif tier == 14: prem_reward = {"type": "equip", "id": "thornArmor", "desc": g._equip_name(g.content.equipment("thornArmor"))}
+	elif tier == 18: prem_reward = {"type": "equip", "id": "focusCharm", "desc": g._equip_name(g.content.equipment("focusCharm"))}
+	elif tier == 20: prem_reward = {"type": "equip", "id": "phoenixMail", "desc": g._equip_name(g.content.equipment("phoenixMail"))}
 
 	return {"free": free_reward, "premium": prem_reward}
 
@@ -4654,7 +4654,7 @@ func _cultivation_realm_section() -> Control:
 
 	var realm_idx: int = clampi(int(g.profile.get("cultivation_realm", 0)), 0, 4)
 	var realm_name: String = g.t("ui.cultivation_realm_%d" % realm_idx)
-	vbox.add_child(g._label("✦ 修仙大境界: %s" % realm_name, 15, Color("38bdf8"), HORIZONTAL_ALIGNMENT_LEFT))
+	vbox.add_child(g._label(g.tf("ui.cultivation_realm_header_fmt", realm_name), 15, Color("38bdf8"), HORIZONTAL_ALIGNMENT_LEFT))
 	vbox.add_child(g._label(g.t("ui.tribulation_desc"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
 	var row := HBoxContainer.new()
@@ -5253,6 +5253,37 @@ func _bestiary_section() -> Control:
 	row.add_child(open_btn)
 	return panel
 
+func _card_base_stat(card_data: Dictionary, op: String) -> int:
+	var effects: Array = card_data.get("effects", [])
+	if not effects.is_empty():
+		var total: int = 0
+		for eff in effects:
+			if eff is Dictionary and str(eff.get("operation", "")) == op:
+				total += int(eff.get("amount", 0))
+		return total
+	return int(card_data.get(op, 0))
+
+func _card_name_for_lang(card_data: Dictionary, fallback_id: String, target_lang: String) -> String:
+	if card_data.has("nameKey") and not str(card_data.nameKey).is_empty():
+		return g.content.text(str(card_data.nameKey), target_lang)
+	return str(card_data.get("name_en" if target_lang == "en" else "name", fallback_id))
+
+func _collect_card_effects(card_data: Dictionary) -> Array:
+	var out: Array = []
+	var effects: Array = card_data.get("effects", [])
+	if not effects.is_empty():
+		for eff in effects:
+			if eff is Dictionary:
+				out.append(eff.duplicate(true))
+		return out
+	var dmg: int = int(card_data.get("damage", 0))
+	if dmg > 0:
+		out.append({"operation": "damage", "target": "opponent", "amount": dmg})
+	var shld: int = int(card_data.get("shield", 0))
+	if shld > 0:
+		out.append({"operation": "shield", "target": "actor", "amount": shld})
+	return out
+
 func show_card_fusion_modal() -> void:
 	var existing: Node = g.overlay.get_node_or_null("CardFusionModal")
 	if existing != null:
@@ -5291,8 +5322,11 @@ func show_card_fusion_modal() -> void:
 	hdr.add_child(title_lbl)
 	var close_btn := g._button("✕", func():
 		var ex: Node = g.overlay.get_node_or_null("CardFusionModal")
-		if ex != null: ex.queue_free()
+		if ex != null:
+			if ex.get_parent(): ex.get_parent().remove_child(ex)
+			ex.queue_free()
 	, Color("17363e"), Vector2(30, 30))
+	close_btn.name = "CardFusionCloseBtn"
 	hdr.add_child(close_btn)
 	vbox.add_child(hdr)
 
@@ -5300,12 +5334,12 @@ func show_card_fusion_modal() -> void:
 
 	var deck: Array = g.profile.get("deck", []).duplicate()
 	if deck.size() < 2:
-		vbox.add_child(g._label("牌组卡牌不足（需至少2张）" if g.lang != "en" else "Need at least 2 cards in deck to fuse.", 12, Color("ef4444"), HORIZONTAL_ALIGNMENT_CENTER))
+		vbox.add_child(g._label(g.t("ui.card_fusion_need_two"), 12, Color("ef4444"), HORIZONTAL_ALIGNMENT_CENTER))
 		return
 
-	var pick_state: Dictionary = {"c1": -1, "c2": -1}
+	var pick_state: Dictionary = {"c1": -1, "c2": -1, "synth_btn": null}
 	var preview_lbl := g._label(g.t("ui.card_fusion_preview"), 11, Color("fef08a"), HORIZONTAL_ALIGNMENT_CENTER)
-	var fuse_action_btn: Button
+	preview_lbl.name = "CardFusionPreviewLabel"
 
 	var scroll := TouchScrollContainer.new()
 	scroll.allow_vertical = true
@@ -5323,9 +5357,10 @@ func show_card_fusion_modal() -> void:
 		var cid: String = str(deck[idx])
 		var c_data: Dictionary = g.content.card(cid)
 		if c_data.is_empty(): continue
-		var c_name: String = str(c_data.get("name_en" if g.lang == "en" else "name", cid))
+		var c_name: String = g._card_name(c_data, cid)
 		var c_cost: int = int(c_data.get("cost", 1))
-		var card_btn := g._button("%s (Cost %d)" % [c_name, c_cost], Callable(), Color("132d36"), Vector2(0, 32))
+		var card_btn := g._button(g.tf("ui.card_fusion_opt_fmt", [c_name, c_cost]), Callable(), Color("132d36"), Vector2(0, 32))
+		card_btn.name = "CardFusionOptBtn_%d" % idx
 		card_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card_btn.pressed.connect(func():
 			if pick_state.c1 == idx:
@@ -5341,25 +5376,30 @@ func show_card_fusion_modal() -> void:
 
 			# Update preview
 			if pick_state.c1 >= 0 and pick_state.c2 >= 0 and pick_state.c1 != pick_state.c2:
-				var c1_data: Dictionary = g.content.card(str(deck[pick_state.c1]))
-				var c2_data: Dictionary = g.content.card(str(deck[pick_state.c2]))
-				var fused_name: String = "%s·%s" % [c1_data.get("name", ""), c2_data.get("name", "")]
-				preview_lbl.text = "✦ %s ✦\nCost: %d | DMG: %d | Shield: %d" % [
+				var c1_id: String = str(deck[pick_state.c1])
+				var c2_id: String = str(deck[pick_state.c2])
+				var c1_data: Dictionary = g.content.card(c1_id)
+				var c2_data: Dictionary = g.content.card(c2_id)
+				var sep := " / " if g.lang == "en" else "·"
+				var fused_name: String = "%s%s%s" % [g._card_name(c1_data, c1_id), sep, g._card_name(c2_data, c2_id)]
+				preview_lbl.text = g.tf("ui.card_fusion_preview_fmt", [
 					fused_name,
 					mini(int(c1_data.get("cost", 1)), int(c2_data.get("cost", 1))),
-					int(c1_data.get("damage", 0)) + int(c2_data.get("damage", 0)),
-					int(c1_data.get("shield", 0)) + int(c2_data.get("shield", 0))
-				]
-				if fuse_action_btn: fuse_action_btn.disabled = false
+					_card_base_stat(c1_data, "damage") + _card_base_stat(c2_data, "damage"),
+					_card_base_stat(c1_data, "shield") + _card_base_stat(c2_data, "shield")
+				])
+				var sb_on: Button = pick_state.get("synth_btn") as Button
+				if sb_on != null: sb_on.disabled = false
 			else:
 				preview_lbl.text = g.t("ui.card_fusion_preview")
-				if fuse_action_btn: fuse_action_btn.disabled = true
+				var sb_off: Button = pick_state.get("synth_btn") as Button
+				if sb_off != null: sb_off.disabled = true
 		)
 		card_list.add_child(card_btn)
 
 	vbox.add_child(preview_lbl)
 
-	fuse_action_btn = g._button(g.t("ui.card_fusion_synthesize"), func():
+	var fuse_action_btn := g._button(g.t("ui.card_fusion_synthesize"), func():
 		if pick_state.c1 >= 0 and pick_state.c2 >= 0 and pick_state.c1 != pick_state.c2:
 			var idx1: int = pick_state.c1
 			var idx2: int = pick_state.c2
@@ -5369,20 +5409,30 @@ func show_card_fusion_modal() -> void:
 			var c2_data: Dictionary = g.content.card(c2_id)
 
 			var fused_id: String = "fused_%s_%s" % [c1_id, c2_id]
+			var combined_effects: Array = _collect_card_effects(c1_data)
+			combined_effects.append_array(_collect_card_effects(c2_data))
+			var fused_name_zh: String = "%s·%s" % [_card_name_for_lang(c1_data, c1_id, "zh-Hans"), _card_name_for_lang(c2_data, c2_id, "zh-Hans")]
+			var fused_name_en: String = "%s / %s" % [_card_name_for_lang(c1_data, c1_id, "en"), _card_name_for_lang(c2_data, c2_id, "en")]
 			var fused_card := {
 				"id": fused_id,
-				"name": "%s·%s" % [c1_data.get("name", ""), c2_data.get("name", "")],
-				"name_en": "%s / %s" % [c1_data.get("name_en", c1_id), c2_data.get("name_en", c2_id)],
+				"nameKey": "card." + fused_id,
+				"name": fused_name_zh,
+				"name_en": fused_name_en,
 				"cost": mini(int(c1_data.get("cost", 1)), int(c2_data.get("cost", 1))),
-				"kind": c1_data.get("kind", "attack"),
+				"kind": c1_data.get("kind", "Attack"),
 				"element": "%s_%s" % [c1_data.get("element", "fire"), c2_data.get("element", "metal")],
-				"damage": int(c1_data.get("damage", 0)) + int(c2_data.get("damage", 0)),
-				"shield": int(c1_data.get("shield", 0)) + int(c2_data.get("shield", 0)),
-				"draw": maxi(int(c1_data.get("draw", 0)), int(c2_data.get("draw", 0))),
-				"rarity": "rare",
-				"desc": "%s；%s" % [c1_data.get("desc", ""), c2_data.get("desc", "")],
-				"desc_en": "%s; %s" % [c1_data.get("desc_en", ""), c2_data.get("desc_en", "")]
+				"damage": _card_base_stat(c1_data, "damage") + _card_base_stat(c2_data, "damage"),
+				"shield": _card_base_stat(c1_data, "shield") + _card_base_stat(c2_data, "shield"),
+				"draw": maxi(_card_base_stat(c1_data, "draw"), _card_base_stat(c2_data, "draw")),
+				"effects": combined_effects,
+				"rarity": "Rare",
 			}
+			var prev_lang: String = g.lang
+			g.lang = "zh-Hans"
+			fused_card["desc"] = g._card_description(fused_card)
+			g.lang = "en"
+			fused_card["desc_en"] = g._card_description(fused_card)
+			g.lang = prev_lang
 
 			if not (g.profile.get("fused_cards") is Dictionary): g.profile["fused_cards"] = {}
 			g.profile.fused_cards[fused_id] = fused_card
@@ -5393,15 +5443,20 @@ func show_card_fusion_modal() -> void:
 			g.profile.deck.remove_at(remove_indices[1])
 			g.profile.deck.remove_at(remove_indices[0])
 			g.profile.deck.append(fused_id)
-			g.save_game()
+			SpiritSave.write(g.profile)
 
 			g.play_sfx("card_upgrade")
-			g._toast("✦ %s ✦ %s" % [fused_card.name, g.t("ui.card_fusion_success")], g.GOLD)
+			var display_name: String = str(fused_card.name_en if g.lang == "en" else fused_card.name)
+			g._toast("✦ %s ✦ %s" % [display_name, g.t("ui.card_fusion_success")], g.GOLD)
 			var ex: Node = g.overlay.get_node_or_null("CardFusionModal")
-			if ex != null: ex.queue_free()
+			if ex != null:
+				if ex.get_parent(): ex.get_parent().remove_child(ex)
+				ex.queue_free()
 			show_camp()
 	, Color("0891b2"), Vector2(160, 36))
+	fuse_action_btn.name = "CardFusionSynthesizeBtn"
 	fuse_action_btn.disabled = true
+	pick_state["synth_btn"] = fuse_action_btn
 	vbox.add_child(fuse_action_btn)
 
 func show_bestiary_modal() -> void:
@@ -5602,11 +5657,7 @@ func _show_run_history_modal() -> void:
 			details.add_child(line2)
 
 			var copy_btn := g._button("📋", func():
-				var share_text := "📜【灵境决·修真战报】\n"
-				share_text += "道号: %s\n" % hero_name
-				share_text += "结局: %s · 结算第 %d 关\n" % [result_str, stage_num]
-				share_text += "耗时: %d 回合 · 牌库: %s\n" % [turn_cnt, cards_str]
-				share_text += "灵境决 (Spiritbound) 欢迎道友切磋论道！"
+				var share_text := g.tf("ui.chronicles_share_fmt", [hero_name, result_str, stage_num, turn_cnt, cards_str])
 				DisplayServer.clipboard_set(share_text)
 				g._toast(g.t("ui.chronicles_copied"), g.GOLD)
 			, Color("1e293b"), Vector2(32, 28))

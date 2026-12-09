@@ -138,9 +138,9 @@ func _show_card_upgrade_diff_modal(card: Dictionary, up_lvl: int) -> void:
 	var cur_title := g._label("【%s】%s" % [g.t("ui.upgrade_current_form"), " +%d" % up_lvl if up_lvl > 0 else " (+0)"], 12, g.TEXT)
 	cur_v.add_child(cur_title)
 	var cur_desc: String = g.content.text(card.descKey, g.lang) if card.has("descKey") else ""
-	var cur_stat := "灵气: %d" % base_cost
-	if base_dmg > 0: cur_stat += " | 伤害: %d" % (base_dmg + up_lvl * 2)
-	if base_shld > 0: cur_stat += " | 护盾: %d" % (base_shld + up_lvl * 2)
+	var cur_stat := g.tf("ui.upgrade_diff_cost_fmt", base_cost)
+	if base_dmg > 0: cur_stat += g.tf("ui.upgrade_diff_dmg_fmt", base_dmg + up_lvl * 2)
+	if base_shld > 0: cur_stat += g.tf("ui.upgrade_diff_shld_fmt", base_shld + up_lvl * 2)
 	cur_v.add_child(g._label(cur_stat, 11, g.MUTED))
 	if not cur_desc.is_empty():
 		cur_v.add_child(g._label(cur_desc, 10, Color("94a3b8"), HORIZONTAL_ALIGNMENT_LEFT, true))
@@ -154,11 +154,11 @@ func _show_card_upgrade_diff_modal(card: Dictionary, up_lvl: int) -> void:
 	flow_box.add_child(flow_v)
 	flow_v.add_child(g._label("【%s】+%d" % [g.t("ui.upgrade_flow_form"), up_lvl + 1], 12, g.JADE))
 	var flow_cost: int = maxi(0, base_cost - 1)
-	var flow_stat := "灵气: %d (降费 -1)" % flow_cost
-	if base_dmg > 0: flow_stat += " | 伤害: %d" % (base_dmg + (up_lvl + 1) * 2)
-	if base_shld > 0: flow_stat += " | 护盾: %d" % (base_shld + (up_lvl + 1) * 2)
+	var flow_stat := g.tf("ui.upgrade_diff_flow_cost_fmt", flow_cost)
+	if base_dmg > 0: flow_stat += g.tf("ui.upgrade_diff_dmg_fmt", base_dmg + (up_lvl + 1) * 2)
+	if base_shld > 0: flow_stat += g.tf("ui.upgrade_diff_shld_fmt", base_shld + (up_lvl + 1) * 2)
 	flow_v.add_child(g._label(flow_stat, 11, Color("6ee7b7")))
-	flow_v.add_child(g._label("顺流分支特性: 灵气消耗减少 1 点，出牌节奏极为灵活流畅。", 10, Color("a7f3d0"), HORIZONTAL_ALIGNMENT_LEFT, true))
+	flow_v.add_child(g._label(g.t("ui.upgrade_diff_flow_desc"), 10, Color("a7f3d0"), HORIZONTAL_ALIGNMENT_LEFT, true))
 	list.add_child(flow_box)
 
 	# 3. Surge branch form
@@ -168,11 +168,11 @@ func _show_card_upgrade_diff_modal(card: Dictionary, up_lvl: int) -> void:
 	surge_v.add_theme_constant_override("separation", 4)
 	surge_box.add_child(surge_v)
 	surge_v.add_child(g._label("【%s】+%d" % [g.t("ui.upgrade_surge_form"), up_lvl + 1], 12, g.EMBER))
-	var surge_stat := "灵气: %d" % base_cost
-	if base_dmg > 0: surge_stat += " | 伤害: %d (+3 狂涌加成)" % (base_dmg + (up_lvl + 1) * 2 + 3)
-	if base_shld > 0: surge_stat += " | 护盾: %d (+3 狂涌加成)" % (base_shld + (up_lvl + 1) * 2 + 3)
+	var surge_stat := g.tf("ui.upgrade_diff_cost_fmt", base_cost)
+	if base_dmg > 0: surge_stat += g.tf("ui.upgrade_diff_surge_dmg_fmt", base_dmg + (up_lvl + 1) * 2 + 3)
+	if base_shld > 0: surge_stat += g.tf("ui.upgrade_diff_surge_shld_fmt", base_shld + (up_lvl + 1) * 2 + 3)
 	surge_v.add_child(g._label(surge_stat, 11, Color("fdba74")))
-	surge_v.add_child(g._label("狂涌分支特性: 攻击伤害与防御效果获得狂涌增幅 (+3 点基础威能加成)。", 10, Color("fed7aa"), HORIZONTAL_ALIGNMENT_LEFT, true))
+	surge_v.add_child(g._label(g.t("ui.upgrade_diff_surge_desc"), 10, Color("fed7aa"), HORIZONTAL_ALIGNMENT_LEFT, true))
 	list.add_child(surge_box)
 
 func show_deck_upgrade(return_callback: Callable, on_done := Callable()) -> void:
@@ -1591,6 +1591,8 @@ func show_deck() -> void:
 	for slot_idx: int in [1, 2, 3]:
 		var is_active: bool = (slot_idx == active_slot)
 		var preset_name: String = str(g.profile.get("deck_preset_names", {}).get(str(slot_idx), g.t("ui.deck_preset_%d" % slot_idx)))
+		if g.lang == "en" and preset_name == ("预设 %d" % slot_idx):
+			preset_name = g.t("ui.deck_preset_%d" % slot_idx)
 		var p_deck: Array = g.profile.deck if is_active else g.profile.get("deck_presets", {}).get(str(slot_idx), [])
 		var arch_badge: String = _calc_preset_archetype(p_deck)
 		var btn_label: String = "%s %s" % [arch_badge, preset_name]
@@ -1840,14 +1842,14 @@ func _show_deck_lens_modal() -> void:
 	list.add_child(curve_box)
 
 	var arch_box := VBoxContainer.new()
-	arch_box.add_child(g._label("🔮 流派倾向 (Archetypes):", 11, Color("e879f9")))
+	arch_box.add_child(g._label(g.t("ui.deck_lens_archetypes"), 11, Color("e879f9")))
 	var arch_row := HBoxContainer.new()
 	arch_row.add_theme_constant_override("separation", 6)
 	var tags := [
-		["🔥 焚火", archetypes["burn"], Color("f97316")],
-		["🛡 守御", archetypes["shield"], Color("67e8f9")],
-		["🌀 流转", archetypes["draw"], Color("60a5fa")],
-		["☠ 剧毒", archetypes["poison"], Color("4ade80")]
+		[g.t("ui.deck_lens_tag_burn"), archetypes["burn"], Color("f97316")],
+		[g.t("ui.deck_lens_tag_shield"), archetypes["shield"], Color("67e8f9")],
+		[g.t("ui.deck_lens_tag_draw"), archetypes["draw"], Color("60a5fa")],
+		[g.t("ui.deck_lens_tag_poison"), archetypes["poison"], Color("4ade80")]
 	]
 	for t_info in tags:
 		var tag_panel := PanelContainer.new()
@@ -2096,7 +2098,7 @@ func _deck_card_tile(card: Dictionary, owned: int) -> Control:
 	controls.add_child(plus)
 	var on_foil_click := func():
 		_toggle_foil_reforge(card)
-	var foil_btn := g._button("✦" if is_foil else "镀", on_foil_click, Color("3d2c0b") if is_foil else Color("1e2a30"), Vector2(32, 28))
+	var foil_btn := g._button("✦" if is_foil else g.t("ui.foil_btn_short"), on_foil_click, Color("3d2c0b") if is_foil else Color("1e2a30"), Vector2(32, 28))
 	foil_btn.name = "FoilBtn_%s" % card.id
 	if is_foil:
 		foil_btn.add_theme_color_override("font_color", Color("ffd700"))
@@ -2899,11 +2901,11 @@ func _show_card_inscribe_modal() -> void:
 		var r_data: Dictionary = g.content.CARD_INSCRIPTIONS[r_id]
 		var r_name: String = str(r_data.get("name_zh" if g.lang != "en" else "name_en", r_id))
 		var r_desc: String = str(r_data.get("desc_zh" if g.lang != "en" else "desc_en", ""))
-		var r_btn := g._button("铭刻 " + r_name + ": " + r_desc, func():
+		var r_btn := g._button(g.tf("ui.card_inscribe_opt_fmt", [r_name, r_desc]), func():
 			var deck: Array = g.profile.get("deck", [])
 			if not deck.is_empty():
 				SpiritSave.inscribe_card(g.profile, str(deck[0]), r_id)
-				g._toast("已为核心单卡铭刻【%s】！" % r_name, g.GOLD)
+				g._toast(g.tf("ui.card_inscribe_done_toast", r_name), g.GOLD)
 				modal.queue_free()
 				show_deck()
 		, Color("1e293b"), Vector2(0, 34))
