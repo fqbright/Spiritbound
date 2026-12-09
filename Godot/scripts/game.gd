@@ -100,6 +100,7 @@ const TEXT_SCALE_OPTIONS: Array[float] = [0.9, 1.0, 1.1, 1.2]
 var deck_filter_kind: String = "all"
 var deck_filter_element: String = "all"
 var deck_search_query: String = ""
+var deck_tools_expanded: bool = false
 var in_phantom_arena: bool = false
 var in_world_event: bool = false
 var in_ghost_arena: bool = false
@@ -1413,7 +1414,7 @@ func _input(event: InputEvent) -> void:
 			_back_action = Callable()
 			action.call()
 
-func _stat_bar(bar_width: float, bar_height: float, value: int, max_value: int, fill_color: Color, text: String, font_size := 9) -> ProgressBar:
+func _stat_bar(bar_width: float, bar_height: float, value: int, max_value: int, fill_color: Color, text: String, font_size := 9, outline_size := 3) -> ProgressBar:
 	# ProgressBar draws its own fill, so the ratio survives being laid out by a parent container.
 	var bar := ProgressBar.new()
 	bar.custom_minimum_size = Vector2(bar_width, bar_height)
@@ -1449,14 +1450,14 @@ func _stat_bar(bar_width: float, bar_height: float, value: int, max_value: int, 
 		# does) cannot work here: a dark ink that reads on an orange fill vanishes on the track,
 		# and the white that reads on the track measured 2.10:1 on EMBER — the player's own
 		# `绯狐 ♥ 60/60` line on the battle screen, the most-read number in the game.
-		# A 2px black outline makes the white legible on both, which is why it is an outline
+		# A black outline makes the white legible on both, which is why it is an outline
 		# rather than the previous 1px drop shadow: a shadow only darkens one side, so a light
 		# fill still left the glyph body floating at ~2:1. Measured by tools/ui_audit.gd.
 		var lbl := _label(text, font_size, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 		lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
-		lbl.add_theme_constant_override("outline_size", 3)
+		lbl.add_theme_constant_override("outline_size", outline_size)
 		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bar.add_child(lbl)
 	return bar
@@ -2042,23 +2043,26 @@ func _currency_pill(icon_tex: Texture2D, amount: int, color: Color, on_click := 
 	pill.focus_mode = Control.FOCUS_NONE
 	pill.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	var num_str := "%d" % amount
-	var min_w: float = 46.0 + float(num_str.length()) * 9.5
-	pill.custom_minimum_size = Vector2(min_w, 28.0)
+	var min_w: float = maxf(48.0, 34.0 + float(num_str.length()) * 8.0)
+	pill.custom_minimum_size = Vector2(min_w, 44.0)
 	var normal_box := _panel(Color("0d1e23"), 12, Color(color.r, color.g, color.b, 0.45))
-	normal_box.content_margin_left = 6; normal_box.content_margin_right = 8
-	normal_box.content_margin_top = 2; normal_box.content_margin_bottom = 2
+	normal_box.content_margin_left = 5; normal_box.content_margin_right = 5
+	normal_box.content_margin_top = 4; normal_box.content_margin_bottom = 4
 	var hover_box := _panel(Color("152c34"), 12, color)
-	hover_box.content_margin_left = 6; hover_box.content_margin_right = 8
-	hover_box.content_margin_top = 2; hover_box.content_margin_bottom = 2
+	hover_box.content_margin_left = 5; hover_box.content_margin_right = 5
+	hover_box.content_margin_top = 4; hover_box.content_margin_bottom = 4
+	var pressed_box := _panel(Color("081316"), 12, color)
+	pressed_box.content_margin_left = 5; pressed_box.content_margin_right = 5
+	pressed_box.content_margin_top = 4; pressed_box.content_margin_bottom = 4
 	pill.add_theme_stylebox_override("normal", normal_box)
 	pill.add_theme_stylebox_override("hover", hover_box)
-	pill.add_theme_stylebox_override("pressed", _panel(Color("081316"), 12, color))
+	pill.add_theme_stylebox_override("pressed", pressed_box)
 	pill.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 
 	var row := HBoxContainer.new()
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	row.offset_left = 6; row.offset_right = -6
-	row.add_theme_constant_override("separation", 6)
+	row.offset_left = 5; row.offset_right = -5
+	row.add_theme_constant_override("separation", 4)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pill.add_child(row)
@@ -2067,10 +2071,10 @@ func _currency_pill(icon_tex: Texture2D, amount: int, color: Color, on_click := 
 		ico.texture = icon_tex
 		ico.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		ico.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		ico.custom_minimum_size = Vector2(22, 22)
+		ico.custom_minimum_size = Vector2(18, 18)
 		ico.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(ico)
-	var lbl := _label(num_str, 14, color)
+	var lbl := _label(num_str, 12, color)
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(lbl)
 	if on_click.is_valid():
@@ -2216,12 +2220,25 @@ func _create_currency_pill_by_id(id: String) -> Control:
 
 func _header(title: String, subtitle: String, back := Callable(), currencies: Array = []) -> HBoxContainer:
 	var bar := HBoxContainer.new()
-	bar.custom_minimum_size.y = 86
+	bar.custom_minimum_size.y = 92
 	bar.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	bar.add_theme_constant_override("separation", 0)
 	bar.alignment = BoxContainer.ALIGNMENT_BEGIN
 
-	# Left side: Logo (map only) + Back button (if present) + Stats box (HP & Gold)
+	var rows := VBoxContainer.new()
+	rows.name = "HeaderRows"
+	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rows.add_theme_constant_override("separation", 4)
+	bar.add_child(rows)
+
+	var top_row := HBoxContainer.new()
+	top_row.name = "HeaderTopRow"
+	top_row.custom_minimum_size.y = 44
+	top_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top_row.add_theme_constant_override("separation", 6)
+	top_row.alignment = BoxContainer.ALIGNMENT_BEGIN
+	rows.add_child(top_row)
+
 	var left_box := HBoxContainer.new()
 	left_box.name = "HeaderLeftBox"
 	left_box.add_theme_constant_override("separation", 6)
@@ -2232,36 +2249,16 @@ func _header(title: String, subtitle: String, back := Callable(), currencies: Ar
 		effective_currencies = _get_header_currencies_for_title(title)
 
 	if title == "SPIRITBOUND":
-		# Map header: logo with currency capsules stacked vertically underneath it, left-aligned.
-		var logo_stack := VBoxContainer.new()
-		logo_stack.name = "HeaderLogoStack"
-		logo_stack.alignment = BoxContainer.ALIGNMENT_BEGIN
-		logo_stack.add_theme_constant_override("separation", 3)
-		logo_stack.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-
 		var logo := TextureRect.new()
 		logo.name = "SpiritboundLogo"
 		var logo_tex: Texture2D = load("res://assets/ui/spiritbound_logo.png")
 		logo.texture = logo_tex
 		logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		logo.custom_minimum_size = Vector2(148.0, 48.0)
+		logo.custom_minimum_size = Vector2(148.0, 44.0)
 		logo.size = logo.custom_minimum_size
 		logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		logo_stack.add_child(logo)
-
-		var gold_row := VBoxContainer.new()
-		gold_row.name = "HeaderGoldRow"
-		gold_row.add_theme_constant_override("separation", 3)
-		gold_row.alignment = BoxContainer.ALIGNMENT_BEGIN
-
-		for cid in effective_currencies:
-			var pill := _create_currency_pill_by_id(cid)
-			if pill:
-				gold_row.add_child(pill)
-
-		logo_stack.add_child(gold_row)
-		left_box.add_child(logo_stack)
+		left_box.add_child(logo)
 	else:
 		if back.is_valid():
 			var back_btn := _button("‹", back, Color("17363e"), Vector2(44, 44))
@@ -2269,19 +2266,7 @@ func _header(title: String, subtitle: String, back := Callable(), currencies: Ar
 			back_btn.add_theme_font_size_override("font_size", 20)
 			back_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			left_box.add_child(back_btn)
-
-		var stats_box := VBoxContainer.new()
-		stats_box.name = "HeaderStatsBox"
-		stats_box.add_theme_constant_override("separation", 3)
-		stats_box.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-
-		for cid in effective_currencies:
-			var pill := _create_currency_pill_by_id(cid)
-			if pill:
-				stats_box.add_child(pill)
-
-		left_box.add_child(stats_box)
-	bar.add_child(left_box)
+	top_row.add_child(left_box)
 
 	# Center expand-fill spacer (title text for non-logo screens)
 	var copy := VBoxContainer.new()
@@ -2294,13 +2279,27 @@ func _header(title: String, subtitle: String, back := Callable(), currencies: Ar
 			copy.add_child(_label(title, 16, TEXT, HORIZONTAL_ALIGNMENT_CENTER))
 		if subtitle != "":
 			copy.add_child(_label(subtitle, 10, JADE, HORIZONTAL_ALIGNMENT_CENTER, true))
-	bar.add_child(copy)
+	top_row.add_child(copy)
 
-	# Right spacer placeholder (replaced by map header buttons in game_map_screen.gd)
+	# Right spacer placeholder (balanced 44px on sub-screens with back button; replaced on map)
 	var right_spacer := Control.new()
 	right_spacer.name = "HeaderRightSpacer"
 	right_spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	bar.add_child(right_spacer)
+	if title != "SPIRITBOUND" and back.is_valid():
+		right_spacer.custom_minimum_size = Vector2(44, 0)
+	top_row.add_child(right_spacer)
+
+	# Row 2: Horizontal 44pt currency pills
+	var pill_row := HBoxContainer.new()
+	pill_row.name = "HeaderGoldRow" if title == "SPIRITBOUND" else "HeaderStatsBox"
+	pill_row.add_theme_constant_override("separation", 4)
+	pill_row.alignment = BoxContainer.ALIGNMENT_BEGIN if title == "SPIRITBOUND" else BoxContainer.ALIGNMENT_CENTER
+	pill_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for cid in effective_currencies:
+		var pill := _create_currency_pill_by_id(cid)
+		if pill:
+			pill_row.add_child(pill)
+	rows.add_child(pill_row)
 
 	return bar
 
@@ -2605,6 +2604,8 @@ func _cost_badge(cost: int, accent: Color, diameter := 26) -> Panel: return _sho
 func _add_ornate_frame(tile: Control, size: Vector2, accent: Color, rarity: String = "Common") -> void: _shop_deck_screen._add_ornate_frame(tile, size, accent, rarity)
 func _rarity_star_row(rarity: String, color := GOLD, align := BoxContainer.ALIGNMENT_CENTER) -> HBoxContainer: return _shop_deck_screen._rarity_star_row(rarity, color, align)
 func show_deck() -> void:
+	if current_screen_name != "deck":
+		deck_tools_expanded = false
 	current_screen_name = "deck"
 	_shop_deck_screen.show_deck()
 func _card_build_score(card: Dictionary) -> float: return _shop_deck_screen._card_build_score(card)
@@ -2887,7 +2888,7 @@ func show_treasury_inspector() -> void:
 	modal.add_child(center)
 
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(340, 420)
+	panel.custom_minimum_size = Vector2(340, 0)
 	panel.add_theme_stylebox_override("panel", _panel(Color("0c1a20"), 14, GOLD))
 	center.add_child(panel)
 
@@ -2934,7 +2935,7 @@ func show_treasury_inspector() -> void:
 			if modal.get_parent(): modal.get_parent().remove_child(modal)
 			modal.queue_free()
 		show_treasury_inspector()
-	, Color("1f3b39") if can_dust else Color("222a2e"), Vector2(0, 34))
+	, Color("1f3b39") if can_dust else Color("222a2e"), Vector2(0, 44))
 	btn_gold_dust.name = "TreasuryConvertDustBtn"
 	btn_gold_dust.disabled = not can_dust
 	conv_box.add_child(btn_gold_dust)
@@ -2953,7 +2954,7 @@ func show_treasury_inspector() -> void:
 			if modal.get_parent(): modal.get_parent().remove_child(modal)
 			modal.queue_free()
 		show_treasury_inspector()
-	, Color("352d1c") if can_gold else Color("222a2e"), Vector2(0, 34))
+	, Color("352d1c") if can_gold else Color("222a2e"), Vector2(0, 44))
 	btn_jade_gold.name = "TreasuryConvertGoldBtn"
 	btn_jade_gold.disabled = not can_gold
 	conv_box.add_child(btn_jade_gold)
@@ -2969,7 +2970,7 @@ func show_treasury_inspector() -> void:
 			show_treasury_inspector()
 		else:
 			_toast(t("ui.stamina_recharge_no_jade"), Color("ff7070"))
-	, Color("1a3d4d") if can_rech_stam else Color("222a2e"), Vector2(0, 34))
+	, Color("1a3d4d") if can_rech_stam else Color("222a2e"), Vector2(0, 44))
 	btn_rech_stam.name = "TreasuryRechargeStaminaBtn"
 	btn_rech_stam.disabled = not can_rech_stam
 	conv_box.add_child(btn_rech_stam)
@@ -2984,7 +2985,7 @@ func show_treasury_inspector() -> void:
 			modal.queue_free()
 		shop_tab = "curated"
 		show_shop()
-	, Color("1d4a40"), Vector2(0, 34))
+	, Color("1d4a40"), Vector2(0, 44))
 	to_shop.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nav_row.add_child(to_shop)
 
@@ -2994,7 +2995,7 @@ func show_treasury_inspector() -> void:
 			modal.queue_free()
 		shop_tab = "exchange"
 		show_shop()
-	, Color("34204d"), Vector2(0, 34))
+	, Color("34204d"), Vector2(0, 44))
 	to_exchange.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	nav_row.add_child(to_exchange)
 
@@ -3002,7 +3003,7 @@ func show_treasury_inspector() -> void:
 		if modal != null and modal.is_inside_tree():
 			if modal.get_parent(): modal.get_parent().remove_child(modal)
 			modal.queue_free()
-	, Color("16282e"), Vector2(110, 32))
+	, Color("16282e"), Vector2(128, 44))
 	close_btn.name = "TreasuryCloseBtn"
 	close_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	vbox.add_child(close_btn)
@@ -3246,7 +3247,7 @@ func show_settings() -> void:
 	title_box.add_child(_label(t("ui.settings_sub"), 9, MUTED))
 	head.add_child(title_box)
 
-	var close_btn := _button("✕", func(): _close_settings(), Color("1c333a"), Vector2(36, 36))
+	var close_btn := _button("✕", func(): _close_settings(), Color("1c333a"), Vector2(44, 44))
 	close_btn.name = "SettingsCloseBtn"
 	head.add_child(close_btn)
 
@@ -3257,9 +3258,9 @@ func show_settings() -> void:
 	var lang_row := HBoxContainer.new()
 	lang_row.add_theme_constant_override("separation", 8)
 	var is_zh: bool = lang == "zh-Hans"
-	var zh_btn := _button("简体中文", func(): _change_language("zh-Hans"), JADE if is_zh else Color("1c333a"), Vector2(0, 36))
+	var zh_btn := _button("简体中文", func(): _change_language("zh-Hans"), JADE if is_zh else Color("1c333a"), Vector2(0, 44))
 	zh_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var en_btn := _button("English", func(): _change_language("en"), JADE if not is_zh else Color("1c333a"), Vector2(0, 36))
+	var en_btn := _button("English", func(): _change_language("en"), JADE if not is_zh else Color("1c333a"), Vector2(0, 44))
 	en_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	lang_row.add_child(zh_btn)
 	lang_row.add_child(en_btn)
@@ -3274,8 +3275,13 @@ func show_settings() -> void:
 	speed_row.add_theme_constant_override("separation", 8)
 	for sp in [1.0, 1.5, 2.0, 3.0, 4.0]:
 		var is_active := is_equal_approx(battle_speed, sp)
-		var sp_btn := _button("%.1fx" % sp, func(): _change_battle_speed(sp), Color("d95d37") if is_active else Color("1c333a"), Vector2(0, 36))
+		var sp_btn := _button("%.1fx" % sp, func(): _change_battle_speed(sp), Color("d95d37") if is_active else Color("1c333a"), Vector2(44, 44))
 		sp_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for st_name in ["normal", "hover", "pressed", "disabled"]:
+			var sb: StyleBox = sp_btn.get_theme_stylebox(st_name)
+			if sb is StyleBoxFlat:
+				(sb as StyleBoxFlat).content_margin_left = 4
+				(sb as StyleBoxFlat).content_margin_right = 4
 		speed_row.add_child(sp_btn)
 	speed_box.add_child(speed_row)
 	list.add_child(speed_box)
@@ -3288,28 +3294,38 @@ func show_settings() -> void:
 	# Music row
 	var music_row := HBoxContainer.new()
 	music_row.add_theme_constant_override("separation", 6)
-	var music_btn := _button(t("ui.settings_audio_on") if not muted else t("ui.settings_audio_off"), func(): _toggle_music_settings(), JADE if not muted else Color("2c333a"), Vector2(80, 32))
+	var music_btn := _button(t("ui.settings_audio_on") if not muted else t("ui.settings_audio_off"), func(): _toggle_music_settings(), JADE if not muted else Color("2c333a"), Vector2(80, 44))
 	music_btn.name = "MusicToggleBtn"
 	music_row.add_child(music_btn)
 	var cur_m_vol: float = float(profile.get("music_volume", 1.0)) if not muted else 0.0
 	for m_opt in [1.0, 0.7, 0.4]:
 		var m_active := not muted and is_equal_approx(cur_m_vol, m_opt)
-		var v_btn := _button("%d%%" % int(m_opt * 100), func(): _change_music_volume(m_opt), JADE if m_active else Color("1c333a"), Vector2(0, 32))
+		var v_btn := _button("%d%%" % int(m_opt * 100), func(): _change_music_volume(m_opt), JADE if m_active else Color("1c333a"), Vector2(44, 44))
 		v_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for st_name in ["normal", "hover", "pressed", "disabled"]:
+			var sb: StyleBox = v_btn.get_theme_stylebox(st_name)
+			if sb is StyleBoxFlat:
+				(sb as StyleBoxFlat).content_margin_left = 4
+				(sb as StyleBoxFlat).content_margin_right = 4
 		music_row.add_child(v_btn)
 	audio_box.add_child(music_row)
 
 	# SFX row
 	var sfx_row := HBoxContainer.new()
 	sfx_row.add_theme_constant_override("separation", 6)
-	var sfx_btn := _button(t("ui.settings_sfx_on") if not sfx_muted else t("ui.settings_sfx_off"), func(): _toggle_sfx_settings(), JADE if not sfx_muted else Color("2c333a"), Vector2(80, 32))
+	var sfx_btn := _button(t("ui.settings_sfx_on") if not sfx_muted else t("ui.settings_sfx_off"), func(): _toggle_sfx_settings(), JADE if not sfx_muted else Color("2c333a"), Vector2(80, 44))
 	sfx_btn.name = "SfxToggleBtn"
 	sfx_row.add_child(sfx_btn)
 	var cur_s_vol: float = float(profile.get("sfx_volume", 1.0)) if not sfx_muted else 0.0
 	for s_opt in [1.0, 0.7, 0.4]:
 		var s_active := not sfx_muted and is_equal_approx(cur_s_vol, s_opt)
-		var v_btn := _button("%d%%" % int(s_opt * 100), func(): _change_sfx_volume(s_opt), JADE if s_active else Color("1c333a"), Vector2(0, 32))
+		var v_btn := _button("%d%%" % int(s_opt * 100), func(): _change_sfx_volume(s_opt), JADE if s_active else Color("1c333a"), Vector2(44, 44))
 		v_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for st_name in ["normal", "hover", "pressed", "disabled"]:
+			var sb: StyleBox = v_btn.get_theme_stylebox(st_name)
+			if sb is StyleBoxFlat:
+				(sb as StyleBoxFlat).content_margin_left = 4
+				(sb as StyleBoxFlat).content_margin_right = 4
 		sfx_row.add_child(v_btn)
 	audio_box.add_child(sfx_row)
 	list.add_child(audio_box)
@@ -3320,7 +3336,7 @@ func show_settings() -> void:
 	haptic_box.add_child(_label(t("ui.settings_haptics"), 12, TEXT))
 	haptic_box.add_child(_label(t("ui.settings_haptics_desc"), 9, MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	var haptic_active: bool = bool(profile.get("haptics_enabled", true))
-	var haptic_btn := _button(t("ui.settings_on") if haptic_active else t("ui.settings_off"), func(): _toggle_haptics(), JADE if haptic_active else Color("1c333a"), Vector2(0, 36))
+	var haptic_btn := _button(t("ui.settings_on") if haptic_active else t("ui.settings_off"), func(): _toggle_haptics(), JADE if haptic_active else Color("1c333a"), Vector2(0, 44))
 	haptic_btn.name = "HapticsToggleBtn"
 	haptic_box.add_child(haptic_btn)
 	list.add_child(haptic_box)
@@ -3331,7 +3347,7 @@ func show_settings() -> void:
 	motion_box.add_child(_label(t("ui.settings_reduce_motion"), 12, TEXT))
 	motion_box.add_child(_label(t("ui.settings_reduce_motion_desc"), 9, MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	var motion_active: bool = bool(profile.get("reduce_motion", false))
-	var motion_btn := _button(t("ui.settings_on") if motion_active else t("ui.settings_off"), func(): _toggle_reduce_motion(), EMBER if motion_active else Color("1c333a"), Vector2(0, 36))
+	var motion_btn := _button(t("ui.settings_on") if motion_active else t("ui.settings_off"), func(): _toggle_reduce_motion(), EMBER if motion_active else Color("1c333a"), Vector2(0, 44))
 	motion_btn.name = "ReduceMotionToggleBtn"
 	motion_box.add_child(motion_btn)
 	list.add_child(motion_box)
@@ -3347,7 +3363,7 @@ func show_settings() -> void:
 		SpiritSave.write(profile)
 		_close_settings()
 		show_settings()
-	, Color("818cf8") if fast_combat_active else Color("1c333a"), Vector2(0, 36))
+	, Color("818cf8") if fast_combat_active else Color("1c333a"), Vector2(0, 44))
 	fast_combat_btn.name = "FastCombatToggleBtn"
 	fast_combat_box.add_child(fast_combat_btn)
 	list.add_child(fast_combat_box)
@@ -3361,11 +3377,16 @@ func show_settings() -> void:
 	var current_text_scale: float = float(profile.get("text_scale", 1.0))
 	for ts in TEXT_SCALE_OPTIONS:
 		var is_ts_active := is_equal_approx(current_text_scale, ts)
-		var ts_btn := _button(_text_scale_label(ts), func(): _change_text_scale(ts), JADE if is_ts_active else Color("1c333a"), Vector2(0, 36))
+		var ts_btn := _button(_text_scale_label(ts), func(): _change_text_scale(ts), JADE if is_ts_active else Color("1c333a"), Vector2(44, 44))
 		# Node names can't contain "." (Godot silently rewrites it to "_" anyway) — spelled out
 		# explicitly here rather than relying on that silent rewrite.
 		ts_btn.name = "TextScaleBtn_%s" % String.num(ts, 2).replace(".", "_")
 		ts_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for st_name in ["normal", "hover", "pressed", "disabled"]:
+			var sb: StyleBox = ts_btn.get_theme_stylebox(st_name)
+			if sb is StyleBoxFlat:
+				(sb as StyleBoxFlat).content_margin_left = 4
+				(sb as StyleBoxFlat).content_margin_right = 4
 		text_size_row.add_child(ts_btn)
 	text_size_box.add_child(text_size_row)
 	list.add_child(text_size_box)
@@ -3392,9 +3413,15 @@ func show_settings() -> void:
 			_apply_performance_settings()
 			_close_settings()
 			show_settings()
-		, JADE if is_fps_active else Color("1c333a"), Vector2(0, 36))
+		, JADE if is_fps_active else Color("1c333a"), Vector2(44, 44))
 		fps_btn.name = "FpsBtn_%d" % fps_val
 		fps_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		fps_btn.add_theme_font_size_override("font_size", 10)
+		for st_name in ["normal", "hover", "pressed", "disabled"]:
+			var sb: StyleBox = fps_btn.get_theme_stylebox(st_name)
+			if sb is StyleBoxFlat:
+				(sb as StyleBoxFlat).content_margin_left = 4
+				(sb as StyleBoxFlat).content_margin_right = 4
 		fps_row.add_child(fps_btn)
 	fps_box.add_child(fps_row)
 
@@ -3406,7 +3433,7 @@ func show_settings() -> void:
 		_apply_performance_settings()
 		_close_settings()
 		show_settings()
-	, JADE if eco_active else Color("1c333a"), Vector2(0, 36))
+	, JADE if eco_active else Color("1c333a"), Vector2(0, 44))
 	eco_btn.name = "EcoModeBtn"
 	eco_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fps_box.add_child(eco_btn)
@@ -3428,7 +3455,7 @@ func show_settings() -> void:
 		var open_auth_btn := _button(t("ui.auth_modal_title"), func():
 			_close_settings()
 			show_auth_modal(func(): show_settings())
-		, JADE, Vector2(0, 42))
+		, JADE, Vector2(0, 44))
 		open_auth_btn.name = "OpenAuthModalBtn"
 		account_box.add_child(open_auth_btn)
 
@@ -3438,14 +3465,14 @@ func show_settings() -> void:
 				_close_settings()
 				show_settings()
 			)
-		, Color("080808"), Vector2(0, 42))
+		, Color("080808"), Vector2(0, 44))
 		apple_btn.name = "SignInWithAppleBtn"
 		var apple_icon := TextureRect.new()
 		apple_icon.texture = load("res://assets/icons/icon_apple.png")
 		apple_icon.custom_minimum_size = Vector2(20, 20)
 		apple_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		apple_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		apple_icon.position = Vector2(14, 11)
+		apple_icon.position = Vector2(14, 12)
 		apple_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		apple_btn.add_child(apple_icon)
 		account_box.add_child(apple_btn)
@@ -3456,7 +3483,7 @@ func show_settings() -> void:
 				_close_settings()
 				show_settings()
 			)
-		, Color("f0f2f5"), Vector2(0, 42))
+		, Color("f0f2f5"), Vector2(0, 44))
 		google_btn.name = "SignInWithGoogleBtn"
 		google_btn.add_theme_color_override("font_color", Color("1f1f1f"))
 		google_btn.add_theme_color_override("font_hover_color", Color("111111"))
@@ -3466,7 +3493,7 @@ func show_settings() -> void:
 		google_icon.custom_minimum_size = Vector2(20, 20)
 		google_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		google_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		google_icon.position = Vector2(14, 11)
+		google_icon.position = Vector2(14, 12)
 		google_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		google_btn.add_child(google_icon)
 		account_box.add_child(google_btn)
@@ -3491,7 +3518,7 @@ func show_settings() -> void:
 
 		var sync_btn := _button(t("ui.auth_cloud_sync_now"), func():
 			SpiritAuth.sync_cloud_save(self)
-		, Color("1a3d34"), Vector2(0, 38))
+		, Color("1a3d34"), Vector2(44, 44))
 		sync_btn.name = "CloudSyncBtn"
 		sync_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sync_row.add_child(sync_btn)
@@ -3499,7 +3526,7 @@ func show_settings() -> void:
 		var switch_btn := _button(t("ui.auth_switch_account"), func():
 			_close_settings()
 			show_auth_modal(func(): show_settings())
-		, Color("17363e"), Vector2(0, 38))
+		, Color("17363e"), Vector2(44, 44))
 		switch_btn.name = "SwitchAccountBtn"
 		switch_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sync_row.add_child(switch_btn)
@@ -3509,7 +3536,7 @@ func show_settings() -> void:
 				_close_settings()
 				show_settings()
 			)
-		, Color("3d1f1f"), Vector2(0, 38))
+		, Color("3d1f1f"), Vector2(44, 44))
 		signout_btn.name = "SignOutBtn"
 		signout_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sync_row.add_child(signout_btn)
@@ -3523,10 +3550,10 @@ func show_settings() -> void:
 		var delete_account_btn := _button(t("ui.account_delete_btn"), func():
 			_close_settings()
 			show_delete_account_modal()
-		, Color("2a0f0f"), Vector2(0, 36))
+		, Color("2a0f0f"), Vector2(0, 44))
 		delete_account_btn.name = "DeleteAccountBtn"
 		account_box.add_child(delete_account_btn)
-		account_box.add_child(_label(t("ui.account_delete_desc"), 8, Color("8a5a5a"), HORIZONTAL_ALIGNMENT_LEFT, true))
+		account_box.add_child(_label(t("ui.account_delete_desc"), 10, Color("d49a9a"), HORIZONTAL_ALIGNMENT_LEFT, true))
 
 	# 4c. Cinematic Intro Video Replay
 	var intro_box := VBoxContainer.new()
@@ -3537,7 +3564,7 @@ func show_settings() -> void:
 		play_intro_cutscene(func():
 			show_settings()
 		)
-	, Color("17363e"), Vector2(0, 36))
+	, Color("17363e"), Vector2(0, 44))
 	replay_intro_btn.name = "ReplayIntroBtn"
 	replay_intro_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	intro_box.add_child(replay_intro_btn)
@@ -3548,7 +3575,7 @@ func show_settings() -> void:
 	var return_title_btn := _button(t("ui.title_return"), func():
 		_close_settings()
 		show_title_screen()
-	, Color("17363e"), Vector2(0, 36))
+	, Color("17363e"), Vector2(0, 44))
 	return_title_btn.name = "ReturnTitleBtn"
 	return_title_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ret_title_box.add_child(return_title_btn)
@@ -3561,7 +3588,7 @@ func show_settings() -> void:
 	legal_box.add_theme_constant_override("separation", 6)
 	legal_box.add_child(_label(t("ui.legal_links"), 12, GOLD))
 
-	if PurchaseService.provider_available() or SpiritSave.is_cloud_linked(profile):
+	if PurchaseService.provider_available():
 		var restore_btn := _button(t("ui.restore_purchases"), func():
 			PurchaseService.restore_purchases_flow(self)
 		, Color("1f3d35"), Vector2(0, 44))
@@ -3574,14 +3601,14 @@ func show_settings() -> void:
 
 	var priv_btn := _button(t("ui.privacy_policy_title"), func():
 		show_legal_modal(t("ui.privacy_policy_title"), t("ui.privacy_policy_content"))
-	, Color("1c2430"), Vector2(0, 32))
+	, Color("1c2430"), Vector2(0, 44))
 	priv_btn.name = "PrivacyPolicyBtn"
 	priv_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	legal_row.add_child(priv_btn)
 
 	var tos_btn := _button(t("ui.terms_of_service_title"), func():
 		show_legal_modal(t("ui.terms_of_service_title"), t("ui.terms_of_service_content"))
-	, Color("1c2430"), Vector2(0, 32))
+	, Color("1c2430"), Vector2(0, 44))
 	tos_btn.name = "TermsOfServiceBtn"
 	tos_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	legal_row.add_child(tos_btn)
@@ -3632,8 +3659,10 @@ func show_legal_modal(title_text: String, content_text: String) -> void:
 	scroll.add_child(list)
 
 	var head := HBoxContainer.new()
-	head.add_child(_label(title_text, 15, GOLD))
-	var close_btn := _button("✕", func(): modal.queue_free(), Color("1c333a"), Vector2(30, 30))
+	var legal_title := _label(title_text, 15, GOLD)
+	legal_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(legal_title)
+	var close_btn := _button("✕", func(): modal.queue_free(), Color("1c333a"), Vector2(44, 44))
 	close_btn.name = "LegalModalCloseBtn"
 	close_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 	head.add_child(close_btn)

@@ -3101,12 +3101,30 @@ func _run() -> void:
 	check(intro_done[0], "pressing IntroSkipBtn completes intro and triggers callback")
 	check(game.get_node_or_null("IntroCutscene") == null, "IntroCutscene is freed after completion")
 
-	# F3: Deck builder filter chips and search
+	# F3: Deck builder collapsible tools drawer, filter chips, and search
+	game.show_map()
+	await process_frame
 	game.show_deck()
 	await process_frame
-	check(game.root.find_child("DeckSearchInput", true, false) != null, "DeckSearchInput exists in deck screen")
-	check(game.root.find_child("DeckKindChips", true, false) != null, "DeckKindChips exists in deck screen")
-	check(game.root.find_child("DeckElementChips", true, false) != null, "DeckElementChips exists in deck screen")
+	check(game.root.find_child("DeckToolsDrawer", true, false) == null, "DeckToolsDrawer starts collapsed on fresh navigation to Deck")
+	var deck_toggle_btn: Button = game.root.find_child("DeckToolsToggleBtn", true, false) as Button
+	check(deck_toggle_btn != null, "DeckToolsToggleBtn exists in deck screen")
+	if deck_toggle_btn != null:
+		deck_toggle_btn.pressed.emit()
+		await process_frame
+	check(game.root.find_child("DeckToolsDrawer", true, false) != null, "DeckToolsDrawer expands when DeckToolsToggleBtn is tapped")
+	check(game.root.find_child("DeckSearchInput", true, false) != null, "DeckSearchInput exists in expanded deck drawer")
+	check(game.root.find_child("DeckKindChips", true, false) != null, "DeckKindChips exists in expanded deck drawer")
+	check(game.root.find_child("DeckElementChips", true, false) != null, "DeckElementChips exists in expanded deck drawer")
+	var kind_chips_box: Control = game.root.find_child("DeckKindChips", true, false) as Control
+	if kind_chips_box != null and kind_chips_box.get_child_count() > 1:
+		(kind_chips_box.get_child(1) as Button).pressed.emit()
+		await process_frame
+		check(game.root.find_child("DeckToolsDrawer", true, false) != null, "DeckToolsDrawer stays expanded across in-deck filter rebuilds")
+		var kind_chips_reset: Control = game.root.find_child("DeckKindChips", true, false) as Control
+		if kind_chips_reset != null and kind_chips_reset.get_child_count() > 0:
+			(kind_chips_reset.get_child(0) as Button).pressed.emit()
+			await process_frame
 
 	# F4: Colorblind status glyphs
 	game.begin_battle(0)
@@ -3191,8 +3209,9 @@ func _run() -> void:
 	check(game.root.find_child("HeaderStatsBox", true, false) == null, "map header does not show the HP stats box")
 	var gold_row_node: Node = game.root.find_child("HeaderGoldRow", true, false)
 	check(gold_row_node != null, "map header renders a gold row")
-	var logo_stack_node: Node = game.root.find_child("HeaderLogoStack", true, false)
-	check(logo_stack_node != null and logo_stack_node.get_child_count() == 2 and logo_stack_node.get_child(0) == logo_node and logo_stack_node.get_child(1) == gold_row_node, "gold sits directly below the logo, left-aligned")
+	var header_rows_node: Node = game.root.find_child("HeaderRows", true, false)
+	var header_top_row: Node = game.root.find_child("HeaderTopRow", true, false)
+	check(header_rows_node != null and header_top_row != null and header_rows_node.get_child_count() == 2 and header_rows_node.get_child(0) == header_top_row and header_rows_node.get_child(1) == gold_row_node, "gold row sits directly below the top logo row, left-aligned")
 	var all_cards_have_art := true
 	for card in game.content.cards:
 		var tex: Texture2D = game._get_card_texture(card.id)
@@ -3272,6 +3291,11 @@ func _run() -> void:
 	# 2. Deck Code Export & Import
 	game.show_deck()
 	await process_frame
+	if game.root.find_child("DeckToolsDrawer", true, false) == null:
+		var dt_btn: Button = game.root.find_child("DeckToolsToggleBtn", true, false) as Button
+		if dt_btn != null:
+			dt_btn.pressed.emit()
+			await process_frame
 	var export_btn: Node = game.root.find_child("DeckExportBtn", true, false)
 	var import_btn: Node = game.root.find_child("DeckImportBtn", true, false)
 	check(export_btn != null and import_btn != null, "DeckExportBtn and DeckImportBtn exist in deck screen")
@@ -3305,6 +3329,11 @@ func _run() -> void:
 	var short_code: String = "SPB1:%s" % Marshalls.utf8_to_base64(JSON.stringify(bad_size_deck_20))
 	game.show_deck()
 	await process_frame
+	if game.root.find_child("DeckToolsDrawer", true, false) == null:
+		var dt_btn2: Button = game.root.find_child("DeckToolsToggleBtn", true, false) as Button
+		if dt_btn2 != null:
+			dt_btn2.pressed.emit()
+			await process_frame
 	(game.root.find_child("DeckImportBtn", true, false) as Button).pressed.emit()
 	await process_frame
 	(game.overlay.find_child("DeckCodeInput", true, false) as LineEdit).text = short_code
@@ -3616,6 +3645,11 @@ func _run() -> void:
 	# 3. Deck Import Modal Clickability
 	game.show_deck()
 	await process_frame
+	if game.root.find_child("DeckToolsDrawer", true, false) == null:
+		var dt_btn3: Control = game.root.find_child("DeckToolsToggleBtn", true, false) as Control
+		check_clickable(dt_btn3, "DeckToolsToggleBtn")
+		tap_button(dt_btn3, "DeckToolsToggleBtn")
+		await process_frame
 	var chk_export_btn: Control = game.root.find_child("DeckExportBtn", true, false) as Control
 	check_clickable(chk_export_btn, "DeckExportBtn")
 	var chk_import_btn: Control = game.root.find_child("DeckImportBtn", true, false) as Control
@@ -5414,23 +5448,14 @@ func _milestone_003_checks(game: Control) -> void:
 			check(_find_texture_rect_ending_with(acc_panel, "profile.png"),
 				"%s CampAccountPanel uses designed profile.png avatar icon" % lang_code)
 
-	# 2. HeroSpotlightPedestal borderless ground shadow
+	# 2. HeroSpotlightPedestal removed (clean hero portrait without stray pedestal capsule)
 	game.lang = "zh-Hans"
 	game.profile.language = "zh-Hans"
 	game.camp_tab = "character"
 	game.show_camp()
 	await process_frame
-	var pedestal: Control = game.root.find_child("HeroSpotlightPedestal", true, false) as Control
-	check(pedestal != null, "HeroSpotlightPedestal exists on Camp screen")
-	if pedestal != null:
-		check(pedestal.size.y <= 14.0, "HeroSpotlightPedestal height %.1f <= 14.0" % pedestal.size.y)
-		var ped_sb: StyleBox = pedestal.get_theme_stylebox("panel")
-		check(ped_sb is StyleBoxFlat
-			and (ped_sb as StyleBoxFlat).border_width_left == 0
-			and (ped_sb as StyleBoxFlat).border_width_right == 0
-			and (ped_sb as StyleBoxFlat).border_width_top == 0
-			and (ped_sb as StyleBoxFlat).border_width_bottom == 0,
-			"HeroSpotlightPedestal has zero border width")
+	check(game.root.find_child("HeroSpotlightPedestal", true, false) == null, "HeroSpotlightPedestal is removed from Camp screen")
+	check(game.root.find_child("HeroSpotlightPortrait", true, false) != null, "HeroSpotlightPortrait renders on Camp screen")
 
 	# 3. Hero switch confirmation modal (fast-switch button AND archetype select button)
 	game.profile.hero_class = "fox_spirit"
@@ -5441,7 +5466,7 @@ func _milestone_003_checks(game: Control) -> void:
 	await process_frame
 
 	var quick_stone_btn: Button = game.root.find_child("HeroQuickSwitchBtn_stone_sentinel", true, false) as Button
-	check(quick_stone_btn != null and quick_stone_btn.size.y >= 36.0, "HeroQuickSwitchBtn_stone_sentinel exists with height >= 36")
+	check(quick_stone_btn != null and quick_stone_btn.size.y >= 44.0, "HeroQuickSwitchBtn_stone_sentinel exists with height >= 44")
 	if quick_stone_btn != null:
 		quick_stone_btn.pressed.emit()
 		await process_frame
@@ -5647,12 +5672,19 @@ func _milestone_003_checks(game: Control) -> void:
 		await process_frame
 		check(game.root.find_child("CampButton", true, false) != null, "tapping locked CampButton stays on Map")
 
-	# Settings RestorePurchasesBtn gating: hidden for unlinked guest with no provider, shown when provider or cloud linked
+	# Settings RestorePurchasesBtn gating: strictly gated on PurchaseService.provider_available()
 	game._close_settings()
 	game.show_settings()
 	await process_frame
 	check(game.overlay.find_child("RestorePurchasesBtn", true, false) == null, "Settings hides RestorePurchasesBtn for unlinked guest with no billing provider")
 	game._close_settings()
+	var saved_account_restore_test: Dictionary = game.profile.get("account", {}).duplicate(true)
+	SpiritSave.link_account(game.profile, "apple", "apple_restore_gate_test", "restore@test.com", "Tester")
+	game.show_settings()
+	await process_frame
+	check(game.overlay.find_child("RestorePurchasesBtn", true, false) == null, "Settings hides RestorePurchasesBtn for cloud-linked account when billing provider is unavailable")
+	game._close_settings()
+	game.profile.account = saved_account_restore_test
 	PurchaseService.set_provider(BillingProviderStub.new())
 	game.show_settings()
 	await process_frame
@@ -5660,6 +5692,34 @@ func _milestone_003_checks(game: Control) -> void:
 	check(m4_restore_btn != null and m4_restore_btn.size.y >= 44.0, "Settings renders >= 44pt RestorePurchasesBtn when billing provider is available")
 	game._close_settings()
 	PurchaseService.clear_provider()
+
+	# Combat Effects Inspector modal smoke check (M5)
+	game.begin_battle(0)
+	game.combat.state["weather_affix"] = "solar"
+	game.active_modifier = {"name": "灵火炽烈", "name_en": "Blazing Aura", "detail": "火焰伤害提升", "detail_en": "Fire damage boosted"}
+	game.combat.state.player.shield = 12
+	game.combat.state.player.focus = 2
+	if not game.combat.state.enemies.is_empty():
+		game.combat.state.enemies[0].burn = 4
+	game.show_battle()
+	await process_frame
+	var ce_inspect_btn: Control = game.root.find_child("CombatEffectsInspectBtn", true, false) as Control
+	check(ce_inspect_btn != null and ce_inspect_btn.size.x >= 44.0 and ce_inspect_btn.size.y >= 44.0, "CombatEffectsInspectBtn exists with >= 44x44 touch area")
+	if ce_inspect_btn != null:
+		tap_button(ce_inspect_btn, "CombatEffectsInspectBtn")
+		await process_frame
+		var ce_modal: Node = game.overlay.find_child("CombatEffectsModal", true, false)
+		check(ce_modal != null, "Tapping CombatEffectsInspectBtn opens CombatEffectsModal")
+		if ce_modal != null:
+			var ce_close_btn: Control = ce_modal.find_child("CombatEffectsCloseBtn", true, false) as Control
+			check(ce_close_btn != null and ce_close_btn.size.x >= 44.0 and ce_close_btn.size.y >= 44.0, "CombatEffectsCloseBtn is >= 44x44")
+			if ce_close_btn != null:
+				tap_button(ce_close_btn, "CombatEffectsCloseBtn")
+				await process_frame
+				check(game.overlay.find_child("CombatEffectsModal", true, false) == null, "CombatEffectsCloseBtn closes CombatEffectsModal")
+	game.combat.state.phase = "lost"
+	game._leave_battle()
+	await process_frame
 
 	# Stage 15: QuestButton & CampButton unlocked without LockBadge, ForkPill buttons >= 44pt
 	game.profile.unlocked = 15

@@ -359,6 +359,10 @@ func test_boss_lethal_slow_mo_time_scale_safety():
 func test_deck_mana_curve_and_archetype_analytics():
 	var game := _create_game()
 	game.show_deck()
+	var toggle_btn: Button = game.root.find_child("DeckToolsToggleBtn", true, false) as Button
+	assert_not_null(toggle_btn, "DeckToolsToggleBtn rendered in deck view")
+	if toggle_btn != null:
+		toggle_btn.pressed.emit()
 	var box: Node = game.root.find_child("DeckAnalyticsBox", true, false)
 	assert_not_null(box, "DeckAnalyticsBox rendered in deck view")
 	game.free()

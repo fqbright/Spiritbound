@@ -63,7 +63,7 @@ func show_reward() -> void:
 			var mvp_lbl := g._label("★ %s: %s (+%d)" % [g.t("ui.mvp_card"), c_name, best_score], 11, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 			tel_vbox.add_child(mvp_lbl)
 
-		var scroll_btn := g._button(g.t("ui.victory_scroll_btn"), _show_victory_scroll_modal, Color("592e1e"), Vector2(140, 26))
+		var scroll_btn := g._button(g.t("ui.victory_scroll_btn"), _show_victory_scroll_modal, Color("592e1e"), Vector2(140, 44))
 		scroll_btn.name = "VictoryScrollBtn"
 		tel_vbox.add_child(scroll_btn)
 
@@ -624,23 +624,23 @@ func show_reward_details() -> void:
 	aux_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 	if g.battle_log and not g.battle_log.entries.is_empty():
-		var log_btn := g._button(g.t("ui.battle_log_view_btn"), show_battle_log, Color("17363e"), Vector2(0, 30))
+		var log_btn := g._button(g.t("ui.battle_log_view_btn"), show_battle_log, Color("17363e"), Vector2(0, 44))
 		log_btn.name = "ViewBattleLogBtn"
 		log_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		aux_grid.add_child(log_btn)
 
-	var vic_card_btn := g._button(g.t("ui.victory_card_btn"), _show_victory_card_modal, Color("3b2554"), Vector2(0, 30))
+	var vic_card_btn := g._button(g.t("ui.victory_card_btn"), _show_victory_card_modal, Color("3b2554"), Vector2(0, 44))
 	vic_card_btn.name = "VictoryCardBtn"
 	vic_card_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	aux_grid.add_child(vic_card_btn)
 
-	var chronicle_btn := g._button(g.t("ui.battle_chronicle_btn"), _show_battle_chronicle_modal, Color("1f2d3d"), Vector2(0, 30))
+	var chronicle_btn := g._button(g.t("ui.battle_chronicle_btn"), _show_battle_chronicle_modal, Color("1f2d3d"), Vector2(0, 44))
 	chronicle_btn.name = "BattleChronicleBtn"
 	chronicle_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	aux_grid.add_child(chronicle_btn)
 
 	if bool(g.pending_rewards.get("great_boss_kill", false)) or bool(g.pending_rewards.get("abyss_milestone", false)):
-		var recap_btn := g._button(g.t("ui.run_recap_view_btn"), show_run_recap, g.GOLD, Vector2(0, 30))
+		var recap_btn := g._button(g.t("ui.run_recap_view_btn"), show_run_recap, g.GOLD, Vector2(0, 44))
 		recap_btn.name = "ViewRunRecapBtn"
 		recap_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		aux_grid.add_child(recap_btn)
@@ -654,7 +654,7 @@ func show_reward_details() -> void:
 	# the same class of unannounced interruption the shop and dismantle confirmation prompts
 	# exist to prevent. Shown at most once per save.
 	if bool(g.pending_rewards.get("great_boss_kill", false)) and SpiritRate.should_prompt(g.profile):
-		var rate_btn := g._button(g.t("ui.rate_prompt_btn"), _rate_prompt_tapped, g.GOLD, Vector2(0, 36))
+		var rate_btn := g._button(g.t("ui.rate_prompt_btn"), _rate_prompt_tapped, g.GOLD, Vector2(0, 44))
 		rate_btn.name = "RatePromptBtn"
 		page.add_child(rate_btn)
 		LogService.event(LogService.EV_RATE_PROMPT_SHOWN, {}, g)
@@ -741,7 +741,7 @@ func show_reward_details() -> void:
 		SpiritSave.write(g.profile)
 		g._toast(g.tf("ui.reward_skip_dust_toast", dust_gain), g.GOLD)
 		_finish_reward()
-	, Color("2d2218"), Vector2(0, 36))
+	, Color("2d2218"), Vector2(0, 44))
 	skip_btn.name = "RewardSkipBtn"
 	skip_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	list.add_child(skip_btn)
@@ -908,10 +908,10 @@ func _reward_card_row(card: Dictionary) -> Control:
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 6)
 	right.add_child(actions)
-	var collect := g._button(g.t("ui.reward_collect"), func(): _collect_card(card), Color("24444b"), Vector2(0, 32))
+	var collect := g._button(g.t("ui.reward_collect"), func(): _collect_card(card), Color("24444b"), Vector2(0, 44))
 	collect.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	actions.add_child(collect)
-	var add := g._button(g.t("ui.reward_smart_add"), func(): _smart_add_card(card), Color("2f5c3f"), Vector2(0, 32))
+	var add := g._button(g.t("ui.reward_smart_add"), func(): _smart_add_card(card), Color("2f5c3f"), Vector2(0, 44))
 	add.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	actions.add_child(add)
 
@@ -1296,7 +1296,7 @@ func show_event(index: int, kind: String) -> void:
 	var btn_row := HBoxContainer.new()
 	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	btn_row.add_theme_constant_override("separation", 10)
-	var ret_btn := g._button(g.t("ui.return_map"), g.show_map, Color("17363e"), Vector2(170, 42))
+	var ret_btn := g._button(g.t("ui.return_map"), g.show_map, Color("17363e"), Vector2(170, 44))
 	btn_row.add_child(ret_btn)
 	var auto_label: String = g.t("ui.auto_battle_active") if g.auto_battle_active else g.t("ui.auto_battle")
 	var auto_btn := g._button(auto_label, func():
@@ -1414,7 +1414,7 @@ func _show_victory_card_modal() -> void:
 
 	var head := HBoxContainer.new()
 	head.add_child(g._label(g.t("ui.victory_card_title"), 15, g.GOLD))
-	var close_btn := g._button("✕", func(): modal.queue_free(), Color("221730"), Vector2(30, 30))
+	var close_btn := g._button("✕", func(): modal.queue_free(), Color("221730"), Vector2(44, 44))
 	close_btn.name = "VictoryCardCloseBtn"
 	close_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 	head.add_child(close_btn)
@@ -1500,7 +1500,7 @@ func _show_battle_chronicle_modal() -> void:
 
 	var head := HBoxContainer.new()
 	head.add_child(g._label(g.t("ui.battle_chronicle_title"), 15, Color("38bdf8")))
-	var close_btn := g._button("✕", func(): modal.queue_free(), Color("221730"), Vector2(30, 30))
+	var close_btn := g._button("✕", func(): modal.queue_free(), Color("221730"), Vector2(44, 44))
 	close_btn.name = "BattleChronicleCloseBtn"
 	close_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 	head.add_child(close_btn)
@@ -1627,7 +1627,7 @@ func show_run_recap() -> void:
 		"damage_dealt": int(stats.get("damage_dealt", 0)), "cards_played": int(stats.get("cards_played", 0)),
 		"shield_gained": int(stats.get("shield_gained", 0)), "deck_highlights": shown_cards,
 	}
-	var share_btn := g._button(g.t("ui.run_recap_share_btn"), func(): _export_recap_poster(recap_data), g.GOLD, Vector2(200, 40))
+	var share_btn := g._button(g.t("ui.run_recap_share_btn"), func(): _export_recap_poster(recap_data), g.GOLD, Vector2(200, 44))
 	share_btn.name = "RunRecapShareBtn"
 	share_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	stack.add_child(share_btn)
@@ -1902,7 +1902,7 @@ func _show_victory_scroll_modal() -> void:
 	copy_btn.name = "CopyScrollBtn"
 	vbox.add_child(copy_btn)
 
-	var close_btn := g._button(g.t("ui.close"), _clear_victory_scroll_modal, Color("594235"), Vector2(0, 30))
+	var close_btn := g._button(g.t("ui.close"), _clear_victory_scroll_modal, Color("594235"), Vector2(0, 44))
 	close_btn.name = "CloseScrollBtn"
 	vbox.add_child(close_btn)
 

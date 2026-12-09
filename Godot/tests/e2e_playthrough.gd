@@ -241,6 +241,11 @@ func _run() -> void:
 	section("Phase 6: Deck Inspection & Filtering")
 	game.show_deck()
 	await process_frame
+	if game.root.find_child("DeckToolsDrawer", true, false) == null:
+		var dt_btn: Button = game.root.find_child("DeckToolsToggleBtn", true, false) as Button
+		if dt_btn != null:
+			dt_btn.pressed.emit()
+			await process_frame
 	check(game.root.find_child("DeckSearchInput", true, false) != null, "DeckSearchInput exists")
 	check(game.profile.deck.size() >= deck_size_before, "Deck size is consistent with game progression (%d cards)" % game.profile.deck.size())
 

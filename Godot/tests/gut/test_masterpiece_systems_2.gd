@@ -335,6 +335,10 @@ func test_camp_screen_layout_and_scrollbar_styling():
 
 	# Test Deck preset rename button has valid text label instead of unrendered emoji
 	g.show_deck()
+	var toggle_btn: Button = g.root.find_child("DeckToolsToggleBtn", true, false) as Button
+	assert_not_null(toggle_btn, "DeckToolsToggleBtn exists in deck screen")
+	if toggle_btn != null:
+		toggle_btn.pressed.emit()
 	var rename_btn: Button = g.root.find_child("PresetRenameBtn", true, false) as Button
 	assert_not_null(rename_btn, "PresetRenameBtn exists in deck screen")
 	if rename_btn:

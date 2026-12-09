@@ -16,7 +16,7 @@ func show_deck_purge(return_callback: Callable, cost := 0, on_done := Callable()
 
 	var sub: String = g.t("ui.purge_sub") + (" · " + g.tf("ui.shop_gold", cost) if cost > 0 else "")
 	var header := g._header(g.t("ui.purge_title"), sub)
-	var back_btn := g._button("←", return_callback, Color("17363e"), Vector2(36, 34))
+	var back_btn := g._button("←", return_callback, Color("17363e"), Vector2(44, 44))
 	back_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header.add_child(back_btn)
 	page.add_child(header)
@@ -119,7 +119,7 @@ func _show_card_upgrade_diff_modal(card: Dictionary, up_lvl: int) -> void:
 	var head := HBoxContainer.new()
 	var card_name: String = g.content.text(card.nameKey, g.lang)
 	head.add_child(g._label("%s · %s" % [card_name, g.t("ui.upgrade_preview_title")], 14, g.GOLD))
-	var close_btn := g._button("✕", func(): modal.queue_free(), Color("1c333a"), Vector2(30, 30))
+	var close_btn := g._button("✕", func(): modal.queue_free(), Color("1c333a"), Vector2(44, 44))
 	close_btn.name = "UpgradeDiffCloseBtn"
 	close_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 	head.add_child(close_btn)
@@ -181,7 +181,7 @@ func show_deck_upgrade(return_callback: Callable, on_done := Callable()) -> void
 	var page := g._create_page(12)
 
 	var header := g._header(g.t("ui.upgrade_title"), g.t("ui.upgrade_sub"))
-	var back_btn := g._button("←", return_callback, Color("17363e"), Vector2(36, 34))
+	var back_btn := g._button("←", return_callback, Color("17363e"), Vector2(44, 44))
 	back_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header.add_child(back_btn)
 	page.add_child(header)
@@ -231,7 +231,7 @@ func show_deck_upgrade(return_callback: Callable, on_done := Callable()) -> void
 		var kind_lbl := g._label("%s · %s" % [g.t("kind.%s" % card.get("kind", "Skill")), g.t("rarity.%s" % card.get("rarity", "Common"))], 10, g.GOLD)
 		texts.add_child(kind_lbl)
 
-		var info_btn := g._button("ℹ️", func(): _show_card_upgrade_diff_modal(card, up_lvl), Color("17363e"), Vector2(34, 38))
+		var info_btn := g._button("ℹ️", func(): _show_card_upgrade_diff_modal(card, up_lvl), Color("17363e"), Vector2(44, 44))
 		info_btn.name = "UpgradeDiffBtn_%s" % card_id
 		info_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		hbox.add_child(info_btn)
@@ -374,14 +374,14 @@ func _confirm_shop_action(node_name: String, title: String, body_lines: Array, a
 
 	# Cancel first and widest-on-the-left: the dismissive option is the one the thumb may already
 	# be heading for, so a mis-tap inside the dialog errs toward not spending anything.
-	var cancel_btn := g._button(g.t("ui.confirm_cancel"), close, Color("1b2a30"), Vector2(110, 40))
+	var cancel_btn := g._button(g.t("ui.confirm_cancel"), close, Color("1b2a30"), Vector2(110, 44))
 	cancel_btn.name = "%sCancelBtn" % node_name
 	buttons.add_child(cancel_btn)
 
 	var confirm_btn := g._button(g.t("ui.confirm_ok"), func():
 		close.call()
 		on_confirm.call()
-	, accent.darkened(0.55), Vector2(110, 40))
+	, accent.darkened(0.55), Vector2(110, 44))
 	confirm_btn.name = "%sConfirmBtn" % node_name
 	buttons.add_child(confirm_btn)
 
@@ -503,7 +503,7 @@ func _build_shop_curated(page: VBoxContainer) -> void:
 			show_shop()
 		else:
 			g._toast(g.t("ui.gold_insufficient"), Color("ef4444"))
-	, restock_bg, Vector2(124, 40))
+	, restock_bg, Vector2(124, 44))
 	restock_btn.name = "ShopRestockBtn"
 	var restock_row := HBoxContainer.new()
 	restock_row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -639,7 +639,7 @@ func _build_shop_curated(page: VBoxContainer) -> void:
 func _shop_relic_tile(relic: Dictionary) -> Control:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.custom_minimum_size.y = 52
+	panel.custom_minimum_size.y = 62
 	var owned: bool = g.profile.relics.has(relic.id)
 	var price_gold := 150
 	var price_jade := 15
@@ -675,7 +675,7 @@ func _shop_relic_tile(relic: Dictionary) -> Control:
 			_confirm_purchase("ShopConfirmRelic", g.t("ui.shop_confirm_relic_title"), [r_name, r_desc],
 				price_gold, price_jade, Color(relic.get("color", "ffd700")),
 				func(): _buy_relic(relic, price_gold, price_jade, r_name))
-		, Color("204a44"), Color("78e9ff"), Vector2(84, 34), can_afford)
+		, Color("204a44"), Color("78e9ff"), Vector2(84, 44), can_afford)
 		buy_btn.name = "ShopRelicBuyBtn"
 		buy_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		hbox.add_child(buy_btn)
@@ -685,7 +685,7 @@ func _shop_relic_tile(relic: Dictionary) -> Control:
 func _shop_rune_tile(rune: Dictionary) -> Control:
 	var panel := PanelContainer.new()
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	panel.custom_minimum_size.y = 52
+	panel.custom_minimum_size.y = 62
 	var price_gold := 80
 	var price_jade := 8
 	var can_afford: bool = _can_pay(price_gold, price_jade)
@@ -716,7 +716,7 @@ func _shop_rune_tile(rune: Dictionary) -> Control:
 		_confirm_purchase("ShopConfirmRune", g.t("ui.shop_confirm_rune_title"), [r_name, r_desc],
 			price_gold, price_jade, rune_color,
 			func(): _buy_rune(rune, price_gold, price_jade, r_name))
-	, Color("204a44"), Color("78e9ff"), Vector2(84, 34), can_afford)
+	, Color("204a44"), Color("78e9ff"), Vector2(84, 44), can_afford)
 	buy_btn.name = "ShopRuneBuyBtn"
 	buy_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hbox.add_child(buy_btn)
@@ -736,7 +736,7 @@ func _shop_specialties_shelf() -> Control:
 	for item in SpiritContent.STORE_CONSUMABLES:
 		var panel := PanelContainer.new()
 		panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		panel.custom_minimum_size.y = 48
+		panel.custom_minimum_size.y = 58
 		var item_color: Color = Color(str(item.get("color", "78e9c0")))
 		panel.add_theme_stylebox_override("panel", g._panel(Color("132026"), 10, item_color.darkened(0.5)))
 
@@ -774,7 +774,7 @@ func _shop_specialties_shelf() -> Control:
 			_confirm_purchase("ShopConfirmItem_%s" % str(item.id), g.t("ui.shop_confirm_item_title"),
 				[item_name, item_desc], p_gold, p_jade, item_color,
 				func(): _buy_consumable(item, p_gold, p_jade, item_name))
-		, Color("1e4a3d"), item_color, Vector2(84, 34), can_buy)
+		, Color("1e4a3d"), item_color, Vector2(84, 44), can_buy)
 		buy_btn.name = "ShopItemBuyBtn_%s" % str(item.id)
 		buy_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		hbox.add_child(buy_btn)
@@ -866,7 +866,7 @@ func _build_shop_exchange(page: VBoxContainer) -> void:
 		if card.is_empty(): continue
 
 		var row := PanelContainer.new()
-		row.custom_minimum_size = Vector2(340, 50)
+		row.custom_minimum_size = Vector2(340, 60)
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var accent := g._card_color(card)
 		row.add_theme_stylebox_override("panel", g._panel(Color("10242b"), 10, accent))
@@ -914,7 +914,7 @@ func _build_shop_exchange(page: VBoxContainer) -> void:
 						g._haptic("tap")
 						g._toast(g.tf("ui.recycle_success_toast", dust_val), g.JADE)
 						show_shop())
-			, Color("204a44"), Color("78e9ff"), Vector2(96, 34), true, "+")
+			, Color("204a44"), Color("78e9ff"), Vector2(96, 44), true, "+")
 			recycle_btn.name = "RecycleBtn_%s" % card_id
 			recycle_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			hbox.add_child(recycle_btn)
@@ -939,7 +939,7 @@ func _build_shop_exchange(page: VBoxContainer) -> void:
 		var can_craft: bool = int(g.profile.get("spirit_dust", 0)) >= craft_cost
 
 		var row := PanelContainer.new()
-		row.custom_minimum_size = Vector2(340, 52)
+		row.custom_minimum_size = Vector2(340, 62)
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var accent := g._card_color(card)
 		row.add_theme_stylebox_override("panel", g._panel(Color("10242b"), 10, accent))
@@ -977,7 +977,7 @@ func _build_shop_exchange(page: VBoxContainer) -> void:
 					g._haptic("heavy")
 					g._toast(g.tf("ui.transmute_success_toast", card_name), g.GOLD)
 					show_shop())
-		, Color("1e4b52"), Color("78e9ff"), Vector2(96, 34), can_craft, "-")
+		, Color("1e4b52"), Color("78e9ff"), Vector2(96, 44), can_craft, "-")
 		craft_btn.name = "CraftBtn_%s" % card.id
 		craft_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		hbox.add_child(craft_btn)
@@ -992,9 +992,9 @@ func _shop_card_tile(card: Dictionary, price: int, on_sale := false) -> Control:
 	# The tile is inert; only the price button below buys, so brushing a card cannot spend gold.
 	var btn := Panel.new()
 	btn.name = "ShopTile_%s" % card.id
-	btn.custom_minimum_size = Vector2(176, 232)
+	btn.custom_minimum_size = Vector2(176, 270)
 	btn.size = btn.custom_minimum_size
-	btn.pivot_offset = Vector2(88, 116)
+	btn.pivot_offset = Vector2(88, 135)
 	var border_color: Color = g.GOLD if on_sale else (accent if can_afford else Color("24373d"))
 	var tile_style := g._panel(Color("1d1a10") if on_sale else Color("11242a"), 12, border_color)
 	if on_sale: tile_style.border_width_left = 2; tile_style.border_width_right = 2; tile_style.border_width_top = 2; tile_style.border_width_bottom = 2
@@ -1035,8 +1035,8 @@ func _shop_card_tile(card: Dictionary, price: int, on_sale := false) -> Control:
 
 	# 4. Carved-out space in the lower portion for card info (sized to fit wrapped English text without clipping BuyButton)
 	var info_box := PanelContainer.new()
-	info_box.position = Vector2(8, 114)
-	info_box.custom_minimum_size = Vector2(160, 110)
+	info_box.position = Vector2(8, 108)
+	info_box.custom_minimum_size = Vector2(160, 154)
 	info_box.size = info_box.custom_minimum_size
 	var box_style := g._panel(Color(0.04, 0.08, 0.10, 0.48), 8, border_color)
 	# Slender border g.overlay margin
@@ -1061,7 +1061,7 @@ func _shop_card_tile(card: Dictionary, price: int, on_sale := false) -> Control:
 	kind_lbl.add_theme_constant_override("outline_size", 2)
 	stack.add_child(kind_lbl)
 
-	var desc := g._label(g._card_description(card), 8, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER, true)
+	var desc := g._label(g._card_description(card), 10, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER, true)
 	desc.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	desc.add_theme_constant_override("outline_size", 2)
 	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1093,7 +1093,7 @@ func _shop_card_tile(card: Dictionary, price: int, on_sale := false) -> Control:
 
 	var buy := Button.new()
 	buy.name = "BuyButton"
-	buy.custom_minimum_size.y = 30
+	buy.custom_minimum_size.y = 44
 	buy.focus_mode = Control.FOCUS_NONE
 	# The price used to be welded into this button's own text ("购买 ◆200"). A Label cannot embed
 	# a texture, which is exactly why the coin had to be a glyph; the price is now a real
@@ -1446,7 +1446,7 @@ func _rename_preset_modal(slot_idx: int) -> void:
 	var title_lbl := g._label(g.t("ui.preset_rename_title"), 14, g.GOLD)
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title_lbl)
-	var close_btn := g._button("✕", func(): modal.queue_free(), Color("1c333a"), Vector2(30, 30))
+	var close_btn := g._button("✕", func(): modal.queue_free(), Color("1c333a"), Vector2(44, 44))
 	close_btn.name = "PresetRenameCloseBtn"
 	close_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 	head.add_child(close_btn)
@@ -1460,7 +1460,7 @@ func _rename_preset_modal(slot_idx: int) -> void:
 	input.max_length = 16
 	var cur_name: String = str(g.profile.get("deck_preset_names", {}).get(str(slot_idx), g.t("ui.deck_preset_%d" % slot_idx)))
 	input.text = cur_name
-	input.custom_minimum_size = Vector2(0, 36)
+	input.custom_minimum_size = Vector2(0, 44)
 	list.add_child(input)
 
 	var save_btn := g._button(g.t("ui.confirm"), func():
@@ -1474,7 +1474,7 @@ func _rename_preset_modal(slot_idx: int) -> void:
 		modal.queue_free()
 		g._toast(g.tf("ui.preset_renamed_toast", new_name), g.GOLD)
 		show_deck()
-	, g.GOLD, Vector2(0, 36))
+	, g.GOLD, Vector2(0, 44))
 	save_btn.name = "PresetRenameConfirmBtn"
 	input.text_submitted.connect(func(_t: String) -> void: save_btn.pressed.emit())
 	list.add_child(save_btn)
@@ -1602,154 +1602,21 @@ func show_deck() -> void:
 	g._clear(); g._play_music(false)
 	g._back_action = g.show_map
 	var page := g._create_page(6)
-	# Deck Loadout Presets (Phase 12 & 17)
-	var preset_row := HBoxContainer.new()
-	preset_row.name = "DeckPresetRow"
-	preset_row.add_theme_constant_override("separation", 6)
-	var active_slot: int = int(g.profile.get("active_deck_preset", 1))
-	for slot_idx: int in [1, 2, 3]:
-		var is_active: bool = (slot_idx == active_slot)
-		var preset_name: String = str(g.profile.get("deck_preset_names", {}).get(str(slot_idx), g.t("ui.deck_preset_%d" % slot_idx)))
-		if g.lang == "en" and preset_name == ("预设 %d" % slot_idx):
-			preset_name = g.t("ui.deck_preset_%d" % slot_idx)
-		var p_deck: Array = g.profile.deck if is_active else g.profile.get("deck_presets", {}).get(str(slot_idx), [])
-		var arch_badge: String = _calc_preset_archetype(p_deck)
-		var btn_label: String = "%s %s" % [arch_badge, preset_name]
-		var target_slot: int = slot_idx
-		var on_slot_select := func():
-			if not g.profile.get("deck_presets") is Dictionary:
-				g.profile.deck_presets = {}
-			g.profile.deck_presets[str(g.profile.get("active_deck_preset", 1))] = g.profile.deck.duplicate()
-			g.profile.active_deck_preset = target_slot
-			if g.profile.deck_presets.has(str(target_slot)):
-				var loaded_deck: Array = g.profile.deck_presets[str(target_slot)]
-				if loaded_deck.size() >= 12:
-					g.profile.deck = loaded_deck.duplicate()
-			SpiritSave.write(g.profile)
-			g._toast("%s" % btn_label, g.GOLD)
-			show_deck()
-		var p_btn := g._button(btn_label, on_slot_select, g.EMBER if is_active else Color("1c282e"), Vector2(0, 32))
-		p_btn.name = "PresetBtn_%d" % slot_idx
-		p_btn.add_theme_font_size_override("font_size", 11)
-		p_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		for st_name in ["normal", "hover", "pressed", "disabled"]:
-			var sb: StyleBox = p_btn.get_theme_stylebox(st_name)
-			if sb is StyleBoxFlat:
-				(sb as StyleBoxFlat).content_margin_left = 5
-				(sb as StyleBoxFlat).content_margin_right = 5
-		preset_row.add_child(p_btn)
-	var rename_btn := g._button(g.t("ui.account_rename"), func(): _rename_preset_modal(active_slot), Color("17363e"), Vector2(64, 32))
-	rename_btn.name = "PresetRenameBtn"
-	rename_btn.add_theme_font_size_override("font_size", 11)
-	for st_name in ["normal", "hover", "pressed", "disabled"]:
-		var sb: StyleBox = rename_btn.get_theme_stylebox(st_name)
-		if sb is StyleBoxFlat:
-			(sb as StyleBoxFlat).content_margin_left = 6
-			(sb as StyleBoxFlat).content_margin_right = 6
-	rename_btn.tooltip_text = g.t("ui.preset_rename_title")
-	preset_row.add_child(rename_btn)
-	page.add_child(preset_row)
 
-	# Share & Import Action Row (2x2 grid so English labels never truncate)
-	var action_row := GridContainer.new()
-	action_row.name = "DeckActionRow"
-	action_row.columns = 2
-	action_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	action_row.add_theme_constant_override("h_separation", 8)
-	action_row.add_theme_constant_override("v_separation", 6)
-	var share_btn := g._button(g.t("ui.deck_share_btn"), _export_deck_code, g.GOLD, Vector2(0, 34))
-	share_btn.name = "DeckExportBtn"
-	share_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	action_row.add_child(share_btn)
-	var import_btn := g._button(g.t("ui.deck_import_btn"), _show_import_deck_dialog, g.JADE, Vector2(0, 34))
-	import_btn.name = "DeckImportBtn"
-	import_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	action_row.add_child(import_btn)
-	var lens_btn := g._button(g.t("ui.deck_lens_btn"), _show_deck_lens_modal, Color("3b274c"), Vector2(0, 34))
-	lens_btn.name = "BuildLensBtn"
-	lens_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	action_row.add_child(lens_btn)
-	var purge_altar_btn := g._button(g.t("ui.purge_title"), func(): show_deck_purge(show_deck, 0), Color("4a1d2e"), Vector2(0, 34))
-	purge_altar_btn.name = "DeckPurgeAltarBtn"
-	purge_altar_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	action_row.add_child(purge_altar_btn)
-	page.add_child(action_row)
-
-	var inscribe_bar := HBoxContainer.new()
-	inscribe_bar.name = "DeckInscribeBar"
-	inscribe_bar.add_theme_constant_override("separation", 8)
-	var inscribe_btn := g._button("✨ " + g.t("ui.card_inscribe_title"), _show_card_inscribe_modal, Color("1d2c38"), Vector2(0, 32))
-	inscribe_btn.name = "DeckInscribeBtn"
-	inscribe_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	inscribe_bar.add_child(inscribe_btn)
-	page.add_child(inscribe_bar)
-
-	_render_archetype_synergy_compass(page)
-
-	# Search & Filter Chips (F3)
-	var search_row := HBoxContainer.new()
-	search_row.add_theme_constant_override("separation", 6)
-	var search_edit := LineEdit.new()
-	search_edit.name = "DeckSearchInput"
-	if g.font_cjk: search_edit.add_theme_font_override("font", g.font_cjk)
-	search_edit.max_length = 32
-	search_edit.placeholder_text = g.t("ui.deck_search_placeholder")
-	search_edit.text = g.deck_search_query
-	search_edit.custom_minimum_size = Vector2(0, 34)
-	search_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	search_edit.text_submitted.connect(func(new_text: String):
-		g.deck_search_query = new_text
+	var active_filter_count := 0
+	if g.deck_filter_kind != "all": active_filter_count += 1
+	if g.deck_filter_element != "all": active_filter_count += 1
+	if not g.deck_search_query.strip_edges().is_empty(): active_filter_count += 1
+	var toggle_label: String = g.t("ui.deck_tools_collapse") if g.deck_tools_expanded else g.t("ui.deck_tools_expand")
+	if active_filter_count > 0:
+		toggle_label += " (%d)" % active_filter_count
+	var tools_toggle_btn := g._button(toggle_label, func():
+		g.deck_tools_expanded = not g.deck_tools_expanded
 		show_deck()
-	)
-	search_row.add_child(search_edit)
-	if not g.deck_search_query.is_empty():
-		var clear_btn := g._button("✕", func():
-			g.deck_search_query = ""
-			show_deck()
-		, Color("2d2218"), Vector2(34, 34))
-		search_row.add_child(clear_btn)
-	page.add_child(search_row)
-
-	var kind_chips := HBoxContainer.new()
-	kind_chips.name = "DeckKindChips"
-	kind_chips.add_theme_constant_override("separation", 4)
-	for item in [["all", g.t("ui.deck_filter_all")], ["Attack", g.t("ui.deck_filter_attack")], ["Skill", g.t("ui.deck_filter_skill")], ["Power", g.t("ui.deck_filter_power")], ["Tactic", g.t("ui.deck_filter_tactic")]]:
-		var k_id: String = item[0]
-		var k_name: String = item[1]
-		var active: bool = g.deck_filter_kind == k_id
-		var chip := g._button(k_name, func(): g.deck_filter_kind = k_id; show_deck(), g.EMBER if active else Color("172a30"), Vector2(0, 28))
-		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		chip.add_theme_font_size_override("font_size", 11)
-		for st_name in ["normal", "hover", "pressed", "disabled"]:
-			var sb: StyleBox = chip.get_theme_stylebox(st_name)
-			if sb is StyleBoxFlat:
-				(sb as StyleBoxFlat).content_margin_left = 4
-				(sb as StyleBoxFlat).content_margin_right = 4
-		kind_chips.add_child(chip)
-	page.add_child(kind_chips)
-
-	var elem_chips := GridContainer.new()
-	elem_chips.name = "DeckElementChips"
-	elem_chips.columns = 4
-	elem_chips.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	elem_chips.add_theme_constant_override("h_separation", 4)
-	elem_chips.add_theme_constant_override("v_separation", 4)
-	for item in [["all", g.t("ui.deck_filter_elem_all")], ["", g.t("ui.deck_filter_elem_none")], ["fire", g.t("ui.deck_filter_elem_fire")], ["gale", g.t("ui.deck_filter_elem_gale")], ["stone", g.t("ui.deck_filter_elem_stone")], ["water", g.t("ui.deck_filter_elem_water")], ["poison", g.t("ui.deck_filter_elem_poison")]]:
-		var e_id: String = item[0]
-		var e_name: String = item[1]
-		var active: bool = g.deck_filter_element == e_id
-		var chip := g._button(e_name, func(): g.deck_filter_element = e_id; show_deck(), g.JADE if active else Color("112226"), Vector2(0, 28))
-		chip.add_theme_font_size_override("font_size", 10)
-		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		for st_name in ["normal", "hover", "pressed", "disabled"]:
-			var sb: StyleBox = chip.get_theme_stylebox(st_name)
-			if sb is StyleBoxFlat:
-				(sb as StyleBoxFlat).content_margin_left = 4
-				(sb as StyleBoxFlat).content_margin_right = 4
-		elem_chips.add_child(chip)
-	page.add_child(elem_chips)
-
-	page.add_child(_build_deck_analytics_box())
+	, Color("1a343d") if g.deck_tools_expanded else Color("13262e"), Vector2(0, 44))
+	tools_toggle_btn.name = "DeckToolsToggleBtn"
+	tools_toggle_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	page.add_child(tools_toggle_btn)
 
 	var scroll := TouchScrollContainer.new()
 	scroll.allow_vertical = true
@@ -1760,6 +1627,166 @@ func show_deck() -> void:
 	sections.add_theme_constant_override("separation", 14)
 	sections.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(sections)
+
+	if g.deck_tools_expanded:
+		var drawer := VBoxContainer.new()
+		drawer.name = "DeckToolsDrawer"
+		drawer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		drawer.add_theme_constant_override("separation", 6)
+		sections.add_child(drawer)
+
+		# 1. Deck Loadout Presets (Phase 12 & 17)
+		var preset_row := HBoxContainer.new()
+		preset_row.name = "DeckPresetRow"
+		preset_row.add_theme_constant_override("separation", 6)
+		var active_slot: int = int(g.profile.get("active_deck_preset", 1))
+		for slot_idx: int in [1, 2, 3]:
+			var is_active: bool = (slot_idx == active_slot)
+			var preset_name: String = str(g.profile.get("deck_preset_names", {}).get(str(slot_idx), g.t("ui.deck_preset_%d" % slot_idx)))
+			if g.lang == "en" and preset_name == ("预设 %d" % slot_idx):
+				preset_name = g.t("ui.deck_preset_%d" % slot_idx)
+			var p_deck: Array = g.profile.deck if is_active else g.profile.get("deck_presets", {}).get(str(slot_idx), [])
+			var arch_badge: String = _calc_preset_archetype(p_deck)
+			var btn_label: String = "%s %s" % [arch_badge, preset_name]
+			var target_slot: int = slot_idx
+			var on_slot_select := func():
+				if not g.profile.get("deck_presets") is Dictionary:
+					g.profile.deck_presets = {}
+				g.profile.deck_presets[str(g.profile.get("active_deck_preset", 1))] = g.profile.deck.duplicate()
+				g.profile.active_deck_preset = target_slot
+				if g.profile.deck_presets.has(str(target_slot)):
+					var loaded_deck: Array = g.profile.deck_presets[str(target_slot)]
+					if loaded_deck.size() >= 12:
+						g.profile.deck = loaded_deck.duplicate()
+				SpiritSave.write(g.profile)
+				g._toast("%s" % btn_label, g.GOLD)
+				show_deck()
+			var p_btn := g._button(btn_label, on_slot_select, g.EMBER if is_active else Color("1c282e"), Vector2(0, 44))
+			p_btn.name = "PresetBtn_%d" % slot_idx
+			p_btn.add_theme_font_size_override("font_size", 11)
+			p_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			for st_name in ["normal", "hover", "pressed", "disabled"]:
+				var sb: StyleBox = p_btn.get_theme_stylebox(st_name)
+				if sb is StyleBoxFlat:
+					(sb as StyleBoxFlat).content_margin_left = 5
+					(sb as StyleBoxFlat).content_margin_right = 5
+			preset_row.add_child(p_btn)
+		var rename_btn := g._button(g.t("ui.account_rename"), func(): _rename_preset_modal(active_slot), Color("17363e"), Vector2(68, 44))
+		rename_btn.name = "PresetRenameBtn"
+		rename_btn.add_theme_font_size_override("font_size", 11)
+		for st_name in ["normal", "hover", "pressed", "disabled"]:
+			var sb: StyleBox = rename_btn.get_theme_stylebox(st_name)
+			if sb is StyleBoxFlat:
+				(sb as StyleBoxFlat).content_margin_left = 6
+				(sb as StyleBoxFlat).content_margin_right = 6
+		rename_btn.tooltip_text = g.t("ui.preset_rename_title")
+		preset_row.add_child(rename_btn)
+		drawer.add_child(preset_row)
+
+		# 2. Share & Import Action Row (2x2 grid so English labels never truncate)
+		var action_row := GridContainer.new()
+		action_row.name = "DeckActionRow"
+		action_row.columns = 2
+		action_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		action_row.add_theme_constant_override("h_separation", 8)
+		action_row.add_theme_constant_override("v_separation", 6)
+		var share_btn := g._button(g.t("ui.deck_share_btn"), _export_deck_code, g.GOLD, Vector2(0, 44))
+		share_btn.name = "DeckExportBtn"
+		share_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		action_row.add_child(share_btn)
+		var import_btn := g._button(g.t("ui.deck_import_btn"), _show_import_deck_dialog, g.JADE, Vector2(0, 44))
+		import_btn.name = "DeckImportBtn"
+		import_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		action_row.add_child(import_btn)
+		var lens_btn := g._button(g.t("ui.deck_lens_btn"), _show_deck_lens_modal, Color("3b274c"), Vector2(0, 44))
+		lens_btn.name = "BuildLensBtn"
+		lens_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		action_row.add_child(lens_btn)
+		var purge_altar_btn := g._button(g.t("ui.purge_title"), func(): show_deck_purge(show_deck, 0), Color("4a1d2e"), Vector2(0, 44))
+		purge_altar_btn.name = "DeckPurgeAltarBtn"
+		purge_altar_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		action_row.add_child(purge_altar_btn)
+		drawer.add_child(action_row)
+
+		# 3. Card Inscription Bar
+		var inscribe_bar := HBoxContainer.new()
+		inscribe_bar.name = "DeckInscribeBar"
+		inscribe_bar.add_theme_constant_override("separation", 8)
+		var inscribe_btn := g._button("✨ " + g.t("ui.card_inscribe_title"), _show_card_inscribe_modal, Color("1d2c38"), Vector2(0, 44))
+		inscribe_btn.name = "DeckInscribeBtn"
+		inscribe_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		inscribe_bar.add_child(inscribe_btn)
+		drawer.add_child(inscribe_bar)
+
+		# 4. Search & Filter Chips (F3)
+		var search_row := HBoxContainer.new()
+		search_row.add_theme_constant_override("separation", 6)
+		var search_edit := LineEdit.new()
+		search_edit.name = "DeckSearchInput"
+		if g.font_cjk: search_edit.add_theme_font_override("font", g.font_cjk)
+		search_edit.max_length = 32
+		search_edit.placeholder_text = g.t("ui.deck_search_placeholder")
+		search_edit.text = g.deck_search_query
+		search_edit.custom_minimum_size = Vector2(0, 44)
+		search_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		search_edit.text_submitted.connect(func(new_text: String):
+			g.deck_search_query = new_text
+			show_deck()
+		)
+		search_row.add_child(search_edit)
+		if not g.deck_search_query.is_empty():
+			var clear_btn := g._button("✕", func():
+				g.deck_search_query = ""
+				show_deck()
+			, Color("2d2218"), Vector2(44, 44))
+			clear_btn.name = "DeckSearchClearBtn"
+			search_row.add_child(clear_btn)
+		drawer.add_child(search_row)
+
+		# 5. Kind Filter Chips
+		var kind_chips := HBoxContainer.new()
+		kind_chips.name = "DeckKindChips"
+		kind_chips.add_theme_constant_override("separation", 4)
+		for item in [["all", g.t("ui.deck_filter_all")], ["Attack", g.t("ui.deck_filter_attack")], ["Skill", g.t("ui.deck_filter_skill")], ["Power", g.t("ui.deck_filter_power")], ["Tactic", g.t("ui.deck_filter_tactic")]]:
+			var k_id: String = item[0]
+			var k_name: String = item[1]
+			var active: bool = g.deck_filter_kind == k_id
+			var chip := g._button(k_name, func(): g.deck_filter_kind = k_id; show_deck(), g.EMBER if active else Color("172a30"), Vector2(0, 44))
+			chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			chip.add_theme_font_size_override("font_size", 11)
+			for st_name in ["normal", "hover", "pressed", "disabled"]:
+				var sb: StyleBox = chip.get_theme_stylebox(st_name)
+				if sb is StyleBoxFlat:
+					(sb as StyleBoxFlat).content_margin_left = 4
+					(sb as StyleBoxFlat).content_margin_right = 4
+			kind_chips.add_child(chip)
+		drawer.add_child(kind_chips)
+
+		# 6. Element Filter Chips
+		var elem_chips := GridContainer.new()
+		elem_chips.name = "DeckElementChips"
+		elem_chips.columns = 4
+		elem_chips.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		elem_chips.add_theme_constant_override("h_separation", 4)
+		elem_chips.add_theme_constant_override("v_separation", 4)
+		for item in [["all", g.t("ui.deck_filter_elem_all")], ["", g.t("ui.deck_filter_elem_none")], ["fire", g.t("ui.deck_filter_elem_fire")], ["gale", g.t("ui.deck_filter_elem_gale")], ["stone", g.t("ui.deck_filter_elem_stone")], ["water", g.t("ui.deck_filter_elem_water")], ["poison", g.t("ui.deck_filter_elem_poison")]]:
+			var e_id: String = item[0]
+			var e_name: String = item[1]
+			var active: bool = g.deck_filter_element == e_id
+			var chip := g._button(e_name, func(): g.deck_filter_element = e_id; show_deck(), g.JADE if active else Color("112226"), Vector2(0, 44))
+			chip.add_theme_font_size_override("font_size", 11)
+			chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			for st_name in ["normal", "hover", "pressed", "disabled"]:
+				var sb: StyleBox = chip.get_theme_stylebox(st_name)
+				if sb is StyleBoxFlat:
+					(sb as StyleBoxFlat).content_margin_left = 4
+					(sb as StyleBoxFlat).content_margin_right = 4
+			elem_chips.add_child(chip)
+		drawer.add_child(elem_chips)
+
+		# 7. Synergy Compass & Deck Analytics
+		_render_archetype_synergy_compass(drawer)
+		drawer.add_child(_build_deck_analytics_box())
 
 	# Grouped by rarity, richest first — a roster of thirty-some cards read as one undivided
 	# grid before; a section header with its own star row tells you what you're looking at.
@@ -1838,8 +1865,10 @@ func _show_deck_lens_modal() -> void:
 	panel.add_child(list)
 
 	var head := HBoxContainer.new()
-	head.add_child(g._label(g.t("ui.deck_lens_title"), 14, Color("e9d5ff")))
-	var close_btn := g._button("✕", func(): modal.queue_free(), Color("2a1d3b"), Vector2(30, 30))
+	var lens_title := g._label(g.t("ui.deck_lens_title"), 14, Color("e9d5ff"))
+	lens_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(lens_title)
+	var close_btn := g._button("✕", func(): modal.queue_free(), Color("2a1d3b"), Vector2(44, 44))
 	close_btn.name = "DeckLensCloseBtn"
 	close_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 	head.add_child(close_btn)
@@ -1958,7 +1987,7 @@ func _show_import_deck_dialog() -> void:
 	var title_lbl := g._label(g.t("ui.deck_import_title"), 14, g.GOLD)
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title_lbl)
-	var close_btn := g._button("✕", func(): modal.queue_free(), Color("1c333a"), Vector2(30, 30))
+	var close_btn := g._button("✕", func(): modal.queue_free(), Color("1c333a"), Vector2(44, 44))
 	close_btn.name = "DeckImportCloseBtn"
 	close_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 	head.add_child(close_btn)
@@ -1971,7 +2000,7 @@ func _show_import_deck_dialog() -> void:
 	if g.font_cjk: code_input.add_theme_font_override("font", g.font_cjk)
 	code_input.max_length = 1024
 	code_input.placeholder_text = g.t("ui.deck_import_placeholder")
-	code_input.custom_minimum_size = Vector2(0, 38)
+	code_input.custom_minimum_size = Vector2(0, 44)
 	var clip_text := g._clipboard_get().strip_edges()
 	if clip_text.begins_with("SPRT:") or clip_text.begins_with("SPB1:"):
 		code_input.text = clip_text
@@ -2017,7 +2046,7 @@ func _show_import_deck_dialog() -> void:
 		modal.queue_free()
 		g._toast(g.t("ui.deck_imported_toast"), g.GOLD)
 		show_deck()
-	, g.EMBER, Vector2(0, 40))
+	, g.EMBER, Vector2(0, 44))
 	confirm_btn.name = "DeckImportConfirmBtn"
 	code_input.text_submitted.connect(func(_t: String) -> void: confirm_btn.pressed.emit())
 	list.add_child(confirm_btn)
@@ -2035,7 +2064,7 @@ func _deck_card_tile(card: Dictionary, owned: int) -> Control:
 	if is_foil:
 		border_color = Color("ffd700")
 	var tile := Panel.new()
-	tile.custom_minimum_size = Vector2(176, 232)
+	tile.custom_minimum_size = Vector2(176, 268)
 	tile.size = tile.custom_minimum_size
 	tile.add_theme_stylebox_override("panel", g._panel(Color("11242a"), 12, border_color))
 	tile.clip_contents = true
@@ -2092,8 +2121,8 @@ func _deck_card_tile(card: Dictionary, owned: int) -> Control:
 	tile.add_child(art_vignette)
 
 	var info_box := PanelContainer.new()
-	info_box.position = Vector2(6, 122)
-	info_box.custom_minimum_size = Vector2(164, 104)
+	info_box.position = Vector2(6, 108)
+	info_box.custom_minimum_size = Vector2(164, 152)
 	info_box.size = info_box.custom_minimum_size
 	var box_style := StyleBoxFlat.new()
 	box_style.bg_color = Color(0.04, 0.08, 0.11, 0.78)
@@ -2111,7 +2140,7 @@ func _deck_card_tile(card: Dictionary, owned: int) -> Control:
 	tile.add_child(info_box)
 
 	var stack := VBoxContainer.new()
-	stack.add_theme_constant_override("separation", 2)
+	stack.add_theme_constant_override("separation", 1)
 	stack.mouse_filter = Control.MOUSE_FILTER_PASS
 	info_box.add_child(stack)
 
@@ -2125,7 +2154,7 @@ func _deck_card_tile(card: Dictionary, owned: int) -> Control:
 	kind_lbl.add_theme_constant_override("outline_size", 2)
 	stack.add_child(kind_lbl)
 
-	var desc := g._label(g._card_description(card), 8, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER, true)
+	var desc := g._label(g._card_description(card), 10, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER, true)
 	desc.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	desc.add_theme_constant_override("outline_size", 2)
 	desc.custom_minimum_size.y = 24
@@ -2139,21 +2168,14 @@ func _deck_card_tile(card: Dictionary, owned: int) -> Control:
 	controls.add_theme_constant_override("separation", 4)
 	controls.alignment = BoxContainer.ALIGNMENT_CENTER
 	stack.add_child(controls)
-	var minus := g._button("−", func(): _deck_change(card.id, -1), Color("593b32"), Vector2(38, 28))
+	var minus := g._button("−", func(): _deck_change(card.id, -1), Color("593b32"), Vector2(44, 44))
 	minus.disabled = in_deck <= 0
 	controls.add_child(minus)
-	var plus := g._button("+", func(): _deck_change(card.id, 1), Color("245247"), Vector2(38, 28))
+	var plus := g._button("+", func(): _deck_change(card.id, 1), Color("245247"), Vector2(44, 44))
 	plus.disabled = in_deck >= owned or g.profile.deck.size() >= 25
 	controls.add_child(plus)
-	var on_foil_click := func():
-		_toggle_foil_reforge(card)
-	var foil_btn := g._button("✦" if is_foil else g.t("ui.foil_btn_short"), on_foil_click, Color("3d2c0b") if is_foil else Color("1e2a30"), Vector2(32, 28))
-	foil_btn.name = "FoilBtn_%s" % card.id
-	if is_foil:
-		foil_btn.add_theme_color_override("font_color", Color("ffd700"))
-	controls.add_child(foil_btn)
 
-	var inspect_btn := g._button("🔍", func(): _show_card_detail_modal(card), Color("172a30"), Vector2(28, 28))
+	var inspect_btn := g._button("🔍", func(): _show_card_detail_modal(card), Color("172a30"), Vector2(44, 44))
 	inspect_btn.name = "InspectBtn_%s" % card.id
 	controls.add_child(inspect_btn)
 
@@ -2177,7 +2199,7 @@ func _show_card_detail_modal(card: Dictionary) -> void:
 	modal.add_child(center)
 
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(330, 480)
+	panel.custom_minimum_size = Vector2(330, 520)
 	var accent := g._card_color(card)
 	panel.add_theme_stylebox_override("panel", g._panel(Color("0f1f26"), 16, accent))
 	center.add_child(panel)
@@ -2197,7 +2219,7 @@ func _show_card_detail_modal(card: Dictionary) -> void:
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title_lbl)
 
-	var close_btn := g._button("✕", func(): modal.queue_free(), Color("1c333a"), Vector2(32, 32))
+	var close_btn := g._button("✕", func(): modal.queue_free(), Color("1c333a"), Vector2(44, 44))
 	close_btn.name = "CardDetailCloseBtn"
 	close_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 	head.add_child(close_btn)
@@ -2287,7 +2309,7 @@ func _show_card_detail_modal(card: Dictionary) -> void:
 		_deck_change(card.id, -1)
 		modal.queue_free()
 		_show_card_detail_modal(card)
-	, Color("593b32"), Vector2(65, 32))
+	, Color("593b32"), Vector2(68, 44))
 	minus_btn.name = "DetailMinusBtn"
 	minus_btn.disabled = in_deck <= 0
 	act_row.add_child(minus_btn)
@@ -2296,11 +2318,22 @@ func _show_card_detail_modal(card: Dictionary) -> void:
 		_deck_change(card.id, 1)
 		modal.queue_free()
 		_show_card_detail_modal(card)
-	, Color("245247"), Vector2(65, 32))
+	, Color("245247"), Vector2(68, 44))
 	plus_btn.name = "DetailPlusBtn"
 	plus_btn.disabled = in_deck >= owned or g.profile.deck.size() >= 25
 	act_row.add_child(plus_btn)
 	vbox.add_child(act_row)
+
+	var foil_btn := g._button("✦ " + g.t("ui.foil_inscribed_tag") if is_foil else "✦ " + g.t("ui.foil_btn_short"), func():
+		_toggle_foil_reforge(card)
+		modal.queue_free()
+		_show_card_detail_modal(card)
+	, Color("3d2c0b") if is_foil else Color("1e2a30"), Vector2(0, 44))
+	foil_btn.name = "FoilBtn_%s" % card.id
+	foil_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if is_foil:
+		foil_btn.add_theme_color_override("font_color", Color("ffd700"))
+	vbox.add_child(foil_btn)
 
 func _toggle_foil_reforge(card: Dictionary) -> void:
 	if not g.profile.get("foil_cards") is Array:
@@ -2603,12 +2636,12 @@ func _build_equipment_tab(list: VBoxContainer) -> void:
 		row.add_child(btn_col)
 
 		if owned:
-			var reforge_btn := g._button(g.t("ui.reforge_btn"), func(): show_reforge_modal(item.id), Color("173e44"), Vector2(48, 30))
+			var reforge_btn := g._button(g.t("ui.reforge_btn"), func(): show_reforge_modal(item.id), Color("173e44"), Vector2(48, 44))
 			reforge_btn.name = "ReforgeBtn_" + item.id
 			btn_col.add_child(reforge_btn)
 
 			var equip_btn_text := g.t("ui.loadout_unequip") if equipped else g.t("ui.loadout_equip")
-			var equip_btn := g._button(equip_btn_text, func(): g._equip(item), Color("144c45") if equipped else Color("1b3238"), Vector2(48, 30))
+			var equip_btn := g._button(equip_btn_text, func(): g._equip(item), Color("144c45") if equipped else Color("1b3238"), Vector2(48, 44))
 			equip_btn.name = "EquipBtn_" + item.id
 			btn_col.add_child(equip_btn)
 		else:
@@ -2730,9 +2763,9 @@ func _build_rune_tab(list: VBoxContainer) -> void:
 		actions.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(actions)
 		if has_rune:
-			actions.add_child(g._button(g.t("ui.loadout_remove"), func(): g.profile.card_runes.erase(id); SpiritSave.write(g.profile); show_loadout(), Color("593b32"), Vector2(52, 36)))
+			actions.add_child(g._button(g.t("ui.loadout_remove"), func(): g.profile.card_runes.erase(id); SpiritSave.write(g.profile); show_loadout(), Color("593b32"), Vector2(52, 44)))
 		else:
-			var socket_btn := g._button(g.t("ui.loadout_socket"), func(): g._socket(id), Color("245247"), Vector2(52, 36))
+			var socket_btn := g._button(g.t("ui.loadout_socket"), func(): g._socket(id), Color("245247"), Vector2(52, 44))
 			socket_btn.disabled = g.selected_rune.is_empty()
 			actions.add_child(socket_btn)
 
@@ -2788,7 +2821,7 @@ func show_reforge_modal(item_id: String) -> void:
 		title_box.add_child(g._label(g._equip_name(item) + " · " + g.t("ui.slot_%s" % item.slot), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT))
 		header_row.add_child(title_box)
 
-		var close_btn := g._button("✕", func(): _close_reforge_modal(); show_loadout(), Color("223640"), Vector2(32, 32))
+		var close_btn := g._button("✕", func(): _close_reforge_modal(); show_loadout(), Color("223640"), Vector2(44, 44))
 		close_btn.name = "ReforgeCloseBtn"
 		close_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		header_row.add_child(close_btn)
@@ -2970,8 +3003,10 @@ func _show_card_inscribe_modal() -> void:
 	panel.add_child(vbox)
 
 	var head := HBoxContainer.new()
-	head.add_child(g._label(g.t("ui.card_inscribe_title"), 15, Color("38bdf8")))
-	var close_btn := g._button("✕", func(): modal.queue_free(), Color("221730"), Vector2(30, 30))
+	var inscribe_title := g._label(g.t("ui.card_inscribe_title"), 15, Color("38bdf8"))
+	inscribe_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(inscribe_title)
+	var close_btn := g._button("✕", func(): modal.queue_free(), Color("221730"), Vector2(44, 44))
 	close_btn.name = "CardInscribeCloseBtn"
 	close_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 	head.add_child(close_btn)
@@ -2990,7 +3025,7 @@ func _show_card_inscribe_modal() -> void:
 				g._toast(g.tf("ui.card_inscribe_done_toast", r_name), g.GOLD)
 				modal.queue_free()
 				show_deck()
-		, Color("1e293b"), Vector2(0, 34))
+		, Color("1e293b"), Vector2(0, 44))
 		r_btn.name = "RuneOptBtn_" + r_id
 		vbox.add_child(r_btn)
 
