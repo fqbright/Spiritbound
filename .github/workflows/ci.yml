@@ -59,4 +59,13 @@ jobs:
       - name: Run All Test Suites (--all)
         run: |
           chmod +x run_tests.sh
-          xvfb-run -a --server-args="-screen 0 400x900x24" ./run_tests.sh --all
+          set +e
+          xvfb-run -a --server-args="-screen 0 400x900x24" ./run_tests.sh --all 2>&1 | tee /tmp/ci_all.log
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" -ne 0 ]; then
+            summary="$(grep -E 'FAIL|ERROR|TIMEOUT|✗|❌|💥|exceeded visual' /tmp/ci_all.log | tail -n 12 | tr '\n' ' | ')"
+            tail_lines="$(tail -n 12 /tmp/ci_all.log | tr '\n' ' | ')"
+            echo "::error title=CI Failure Summary::${summary}"
+            echo "::error title=CI Log Tail::${tail_lines}"
+          fi
+          exit "$rc"
