@@ -3335,6 +3335,8 @@ const UI_TEXT = {
 	"ui.celestial_noon": {"zh-Hans":"骄阳正午", "en":"Radiant Noon"},
 	"ui.celestial_dusk": {"zh-Hans":"暮霞晚照", "en":"Crimson Dusk"},
 	"ui.celestial_midnight": {"zh-Hans":"子夜星汉", "en":"Midnight Starlight"},
+	"ui.bestiary_tier_fmt": {"zh-Hans":"%d阶", "en":"Tier %d"},
+	"ui.bestiary_bonus_dmg": {"zh-Hans":" (+5% 伤害)", "en":" (+5% DMG)"},
 	"ui.end_turn_leak": {"zh-Hans":"⚠ 预计承受 %d 伤", "en":"⚠ Incurring %d Dmg"},
 	"ui.end_turn_lethal": {"zh-Hans":"⚠ 敌意致死！", "en":"⚠ Lethal Threat!"},
 	"ui.lethal_execute": {"zh-Hans":"斩", "en":"KILL"},

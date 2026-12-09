@@ -6056,16 +6056,16 @@ func show_bestiary_modal() -> void:
 		row.add_child(info)
 
 		info.add_child(g._label(en_name, 12, Color("fed7aa")))
-		var tier_str: String = "Tier %d" % int(en.get("tier", 1))
-		var mastery_str: String = "降妖: %d次" % kills if g.lang != "en" else "Slain: %d" % kills
-		var bonus_str: String = " (+5% DMG)" if kills >= 5 else ""
-		info.add_child(g._label("%s | %s%s" % [tier_str, mastery_str, bonus_str], 9, Color("fb923c") if kills >= 5 else g.MUTED))
+		var tier_str: String = g.tf("ui.bestiary_tier_fmt", int(en.get("tier", 1)))
+		var mastery_str: String = g.tf("ui.bestiary_slain_fmt", kills)
+		var bonus_str: String = g.t("ui.bestiary_bonus_dmg") if kills >= 5 else ""
+		info.add_child(g._label("%s | %s%s" % [tier_str, mastery_str, bonus_str], 10, Color("fb923c") if kills >= 5 else g.MUTED))
 
 		list.add_child(item_panel)
 
 func _get_celestial_info() -> Dictionary:
-	var dt := Time.get_datetime_dict_from_system()
-	var hour: int = int(dt.get("hour", 12))
+	# Pin to Noon when test_day_override is active so visual snapshots and CI pixel-diff never flake across UTC hours
+	var hour: int = 12 if g.test_day_override >= 0 else int(Time.get_datetime_dict_from_system().get("hour", 12))
 	if hour >= 5 and hour < 11:
 		return {"name": g.t("ui.celestial_dawn"), "color": Color("f59e0b"), "bg": Color("241708"), "icon_path": "res://assets/icons/starShard.png"}
 	elif hour >= 11 and hour < 17:

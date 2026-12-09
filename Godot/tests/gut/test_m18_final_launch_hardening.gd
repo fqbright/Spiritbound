@@ -521,3 +521,19 @@ func test_oauth_provider_disabled_error_localization_and_m18_ui_text_keys():
 		assert_false(zh_val.is_empty(), "UI_TEXT['%s']['zh-Hans'] non-empty" % key)
 		assert_false(en_val.is_empty(), "UI_TEXT['%s']['en'] non-empty" % key)
 		assert_eq(zh_val.count("%"), en_val.count("%"), "UI_TEXT['%s'] format placeholder count matches" % key)
+
+func test_celestial_badge_deterministic_when_pinned_and_bestiary_localized():
+	for lang_code in ["zh-Hans", "en"]:
+		var g := _create_mounted_game(lang_code, 20)
+		g.test_day_override = 20000
+		var info: Dictionary = g._camp_screen._get_celestial_info()
+		assert_eq(str(info.get("name", "")), g.t("ui.celestial_noon"), "[%s] Pinned test_day_override deterministically selects Noon" % lang_code)
+		var tier_str: String = g.tf("ui.bestiary_tier_fmt", 2)
+		var slain_str: String = g.tf("ui.bestiary_slain_fmt", 5)
+		var bonus_str: String = g.t("ui.bestiary_bonus_dmg")
+		assert_false(tier_str.is_empty() or slain_str.is_empty() or bonus_str.is_empty(), "[%s] Bestiary UI_TEXT strings non-empty" % lang_code)
+		if lang_code == "zh-Hans":
+			assert_false("Tier" in tier_str, "ZH bestiary tier does not leak English 'Tier'")
+			assert_false("DMG" in bonus_str, "ZH bestiary mastery bonus does not leak English 'DMG'")
+		_teardown_game(g)
+
