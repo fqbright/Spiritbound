@@ -20,7 +20,31 @@ holding a phone. Nothing here would have failed a headless test — a 26-pixel-t
 Thresholds are borrowed, not invented: 44x44 pt is Apple's HIG minimum for a hit target; 4.5:1 and
 3.0:1 are WCAG 2.1 AA for normal and large text.
 
-## Measured state (Milestone #011 — 14 screens × 2 locales = 28 audits)
+## Measured state (Milestone #012 — 14 screens × 2 locales = 28 audits)
+
+Milestone #012 completed final pre-submission polish: cycle-free `SpiritContent.load_game_font()` and `SpiritContent.ui_text()` helpers, bilingual wrapped `InkTransition` with Cinzel+LXGW fallback and auto-shrinking long EN headings (`<= 342px`), `IntroCutscene` `UI_TEXT`-driven subtitles with Dynamic Island safe-area clearance (`>= max(safe_top + 8, 64)`) and emoji-free skip button, zero-leak `test_runner.gd` exit hygiene (0 CanvasItem/ObjectDB/audio leaks), native macOS `Darwin` support and strict CI Mesa baseline discipline in `run_tests.sh`, full 4-table Apple Guideline 5.1.1(v) server cleanup (`player_saves`, `leaderboards`, `entitlements`, `client_events`) in `supabase/functions/delete-account/index.ts`, painted currency icons and explicit Mastery/Season XP readouts in `SweepResultModal`, unified ZH `ui.deck_type_tactic` (`"战术"`) and normalized `"中 / EN"` language toggle, brightened locked `MapAutoPushBtn` icon with `GameIcon("lock")`, `PillCountBadgeBg` pill backing and `hud_stamina.png`/`LockIcon` `CombatQuickPouchBtn`, `"✦4x"` speed label, and vector `GameIcon("lock")` replacing raw `"🔒"` emojis across Battle, Camp, Codex, Challenges, and Season Pass.
+
+| Screen | `zh-Hans` touch<44 | `en` touch<44 | cut off / overflow | low contrast | truncated | `≤ 8pt` nodes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 01 map | 0 | 0 | 0 | 0 | 0 | 0 |
+| 02 battle | 0 | 0 | 0 | 0 | 0 | 0 |
+| 03 rewards | 0 | 0 | 0 | 0 | 0 | 0 |
+| 04 shop | 0 | 0 | 0 | 0 | 0 | 0 |
+| 05 deck | 0 | 0 | 0 | 0 | 0 | 0 |
+| 06 camp | 0 | 0 | 0 | 0 | 0 | 0 |
+| 07 treasury | 0 | 0 | 0 | 0 | 0 | 0 |
+| 08 codex | 0 | 0 | 0 | 0 | 0 | 0 |
+| 09 challenges | 0 | 0 | 0 | 0 | 0 | 0 |
+| 10 title | 0 | 0 | 0 | 0 | 0 | 0 |
+| 11 account setup | 0 | 0 | 0 | 0 | 0 | 0 |
+| 12 settings modal | 0 | 0 | 0 | 0 | 0 | 0 |
+| 13 season pass | 0 | 0 | 0 | 0 | 0 | 0 |
+| 14 deck expanded | 0 | 0 | 0 | 0 | 0 | 0 |
+| **total (28 audits)** | **0** | **0** | **0** | **0** | **0** | **0** |
+
+Font-size distribution across all 28 audits: **0** nodes at ≤ 8pt, **22** nodes at 9pt (unchanged — only the 22 compact 5-card Battle fan card labels; 13 of 14 screens have zero 9pt nodes), **647** at 10pt, **297** at 11pt, **716** at 12pt+.
+
+## Historical measured state (Milestone #011 — 14 screens × 2 locales = 28 audits)
 
 Milestone #011 replaced the broken empty `""` deck element filter chip with all 8 `core.json` elements (`spirit`, `fire`, `water`, `gale`, `stone`, `poison`, `thunder`, `void` + `all` in a 3×3 `DeckElementChips` grid at 44pt HIG height), separated `Tactic` and `Curse` counts in `_build_deck_analytics_box()`, differentiated ZH `ui.deck_dominant_element` (`"主修灵属"`) from `ui.run_recap_archetype` (`"主修流派"`), added `void` stance and element pill support to `DeckSynergyCompass`, translated all 50 ZH elite guardian lore element IDs and localized device auth default names, gated OAuth cancel/failure callbacks on `ok == true` and hardened offline `sync_cloud_save()` to fail closed, decluttered Title Screen (`TitleDeviceAuthBtn` consolidated into `AuthModal`), unified Account Setup with painted `TitleScreenLogo` (`240×62`), improved EN covered-card `/` separator and balanced 2-line title wrapping, replaced raw OS emojis on Map (`MapAutoPushBtn`), Camp (`HeroSpotlightRealmIcon`, `CelestialTimeIcon`), Settings (`EcoModeBtn`), and Deck Lens with painted/localized UI, and uplifted every remaining non-card-fan audited 9pt label across Map, Battle HUD, Camp, Treasury, Settings, Samsara, and Auth modals to `10pt+` (13 of 14 screens now have zero 9pt nodes).
 

@@ -337,10 +337,10 @@ func test_phase17_masterpiece_systems():
 
 	# 4. 4x blitz speed label formatting
 	var speed_4 := 4.0
-	var label_4: String = "⚡4x" if speed_4 >= 4.0 else (str(speed_4) + "x")
-	assert_eq(label_4, "⚡4x", "Speed 4.0 is labeled as ⚡4x")
+	var label_4: String = "✦4x" if speed_4 >= 4.0 else (str(speed_4) + "x")
+	assert_eq(label_4, "✦4x", "Speed 4.0 is labeled as ✦4x")
 	var speed_15 := 1.5
-	var label_15: String = "⚡4x" if speed_15 >= 4.0 else (str(speed_15) + "x")
+	var label_15: String = "✦4x" if speed_15 >= 4.0 else (str(speed_15) + "x")
 	assert_eq(label_15, "1.5x", "Speed 1.5 is labeled as 1.5x")
 
 	# 5. Card flow vs surge branch math

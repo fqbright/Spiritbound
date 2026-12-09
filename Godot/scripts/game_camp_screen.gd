@@ -76,11 +76,15 @@ func _build_compendium_milestones_bar(pct: int) -> Control:
 	for target in [50, 80, 100]:
 		var is_claimed: bool = claimed.has(target)
 		var is_ready: bool = pct >= target and not is_claimed
-		var text_str: String = "✓ %d%%" % target if is_claimed else (g.tf("ui.compendium_milestone_btn_fmt", target) if is_ready else "🔒 %d%%" % target)
+		var text_str: String = "✓ %d%%" % target if is_claimed else (g.tf("ui.compendium_milestone_btn_fmt", target) if is_ready else "")
 		var btn := g._button(text_str, func(): _claim_compendium_milestone(target), g.GOLD if is_ready else Color("1a352c"), Vector2(0, 44))
 		btn.name = "MilestoneBtn_%d" % target
 		btn.disabled = not is_ready
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if not is_claimed and not is_ready:
+			g._apply_locked_button_content(btn, "%d%%" % target, 11, g.MUTED, 11.0)
+		else:
+			btn.set_meta("locked", false)
 		btns_row.add_child(btn)
 
 	return bar_panel
@@ -1364,7 +1368,7 @@ func _prestige_titles_section() -> Control:
 			SpiritSave.write(g.profile)
 			g._toast(t_name, g.GOLD)
 			show_camp()
-		var btn_txt: String = ("✓ " + t_name) if is_active else (t_name if is_unlocked else "🔒 " + t_name)
+		var btn_txt: String = ("✓ " + t_name) if is_active else (t_name if is_unlocked else "")
 		var btn: Button = g._button(
 			btn_txt,
 			on_press,
@@ -1381,11 +1385,15 @@ func _prestige_titles_section() -> Control:
 				if is_active:
 					sbf.border_color = g.GOLD
 					sbf.set_border_width_all(2)
-		var t_fs: int = 10
-		if g.font_cjk:
-			while t_fs > 8 and g.font_cjk.get_string_size(btn_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, t_fs).x > 152.0:
-				t_fs -= 1
-		btn.add_theme_font_size_override("font_size", t_fs)
+		if not is_unlocked:
+			g._apply_locked_button_content(btn, t_name, 10, g.MUTED, 11.0, 134.0)
+		else:
+			btn.set_meta("locked", false)
+			var t_fs: int = 10
+			if g.font_cjk:
+				while t_fs > 8 and g.font_cjk.get_string_size(btn_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, t_fs).x > 152.0:
+					t_fs -= 1
+			btn.add_theme_font_size_override("font_size", t_fs)
 		if is_active:
 			btn.add_theme_color_override("font_color", Color("fde68a"))
 			btn.add_theme_color_override("font_hover_color", Color("fef08a"))
@@ -2070,7 +2078,7 @@ func _difficulty_tier_section() -> Control:
 	var tier_label := g.t("ui.camp_tier_a6_name") if int(g.profile.difficulty) == 6 else g.tf("ui.camp_tier", g.profile.difficulty)
 	section.add_child(g._label(tier_label, 17, g.JADE if unlocked else g.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
 	if not unlocked:
-		section.add_child(g._label("🔒 " + g.t("ui.lock_clears_ch5"), 10, Color("ff9868"), HORIZONTAL_ALIGNMENT_CENTER, true))
+		section.add_child(g._locked_label_row(g.t("ui.lock_clears_ch5"), 10, Color("ff9868"), Color("ff9868"), HORIZONTAL_ALIGNMENT_CENTER, true))
 		return section
 	# C2: each Samsara cycle raises the max selectable tier by one past the original A0-A5
 	# ceiling (see content.difficulty_modifier() for why tier now actually matters — it used
@@ -2291,12 +2299,16 @@ func _compendium_section() -> Control:
 		var totals := g._compendium_totals()
 		texts.add_child(g._label(g.tf("ui.compendium_progress", [totals.x, totals.y]), 10, g.MUTED))
 	else:
-		texts.add_child(g._label("🔒 " + g.t("ui.lock_clears_ch1"), 10, Color("ff9868")))
+		texts.add_child(g._locked_label_row(g.t("ui.lock_clears_ch1"), 10, Color("ff9868")))
 
-	var open_btn := g._button(g.t("ui.compendium_open_btn") if unlocked else ("🔒 " + g.t("ui.locked")), show_compendium, Color("1e4a35") if unlocked else Color("162428"), Vector2(0, 44))
+	var open_btn := g._button(g.t("ui.compendium_open_btn") if unlocked else "", show_compendium, Color("1e4a35") if unlocked else Color("162428"), Vector2(0, 44))
 	open_btn.name = "CompendiumOpenBtn"
 	open_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	open_btn.disabled = not unlocked
+	if not unlocked:
+		g._apply_locked_button_content(open_btn, g.t("ui.locked"), 11, g.MUTED, 11.0)
+	else:
+		open_btn.set_meta("locked", false)
 	row.add_child(open_btn)
 
 	return panel
@@ -2532,11 +2544,12 @@ func _daily_trial_section() -> Control:
 
 	left.add_child(g._label(g.t("ui.daily_trial_title"), 15, Color("ffb765") if unlocked else g.MUTED, HORIZONTAL_ALIGNMENT_LEFT))
 	if not unlocked:
-		left.add_child(g._label("🔒 " + g.t("ui.lock_clears_ch1"), 10, Color("ff9868"), HORIZONTAL_ALIGNMENT_LEFT, true))
-		var enter_btn := g._button("🔒 " + g.t("ui.locked"), begin_daily_trial, Color("2d2218"), Vector2(160, 44))
+		left.add_child(g._locked_label_row(g.t("ui.lock_clears_ch1"), 10, Color("ff9868"), Color("ff9868"), HORIZONTAL_ALIGNMENT_LEFT, true))
+		var enter_btn := g._button("", begin_daily_trial, Color("2d2218"), Vector2(160, 44))
 		enter_btn.name = "DailyTrialEnterBtn"
 		enter_btn.disabled = true
 		enter_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		g._apply_locked_button_content(enter_btn, g.t("ui.locked"), 11, g.MUTED, 11.0)
 		left.add_child(enter_btn)
 		return panel
 
@@ -2636,11 +2649,12 @@ func _weekly_challenge_section() -> Control:
 
 	left.add_child(g._label(g.t("ui.weekly_challenge_title"), 15, Color("c8e065") if unlocked else g.MUTED, HORIZONTAL_ALIGNMENT_LEFT))
 	if not unlocked:
-		left.add_child(g._label("🔒 " + g.t("ui.lock_clears_ch1"), 10, Color("ff9868"), HORIZONTAL_ALIGNMENT_LEFT, true))
-		var enter_btn := g._button("🔒 " + g.t("ui.locked"), begin_weekly_challenge, Color("2d2218"), Vector2(160, 44))
+		left.add_child(g._locked_label_row(g.t("ui.lock_clears_ch1"), 10, Color("ff9868"), Color("ff9868"), HORIZONTAL_ALIGNMENT_LEFT, true))
+		var enter_btn := g._button("", begin_weekly_challenge, Color("2d2218"), Vector2(160, 44))
 		enter_btn.name = "WeeklyChallengeEnterBtn"
 		enter_btn.disabled = true
 		enter_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		g._apply_locked_button_content(enter_btn, g.t("ui.locked"), 11, g.MUTED, 11.0)
 		left.add_child(enter_btn)
 		return panel
 
@@ -2786,11 +2800,12 @@ func _abyss_section() -> Control:
 
 	left.add_child(g._label(g.t("ui.abyss_title"), 15, Color("e0b8ff") if unlocked else g.MUTED, HORIZONTAL_ALIGNMENT_LEFT))
 	if not unlocked:
-		left.add_child(g._label("🔒 " + g.t("ui.lock_clears_ch2"), 10, Color("ff9868"), HORIZONTAL_ALIGNMENT_LEFT, true))
-		var enter_btn := g._button("🔒 " + g.t("ui.locked"), begin_abyss_battle, Color("2d1b33"), Vector2(160, 44))
+		left.add_child(g._locked_label_row(g.t("ui.lock_clears_ch2"), 10, Color("ff9868"), Color("ff9868"), HORIZONTAL_ALIGNMENT_LEFT, true))
+		var enter_btn := g._button("", begin_abyss_battle, Color("2d1b33"), Vector2(160, 44))
 		enter_btn.name = "AbyssEnterBtn"
 		enter_btn.disabled = true
 		enter_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		g._apply_locked_button_content(enter_btn, g.t("ui.locked"), 11, g.MUTED, 11.0)
 		left.add_child(enter_btn)
 		return panel
 
@@ -2833,11 +2848,12 @@ func _boss_rush_section() -> Control:
 
 	left.add_child(g._label(g.t("ui.boss_rush_title"), 15, g.EMBER if unlocked else g.MUTED, HORIZONTAL_ALIGNMENT_LEFT))
 	if not unlocked:
-		left.add_child(g._label("🔒 " + g.t("ui.lock_clears_ch1"), 10, Color("ff9868"), HORIZONTAL_ALIGNMENT_LEFT, true))
-		var enter_btn := g._button("🔒 " + g.t("ui.locked"), begin_boss_rush_battle, Color("2d1f14"), Vector2(160, 44))
+		left.add_child(g._locked_label_row(g.t("ui.lock_clears_ch1"), 10, Color("ff9868"), Color("ff9868"), HORIZONTAL_ALIGNMENT_LEFT, true))
+		var enter_btn := g._button("", begin_boss_rush_battle, Color("2d1f14"), Vector2(160, 44))
 		enter_btn.name = "BossRushEnterBtn"
 		enter_btn.disabled = true
 		enter_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		g._apply_locked_button_content(enter_btn, g.t("ui.locked"), 11, g.MUTED, 11.0)
 		left.add_child(enter_btn)
 		return panel
 
@@ -2909,11 +2925,12 @@ func _curse_run_section() -> Control:
 
 	left.add_child(g._label(g.t("ui.curse_run_title"), 15, Color("c9a6ff") if unlocked else g.MUTED, HORIZONTAL_ALIGNMENT_LEFT))
 	if not unlocked:
-		left.add_child(g._label("🔒 " + g.t("ui.curse_run_locked"), 10, Color("ff9868"), HORIZONTAL_ALIGNMENT_LEFT, true))
-		var enter_btn := g._button("🔒 " + g.t("ui.locked"), begin_curse_run_battle, Color("221a2a"), Vector2(160, 44))
+		left.add_child(g._locked_label_row(g.t("ui.curse_run_locked"), 10, Color("ff9868"), Color("ff9868"), HORIZONTAL_ALIGNMENT_LEFT, true))
+		var enter_btn := g._button("", begin_curse_run_battle, Color("221a2a"), Vector2(160, 44))
 		enter_btn.name = "CurseRunEnterBtn"
 		enter_btn.disabled = true
 		enter_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		g._apply_locked_button_content(enter_btn, g.t("ui.locked"), 11, g.MUTED, 11.0)
 		left.add_child(enter_btn)
 		return panel
 
@@ -3712,7 +3729,7 @@ func _season_pass_tier_row(tier: int, current_lvl: int, claimed_free: Array, cla
 		btn_f.name = "ClaimFreeTierBtn_%d" % tier
 		free_box.add_child(btn_f)
 	else:
-		free_box.add_child(g._label("🔒 " + g.t("ui.season_pass_locked"), 10, g.MUTED))
+		free_box.add_child(g._locked_label_row(g.t("ui.season_pass_locked"), 10, g.MUTED))
 	row.add_child(free_box)
 
 	# Premium Track Reward (only shown when billing provider is available or player owns premium)
@@ -3731,7 +3748,7 @@ func _season_pass_tier_row(tier: int, current_lvl: int, claimed_free: Array, cla
 			btn_p.name = "ClaimPremTierBtn_%d" % tier
 			prem_box.add_child(btn_p)
 		else:
-			prem_box.add_child(g._label("🔒 " + g.t("ui.season_pass_locked"), 10, g.MUTED))
+			prem_box.add_child(g._locked_label_row(g.t("ui.season_pass_locked"), 10, g.MUTED))
 		row.add_child(prem_box)
 
 	return card
@@ -4592,15 +4609,16 @@ func _meridian_cultivation_section() -> Control:
 
 	var unlocked: bool = int(g.profile.unlocked) >= 15
 	if not unlocked:
-		var locked_btn := g._button("🔒 " + g.t("ui.locked"), func():
-			g._toast("🔒 " + g.t("ui.lock_meridians_req"), g.MUTED)
+		var locked_btn := g._button("", func():
+			g._toast(g.t("ui.lock_meridians_req"), g.MUTED)
 		, Color("1c282a"), Vector2(100, 44))
 		locked_btn.name = "MeridianOpenBtn"
 		locked_btn.disabled = true
 		locked_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		g._apply_locked_button_content(locked_btn, g.t("ui.locked"), 11, g.MUTED, 11.0)
 		top_row.add_child(locked_btn)
 		vbox.add_child(top_row)
-		vbox.add_child(g._label("🔒 " + g.t("ui.lock_meridians_req"), 10, Color("ff9868"), HORIZONTAL_ALIGNMENT_LEFT, true))
+		vbox.add_child(g._locked_label_row(g.t("ui.lock_meridians_req"), 10, Color("ff9868"), Color("ff9868"), HORIZONTAL_ALIGNMENT_LEFT, true))
 		return panel
 
 	var open_btn := g._button(g.t("ui.meridian_summary_btn"), func(): show_meridian_modal(), Color("225046"), Vector2(100, 44))

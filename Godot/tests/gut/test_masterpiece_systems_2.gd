@@ -801,7 +801,7 @@ func test_battle_speed_toggle_visuals():
 	assert_eq(g.battle_speed, 3.0, "Cycled from 2x to 3x")
 	g._cycle_speed()
 	assert_eq(g.battle_speed, 4.0, "Cycled from 3x to 4x")
-	assert_eq(speed_btn.text, "⚡4x", "Speed button text updated to ⚡4x")
+	assert_eq(speed_btn.text, "✦4x", "Speed button text updated to ✦4x")
 	g._cycle_speed()
 	assert_eq(g.battle_speed, 1.0, "Cycled from 4x back to 1x")
 
@@ -965,7 +965,7 @@ func test_auto_battle_retains_configured_speed_across_consecutive_battles():
 	assert_eq(g.battle_speed, 4.0, "Third battle retains 4.0x speed")
 	var speed_btn_3: Button = g.root.find_child("SpeedToggle", true, false) as Button
 	assert_not_null(speed_btn_3, "SpeedToggle exists in third battle")
-	assert_eq(speed_btn_3.text, "⚡4x", "SpeedToggle shows ⚡4x in third battle")
+	assert_eq(speed_btn_3.text, "✦4x", "SpeedToggle shows ✦4x in third battle")
 	assert_eq(speed_btn_3.get_theme_color("font_color"), Color("a855f7"), "SpeedToggle has purple color in third battle")
 
 	g._leave_battle()

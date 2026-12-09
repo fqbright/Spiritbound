@@ -200,6 +200,7 @@ func _add_map_right_rail(parent: Control) -> void:
 	auto_push_btn.custom_minimum_size = Vector2(50, 46)
 	auto_push_btn.size = auto_push_btn.custom_minimum_size
 	var ap_icon := TextureRect.new()
+	ap_icon.name = "MapAutoPushIcon"
 	ap_icon.texture = load("res://assets/icons/arrow.png")
 	ap_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ap_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -208,8 +209,13 @@ func _add_map_right_rail(parent: Control) -> void:
 	ap_icon.position = Vector2(13, 5)
 	ap_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if not auto_unlocked:
-		ap_icon.modulate = Color(0.42, 0.45, 0.48, 0.55)
+		ap_icon.modulate = Color(0.76, 0.84, 0.86, 0.88)
 	auto_push_btn.add_child(ap_icon)
+	if not auto_unlocked:
+		var ap_lock := g._lock_icon(10.0, Color("a5bcc0"))
+		ap_lock.size = Vector2(10.0, 10.0)
+		ap_lock.position = Vector2(36.0, 4.0)
+		auto_push_btn.add_child(ap_lock)
 	var ap_lbl := g._label(g.t("ui.auto_battle"), 10, g.MUTED if not auto_unlocked else (g.GOLD if g.auto_battle_active else g.TEXT), HORIZONTAL_ALIGNMENT_CENTER)
 	ap_lbl.name = "MapAutoPushLabel"
 	ap_lbl.position = Vector2(0, 26)
@@ -1999,7 +2005,7 @@ func show_chapter_transition(cleared_ch: int, next_ch: int, on_complete := Calla
 	title_box.add_child(cleared_lbl)
 
 	var next_ch_name: String = g.content.chapter_name(safe_next_ch, g.lang)
-	var ink = InkTransitionScript.new(safe_next_ch + 1, next_ch_name, g.t("ui.entering_new_realm"))
+	var ink = InkTransitionScript.new(safe_next_ch + 1, next_ch_name, g.t("ui.entering_new_realm"), g.lang, g.font_cjk)
 	g.root.add_child(ink)
 	var new_ch_lbl := g._label(g.tf("ui.chapter_title", safe_next_ch + 1) + " · " + next_ch_name, 22, g.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 	title_box.add_child(new_ch_lbl)

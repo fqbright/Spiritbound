@@ -1180,9 +1180,13 @@ func run() -> void:
 	# Accessibility: Text Size scales every label, since every screen builds its text through
 	# this one shared _label() helper.
 	g_pass.profile.text_scale = 1.0
-	check(int(g_pass._label("x", 14).get_theme_font_size("font_size")) == 14, "_label() applies no scaling at the default text_scale of 1.0")
+	var lbl_base: Label = g_pass._label("x", 14)
+	check(int(lbl_base.get_theme_font_size("font_size")) == 14, "_label() applies no scaling at the default text_scale of 1.0")
+	lbl_base.free()
 	g_pass.profile.text_scale = 1.2
-	check(int(g_pass._label("x", 14).get_theme_font_size("font_size")) == 17, "_label() scales its font size by profile.text_scale (14 * 1.2 rounds to 17)")
+	var lbl_scaled: Label = g_pass._label("x", 14)
+	check(int(lbl_scaled.get_theme_font_size("font_size")) == 17, "_label() scales its font size by profile.text_scale (14 * 1.2 rounds to 17)")
+	lbl_scaled.free()
 	check(SpiritGame.TEXT_SCALE_OPTIONS.has(1.0) and SpiritGame.TEXT_SCALE_OPTIONS.size() == 4, "Settings offers exactly the four supported text sizes")
 
 	var log := BattleLog.new()
@@ -1246,6 +1250,7 @@ func run() -> void:
 	g_pass.profile.deck = ["strike", "strike", "defend", "defend"]
 	var diag := g_pass.diagnose_battle_defeat()
 	check(diag.has("tip") and diag.has("action"), "diagnose_battle_defeat returns tip and recommended action")
+	g_pass.free()
 
 	# Phantom Arena tests
 	var p_enc: Dictionary = content.phantom_arena_encounter(20, 0)
@@ -1683,6 +1688,7 @@ func run() -> void:
 	check(refunded == 20, "reset_meridians refunds 20 dust")
 	check(int(meridian_game.profile.spirit_dust) == 100, "spirit dust restored to 100")
 	check(meridian_game.profile.meridians.is_empty(), "meridians dictionary cleared after reset")
+	meridian_game.free()
 
 	# Meridian UI strings
 	check(content.ui("ui.meridian_title", "zh-Hans") == "灵脉修真", "meridian title localized in Chinese")
@@ -1701,8 +1707,8 @@ func run() -> void:
 	# Intro Cutscene tests
 	var intro_test_prof := SpiritSave.defaults(content)
 	check(intro_test_prof.has("intro_seen") and intro_test_prof.intro_seen == false, "defaults contains intro_seen as false")
-	check(content.ui("ui.intro_skip", "zh-Hans") == "跳过 ⏭", "intro skip button localized in Chinese")
-	check(content.ui("ui.intro_skip", "en") == "Skip ⏭", "intro skip button localized in English")
+	check(content.ui("ui.intro_skip", "zh-Hans") == "跳过", "intro skip button localized in Chinese")
+	check(content.ui("ui.intro_skip", "en") == "Skip", "intro skip button localized in English")
 	check(content.ui("ui.intro_act1", "zh-Hans") == "混沌初开 · 万灵归虚", "intro act 1 localized in Chinese")
 	check(content.ui("ui.intro_act2", "zh-Hans") == "远古封印 · 灵潮涌动", "intro act 2 localized in Chinese")
 	check(content.ui("ui.intro_act3", "zh-Hans") == "灵狐降世 · 宿命抉择", "intro act 3 localized in Chinese")
@@ -1749,7 +1755,9 @@ func run() -> void:
 	sfx_game_inst.set("sfx_muted", true)
 	sfx_game_inst.call("play_sfx", "attack_slash")
 	sfx_game_inst.set("sfx_muted", false)
+	sfx_game_inst.call("shutdown_for_exit")
 	sfx_game_inst.queue_free()
+	await process_frame
 
 	# Phase 4: Equipment Reforging & Inscription System (器灵重铸与灵纹洗练)
 	check(content.equip_tier_name(0, "zh-Hans") == "凡品", "tier 0 is 凡品")
@@ -2003,6 +2011,7 @@ func run() -> void:
 	for i in 10:
 		g_codex._record_battle_result(true)
 	check(cs_res.hall_of_fame.size() <= 5, "hall_of_fame capped at maximum 5 entries")
+	g_codex.free()
 
 
 	# --- Section 3: crash marker + funnel plumbing (Docs/LAUNCH_READINESS.md) ---
@@ -2694,6 +2703,9 @@ func run() -> void:
 		SupabaseClient.clear_session()
 
 	print("SPIRITBOUND TESTS: %d checks, %d failures" % [checks,failures])
+	await process_frame
+	await create_timer(0.25).timeout
+	await process_frame
 	quit(1 if failures else 0)
 
 func _extract_placeholders(s: String) -> Array[String]:

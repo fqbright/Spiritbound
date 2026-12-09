@@ -29,14 +29,21 @@ curl -i -X POST https://<project-ref>.supabase.co/functions/v1/delete-account \
   -H "Authorization: Bearer <user-access-token>"
 ```
 
-## Wiring it into the client (optional follow-up)
+## Client integration & cleaned tables
 
-`SpiritAuth.delete_account()` (`Godot/scripts/auth_service.gd`) currently deletes the
-`player_saves`/`leaderboards` rows with the user's own token and signs out. To also remove the
-`auth.users` record, POST to this function with the same access token **before** the two
-Supabase DELETEs (the account must still exist to be identified), tolerating failure the same
-way the existing calls do — a failed privileged delete must not strand the player in a
-half-deleted state.
+`SpiritAuth.delete_account()` (`Godot/scripts/auth_service.gd`) is already wired to invoke
+`SupabaseClient.delete_auth_user(game)` with the caller's own access token **before** falling back
+to client-scoped deletes (`player_saves` and `leaderboards`) and signing out.
+
+Before removing the `auth.users` record, this Edge Function cleans all 4 user-linked tables:
+
+- `public.player_saves` — user rows deleted
+- `public.leaderboards` — user rows deleted
+- `public.entitlements` — user rows deleted (no `ON DELETE CASCADE` FK)
+- `public.client_events` — `user_id` set to `null` (de-identifies crash/analytics rows while preserving aggregate telemetry)
+
+Individual table errors log a warning without aborting `auth.admin.deleteUser(userId)`, so account
+deletion remains idempotent and fail-safe across staging and production environments.
 
 ## Security notes
 

@@ -366,13 +366,12 @@ func show_battle() -> void:
 
 	var max_speed: float = g.get_max_allowed_speed()
 	var speed_unlocked: bool = max_speed >= 2.0 or g.battle_speed > 1.0
-	var speed_label: String
-	if not speed_unlocked:
-		speed_label = "🔒1x"
-	elif g.battle_speed >= 4.0:
-		speed_label = "⚡4x"
-	else:
-		speed_label = ((str(int(g.battle_speed)) if g.battle_speed == float(int(g.battle_speed)) else str(g.battle_speed)) + "x")
+	var speed_label: String = ""
+	if speed_unlocked:
+		if g.battle_speed >= 4.0:
+			speed_label = "✦4x"
+		else:
+			speed_label = ((str(int(g.battle_speed)) if g.battle_speed == float(int(g.battle_speed)) else str(g.battle_speed)) + "x")
 
 	var on_cycle_speed = func():
 		if not speed_unlocked:
@@ -394,23 +393,22 @@ func show_battle() -> void:
 	var speed_color: Color = g.JADE
 	if not speed_unlocked:
 		speed_color = g.MUTED
-	elif g.battle_speed >= 4.0:
-		speed_color = Color("a855f7")
-	elif g.battle_speed >= 3.0:
-		speed_color = g.EMBER
-	elif g.battle_speed >= 2.0:
-		speed_color = g.GOLD
+		g._apply_locked_button_content(speed_btn, "1x", 10, g.MUTED, 11.0)
+	else:
+		speed_btn.set_meta("locked", false)
+		if g.battle_speed >= 4.0:
+			speed_color = Color("a855f7")
+		elif g.battle_speed >= 3.0:
+			speed_color = g.EMBER
+		elif g.battle_speed >= 2.0:
+			speed_color = g.GOLD
 	speed_btn.add_theme_color_override("font_color", speed_color)
 	top.add_child(speed_btn)
 
 	var auto_unlocked: bool = int(g.profile.get("unlocked", 0)) >= 10 or g.auto_battle_active
-	var auto_label: String
-	if not auto_unlocked:
-		auto_label = "🔒" + g.t("ui.auto_battle")
-	elif g.auto_battle_active:
-		auto_label = g.t("ui.auto_battle_active")
-	else:
-		auto_label = g.t("ui.auto_battle")
+	var auto_label: String = ""
+	if auto_unlocked:
+		auto_label = g.t("ui.auto_battle_active") if g.auto_battle_active else g.t("ui.auto_battle")
 
 	var auto_btn: Button
 	var on_toggle_auto = func():
@@ -446,7 +444,9 @@ func show_battle() -> void:
 			au_st.content_margin_left = 4
 			au_st.content_margin_right = 4
 			auto_btn.add_theme_stylebox_override(st_name, au_st)
+		g._apply_locked_button_content(auto_btn, g.t("ui.auto_battle"), 10, g.MUTED, 11.0)
 	elif g.auto_battle_active:
+		auto_btn.set_meta("locked", false)
 		var a_norm := g._panel(Color("205944"), 10, g.GOLD)
 		a_norm.content_margin_left = 4; a_norm.content_margin_right = 4
 		var a_hov := g._panel(Color("205944").lightened(0.1), 10, g.JADE)
@@ -457,6 +457,7 @@ func show_battle() -> void:
 		auto_btn.add_theme_stylebox_override("hover", a_hov)
 		auto_btn.add_theme_stylebox_override("pressed", a_prs)
 	else:
+		auto_btn.set_meta("locked", false)
 		for st_name in ["normal", "hover", "pressed"]:
 			var au_st := g._button_style(auto_bg, 10, Color.TRANSPARENT, st_name)
 			au_st.content_margin_left = 4
@@ -1394,14 +1395,30 @@ func _build_player_stage() -> Control:
 		used_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		pill_btn.add_child(used_lbl)
 	if total_pills > 0:
+		var badge_bg := PanelContainer.new()
+		badge_bg.name = "PillCountBadgeBg"
+		badge_bg.custom_minimum_size = Vector2(20.0, 18.0)
+		badge_bg.size = badge_bg.custom_minimum_size
+		badge_bg.position = Vector2(24.0, 26.0)
+		badge_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var badge_style := g._panel(Color(0.04, 0.09, 0.11, 0.94), 9, Color("5eead4"))
+		badge_style.border_width_left = 1
+		badge_style.border_width_right = 1
+		badge_style.border_width_top = 1
+		badge_style.border_width_bottom = 1
+		badge_style.content_margin_left = 2
+		badge_style.content_margin_right = 2
+		badge_style.content_margin_top = 0
+		badge_style.content_margin_bottom = 0
+		badge_bg.add_theme_stylebox_override("panel", badge_style)
 		var cnt_badge := g._label(str(total_pills), 10, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 		cnt_badge.name = "PillCountBadge"
-		cnt_badge.position = Vector2(22.0, 25.0)
-		cnt_badge.size = Vector2(20.0, 16.0)
+		cnt_badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		cnt_badge.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
 		cnt_badge.add_theme_constant_override("outline_size", 2)
 		cnt_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		pill_btn.add_child(cnt_badge)
+		badge_bg.add_child(cnt_badge)
+		pill_btn.add_child(badge_bg)
 	pouch_holder.add_child(pill_btn)
 
 	# Slot 2: Pouch Talisman / Quick Recovery Slot (快捷服用首选丹药，附确认弹窗)
@@ -1411,7 +1428,8 @@ func _build_player_stage() -> Control:
 		var quick_recipe: Dictionary = SpiritContent.ALCHEMY_RECIPES.get(quick_pk, {})
 		var quick_btn := Button.new()
 		quick_btn.name = "CombatQuickPouchBtn"
-		quick_btn.text = ("⚡x%d" % quick_cnt) if not pill_used else "🔒"
+		quick_btn.text = ""
+		quick_btn.set_meta("locked", pill_used)
 		var quick_name: String = str(quick_recipe.get("name_en" if g.lang == "en" else "name_zh", quick_pk))
 		quick_btn.tooltip_text = g.tf("ui.pill_quick_tooltip_fmt", [quick_name, quick_cnt])
 		quick_btn.custom_minimum_size = Vector2(44.0, 44.0)
@@ -1425,6 +1443,27 @@ func _build_player_stage() -> Control:
 		quick_btn.add_theme_stylebox_override("hover", q_style)
 		quick_btn.add_theme_stylebox_override("pressed", q_style)
 		quick_btn.disabled = pill_used
+		var q_center := CenterContainer.new()
+		q_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		q_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if not pill_used:
+			var q_box := VBoxContainer.new()
+			q_box.alignment = BoxContainer.ALIGNMENT_CENTER
+			q_box.add_theme_constant_override("separation", 0)
+			q_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var q_icon := g._named_icon("res://assets/icons/hud_stamina.png", 14)
+			q_icon.name = "QuickPouchIcon"
+			q_icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			q_box.add_child(q_icon)
+			var q_lbl := g._label("x%d" % quick_cnt, 10, g.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+			q_lbl.name = "QuickPouchCountLabel"
+			q_lbl.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			q_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			q_box.add_child(q_lbl)
+			q_center.add_child(q_box)
+		else:
+			q_center.add_child(g._lock_icon(15.0, Color("8aa2a6")))
+		quick_btn.add_child(q_center)
 		quick_btn.pressed.connect(func():
 			if not pill_used and g.combat:
 				_show_combat_quick_pill_confirm_modal(quick_pk)
