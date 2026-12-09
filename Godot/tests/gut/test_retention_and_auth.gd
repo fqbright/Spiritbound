@@ -552,23 +552,56 @@ func test_phase11_deck_lens_modal():
 
 func test_phase11_camp_titles_and_sanctuary():
 	var game := _create_game()
+	game.test_day_override = 20050
 	game.show_camp()
-	var titles_sec: Node = game.find_child("PrestigeTitlesSection", true, false)
+	var titles_sec: Node = game.root.find_child("PrestigeTitlesSection", true, false)
 	assert_not_null(titles_sec, "PrestigeTitlesSection present in camp")
 
-	var garden_sec: Node = game.find_child("SanctuaryGardenSection", true, false)
+	var garden_sec: Node = game.root.find_child("SanctuaryGardenSection", true, false)
 	assert_not_null(garden_sec, "SanctuaryGardenSection present in camp")
 
 	var harvest_btn: Button = garden_sec.find_child("HarvestGardenBtn", true, false) as Button
 	assert_not_null(harvest_btn, "HarvestGardenBtn exists in garden section")
-	var dust_before: int = int(game.profile.get("card_dust", 0))
+	assert_false(harvest_btn.text.contains("%d"), "HarvestGardenBtn text contains no literal %d")
+	assert_false(harvest_btn.disabled, "HarvestGardenBtn enabled before daily harvest")
+	var dust_before: int = int(game.profile.get("spirit_dust", 0))
 	harvest_btn.pressed.emit()
-	assert_eq(int(game.profile.get("card_dust", 0)), dust_before + 20, "Garden harvest yields +20 dust")
+	assert_eq(int(game.profile.get("spirit_dust", 0)), dust_before + 20, "Garden harvest yields +20 spirit_dust")
+
+	# Same-day second tap on HarvestGardenBtn is blocked by daily cooldown
+	garden_sec = game.root.find_child("SanctuaryGardenSection", true, false)
+	harvest_btn = garden_sec.find_child("HarvestGardenBtn", true, false) as Button
+	assert_true(harvest_btn.disabled, "HarvestGardenBtn disabled after daily harvest")
+	harvest_btn.pressed.emit()
+	assert_eq(int(game.profile.get("spirit_dust", 0)), dust_before + 20, "Second harvest on same day yields no extra spirit_dust")
 
 	var pet_btn: Button = garden_sec.find_child("PetFamiliarBtn", true, false) as Button
 	assert_not_null(pet_btn, "PetFamiliarBtn exists in garden section")
+	assert_false(pet_btn.disabled, "PetFamiliarBtn enabled before daily pet")
 	pet_btn.pressed.emit()
-	assert_eq(int(game.profile.get("card_dust", 0)), dust_before + 25, "Petting familiar yields +5 dust")
+	assert_eq(int(game.profile.get("spirit_dust", 0)), dust_before + 25, "Petting familiar yields +5 spirit_dust")
+
+	# Same-day second tap on PetFamiliarBtn is blocked by daily cooldown
+	garden_sec = game.root.find_child("SanctuaryGardenSection", true, false)
+	pet_btn = garden_sec.find_child("PetFamiliarBtn", true, false) as Button
+	assert_true(pet_btn.disabled, "PetFamiliarBtn disabled after daily pet")
+	pet_btn.pressed.emit()
+	assert_eq(int(game.profile.get("spirit_dust", 0)), dust_before + 25, "Second pet on same day yields no extra spirit_dust")
+
+	# Advancing test_day_override by +1 re-enables both actions
+	game.test_day_override = 20051
+	game.show_camp()
+	garden_sec = game.root.find_child("SanctuaryGardenSection", true, false)
+	harvest_btn = garden_sec.find_child("HarvestGardenBtn", true, false) as Button
+	pet_btn = garden_sec.find_child("PetFamiliarBtn", true, false) as Button
+	assert_false(harvest_btn.disabled, "HarvestGardenBtn re-enables next day")
+	assert_false(pet_btn.disabled, "PetFamiliarBtn re-enables next day")
+	harvest_btn.pressed.emit()
+	assert_eq(int(game.profile.get("spirit_dust", 0)), dust_before + 45, "Next-day harvest yields +20 spirit_dust")
+	garden_sec = game.root.find_child("SanctuaryGardenSection", true, false)
+	pet_btn = garden_sec.find_child("PetFamiliarBtn", true, false) as Button
+	pet_btn.pressed.emit()
+	assert_eq(int(game.profile.get("spirit_dust", 0)), dust_before + 50, "Next-day pet yields +5 spirit_dust")
 	game.free()
 
 func test_phase11_victory_card_modal():

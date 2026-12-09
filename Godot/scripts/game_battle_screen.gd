@@ -1879,7 +1879,7 @@ func _modal_backdrop(node_name: String, on_dismiss: Callable) -> Button:
 	var dim := Color("040a0c"); dim.a = 0.72
 	var backdrop := Button.new()
 	backdrop.name = node_name
-	backdrop.flat = true
+	backdrop.flat = false
 	backdrop.focus_mode = Control.FOCUS_NONE
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	backdrop.z_index = 300
@@ -5215,7 +5215,9 @@ func _show_boss_intro_banner(encounter: Dictionary) -> void:
 	root_modal.z_index = 490
 
 	var bg_dim := Button.new()
-	bg_dim.flat = true
+	bg_dim.name = "BossIntroBackdropDim"
+	bg_dim.flat = false
+	bg_dim.focus_mode = Control.FOCUS_NONE
 	bg_dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bg_dim.mouse_filter = Control.MOUSE_FILTER_STOP
 	var dim_style := g._panel(Color(0.04, 0.08, 0.1, 0.45), 0)

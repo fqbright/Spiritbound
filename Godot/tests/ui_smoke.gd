@@ -4481,6 +4481,7 @@ func _run() -> void:
 	check(all_stage_arts.size() == 250, "all 250 small stages have 100% unique main enemy arts")
 
 	await _english_localization_and_modal_checks(game)
+	await _milestone_002_checks(game)
 	_ui_readability_checks(game)
 
 	_restore_save()
@@ -5115,6 +5116,193 @@ func _find_texture_rect(node: Node) -> TextureRect:
 		var found := _find_texture_rect(child)
 		if found != null: return found
 	return null
+
+func _collect_h_overflows(root_node: Node, viewport_w: float = 390.0) -> Array:
+	var overflows: Array = []
+	var controls := _all_controls(root_node)
+	for ctrl in controls:
+		var c := ctrl as Control
+		if not c.is_visible_in_tree():
+			continue
+		if c.size.x <= 1.0 or c.size.y <= 1.0:
+			continue
+		var in_h_scroller := false
+		var p: Node = c.get_parent()
+		var scroller: Control = null
+		while p != null and p != root_node.get_parent():
+			if p is ScrollContainer:
+				var sc := p as ScrollContainer
+				var is_vertical_only: bool = (sc is TouchScrollContainer and not (sc as TouchScrollContainer).allow_horizontal) \
+					or sc.horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED
+				if is_vertical_only:
+					scroller = sc
+				else:
+					in_h_scroller = true
+				break
+			p = p.get_parent()
+		if in_h_scroller:
+			continue
+		var r := Rect2(c.global_position, c.size)
+		var ox := maxf(-r.position.x, r.end.x - viewport_w)
+		if scroller != null:
+			var pr := Rect2(scroller.global_position, scroller.size)
+			ox = maxf(ox, maxf(pr.position.x - r.position.x, r.end.x - pr.end.x))
+		if ox > 1.0:
+			overflows.append("%s (%s) rect=%s over_x=%.1f" % [String(c.name), c.get_class(), str(r), ox])
+	return overflows
+
+func _milestone_002_checks(game: Control) -> void:
+	section("== Milestone #002: Camp layout, skins, scrims, sanctuary & horizontal overflow ==")
+	var saved_lang: String = game.lang
+	var saved_prof: Dictionary = game.profile.duplicate(true)
+	var saved_day: int = int(game.test_day_override)
+	var saved_seed: int = int(game.test_seed_override)
+	var saved_camp_tab: String = game.camp_tab
+
+	game.profile = SpiritSave.defaults(game.content)
+	game.profile.account.name = "M2Tester"
+	game.profile.gold = 420
+	game.profile.spirit_jade = 85
+	game.profile.unlocked = 20
+	game.profile.difficulty = 1
+	game.profile.tutorial_seen = true
+	game.profile.tutorials_seen = {"shop_overview": true, "deck_synergies": true, "card_exchange": true}
+	game.test_day_override = 20000
+	game.test_seed_override = 12345
+	game.camp_tab = "character"
+	game.lang = "zh-Hans"
+
+	# 1. Camp skin selection & no stringified dict text
+	game.show_camp()
+	await process_frame
+	var skins_sec: Node = game.root.find_child("HeroSkinsSection", true, false)
+	check(skins_sec != null, "HeroSkinsSection exists on Camp screen")
+	var bad_skin_btns: Array = []
+	if skins_sec != null:
+		for ctrl in _all_controls(skins_sec):
+			if ctrl is Button and "{" in (ctrl as Button).text:
+				bad_skin_btns.append((ctrl as Button).text)
+	check(bad_skin_btns.is_empty(), "HeroSkinsSection buttons contain no stringified dict text (%s)" % str(bad_skin_btns))
+	var moon_skin_btn: Button = game.root.find_child("SkinBtn_moon_shadow", true, false) as Button
+	check(moon_skin_btn != null, "SkinBtn_moon_shadow exists for fox_spirit")
+	if moon_skin_btn != null:
+		moon_skin_btn.pressed.emit()
+		await process_frame
+		check(str(game.profile.get("hero_skins", {}).get("fox_spirit", "")) == "moon_shadow",
+			"tapping SkinBtn_moon_shadow equips moon_shadow cleanly without save crash")
+
+	# 2. Hexagram divination tap saves cleanly without crash
+	game.profile.active_hexagram = ""
+	var cast_hex_btn: Button = game.root.find_child("CastHexagramBtn", true, false) as Button
+	check(cast_hex_btn != null, "CastHexagramBtn exists in HexagramDivinationSection")
+	if cast_hex_btn != null:
+		cast_hex_btn.pressed.emit()
+		await process_frame
+		check(not str(game.profile.get("active_hexagram", "")).is_empty(),
+			"tapping CastHexagramBtn updates profile.active_hexagram cleanly without save crash")
+
+	# 3. HeroSpotlightPanel stage clip & portrait clamped size
+	var spotlight: Node = game.root.find_child("HeroSpotlightPanel", true, false)
+	var stage_holder: Control = game.root.find_child("HeroSpotlightStageHolder", true, false) as Control
+	var spotlight_portrait: TextureRect = game.root.find_child("HeroSpotlightPortrait", true, false) as TextureRect
+	check(spotlight != null and stage_holder != null and spotlight_portrait != null,
+		"HeroSpotlightPanel has HeroSpotlightStageHolder and HeroSpotlightPortrait")
+	if stage_holder != null:
+		check(stage_holder.clip_contents, "HeroSpotlightStageHolder has clip_contents enabled")
+	if spotlight_portrait != null:
+		check(spotlight_portrait.size.x > 0.0 and spotlight_portrait.size.y > 0.0 and spotlight_portrait.size.x <= 88.0 and spotlight_portrait.size.y <= 102.0,
+			"HeroSpotlightPortrait size %s is clamped within 88x102 (not 1024x1024)" % str(spotlight_portrait.size))
+
+	# 4. Modal backdrop scrims have flat == false
+	var dlg: Control = game._modal_dialog("M2TestScrimDialog", func(): pass)
+	await process_frame
+	var dlg_dim: Button = dlg.find_child("ModalBackdropDim", true, false) as Button
+	check(dlg_dim != null and not dlg_dim.flat, "_modal_dialog ModalBackdropDim has flat == false")
+	if dlg.get_parent(): dlg.get_parent().remove_child(dlg)
+	dlg.free()
+
+	var bd: Button = game._battle_screen._modal_backdrop("M2TestBattleBackdrop", func(): pass)
+	await process_frame
+	check(bd != null and not bd.flat, "_modal_backdrop Button has flat == false")
+	if bd.get_parent(): bd.get_parent().remove_child(bd)
+	bd.free()
+
+	game._battle_screen._show_boss_intro_banner({"chapter": 1, "level": 5, "name": "测试首领", "boss": true})
+	await process_frame
+	var boss_banner: Node = game.overlay.get_node_or_null("BossIntroBanner")
+	var boss_dim: Button = boss_banner.find_child("BossIntroBackdropDim", true, false) as Button if boss_banner != null else null
+	check(boss_dim != null and not boss_dim.flat, "_show_boss_intro_banner BossIntroBackdropDim has flat == false")
+	if boss_banner != null:
+		if boss_banner.get_parent(): boss_banner.get_parent().remove_child(boss_banner)
+		boss_banner.free()
+
+	# 5 & 6. Sanctuary no literal %d + horizontal overflow audit across 6 screens in zh-Hans & en
+	for lang_code in ["zh-Hans", "en"]:
+		game.lang = lang_code
+		game.profile.language = lang_code
+
+		# Camp + Sanctuary %d check
+		game.camp_tab = "character"
+		game.show_camp()
+		await process_frame
+		await process_frame
+		var garden_sec: Node = game.root.find_child("SanctuaryGardenSection", true, false)
+		var literal_pct_d: Array = []
+		if garden_sec != null:
+			for ctrl in _all_controls(garden_sec):
+				if ctrl is Button and "%d" in (ctrl as Button).text:
+					literal_pct_d.append((ctrl as Button).text)
+				elif ctrl is Label and "%d" in (ctrl as Label).text:
+					literal_pct_d.append((ctrl as Label).text)
+		check(literal_pct_d.is_empty(), "%s SanctuaryGardenSection has no literal %%d (%s)" % [lang_code, str(literal_pct_d)])
+		var camp_ov := _collect_h_overflows(game.root)
+		check(camp_ov.is_empty(), "%s Camp screen has zero horizontal overflow (%s)" % [lang_code, str(camp_ov.slice(0, 5))])
+
+		# Shop
+		game.show_shop()
+		await process_frame
+		await process_frame
+		var shop_ov := _collect_h_overflows(game.root)
+		check(shop_ov.is_empty(), "%s Shop screen has zero horizontal overflow (%s)" % [lang_code, str(shop_ov.slice(0, 5))])
+
+		# Deck
+		game.show_deck()
+		await process_frame
+		await process_frame
+		var deck_ov := _collect_h_overflows(game.root)
+		check(deck_ov.is_empty(), "%s Deck screen has zero horizontal overflow (%s)" % [lang_code, str(deck_ov.slice(0, 5))])
+
+		# Codex
+		game.compendium_tab = "codex"
+		game.show_compendium()
+		await process_frame
+		await process_frame
+		var codex_ov := _collect_h_overflows(game.root)
+		check(codex_ov.is_empty(), "%s Codex screen has zero horizontal overflow (%s)" % [lang_code, str(codex_ov.slice(0, 5))])
+
+		# Rewards
+		game.begin_battle(0)
+		await process_frame
+		game._grant_stage_rewards()
+		game.show_reward_details()
+		await process_frame
+		await process_frame
+		var rew_ov := _collect_h_overflows(game.root)
+		check(rew_ov.is_empty(), "%s Rewards screen has zero horizontal overflow (%s)" % [lang_code, str(rew_ov.slice(0, 5))])
+
+		# Challenges
+		game.camp_tab = "challenges"
+		game.show_challenges()
+		await process_frame
+		await process_frame
+		var chal_ov := _collect_h_overflows(game.root)
+		check(chal_ov.is_empty(), "%s Challenges screen has zero horizontal overflow (%s)" % [lang_code, str(chal_ov.slice(0, 5))])
+
+	game.lang = saved_lang
+	game.profile = saved_prof
+	game.test_day_override = saved_day
+	game.test_seed_override = saved_seed
+	game.camp_tab = saved_camp_tab
 
 func _find_all_texture_rects(node: Node) -> Array:
 	var out: Array = []

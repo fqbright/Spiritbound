@@ -1305,8 +1305,10 @@ func _build_deck_analytics_box() -> PanelContainer:
 	var type_title := g._label(g.t("ui.deck_archetype_ratio"), 10, g.GOLD)
 	type_vbox.add_child(type_title)
 
-	var t_row := HBoxContainer.new()
-	t_row.add_theme_constant_override("separation", 8)
+	var t_row := HFlowContainer.new()
+	t_row.add_theme_constant_override("h_separation", 6)
+	t_row.add_theme_constant_override("v_separation", 2)
+	t_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	t_row.add_child(g._label("⚔️ %s: %d" % [g.t("ui.deck_type_attack"), type_counts["Attack"]], 10, Color("fca5a5")))
 	t_row.add_child(g._label("🛡️ %s: %d" % [g.t("ui.deck_type_skill"), type_counts["Skill"]], 10, Color("93c5fd")))
 	t_row.add_child(g._label("⚡ %s: %d" % [g.t("ui.deck_type_power"), type_counts["Power"]], 10, Color("fde047")))
@@ -1319,7 +1321,8 @@ func _build_deck_analytics_box() -> PanelContainer:
 		if int(elem_counts[e]) > dom_max:
 			dom_max = int(elem_counts[e])
 	var arch_info := _evaluate_deck_archetype(g.profile.deck)
-	var arch_tag := g._label("★ %s: %s %s" % [g.t("ui.run_recap_archetype").replace(": %s", ""), arch_info.icon, arch_info.name], 10, Color("fef08a"))
+	var arch_tag := g._label("★ %s: %s %s" % [g.t("ui.run_recap_archetype").replace(": %s", ""), arch_info.icon, arch_info.name], 10, Color("fef08a"), HORIZONTAL_ALIGNMENT_LEFT, true)
+	arch_tag.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	type_vbox.add_child(arch_tag)
 
 	if not dom_elem.is_empty():
@@ -1611,10 +1614,12 @@ func show_deck() -> void:
 			show_deck()
 		var p_btn := g._button(btn_label, on_slot_select, g.EMBER if is_active else Color("1c282e"), Vector2(0, 30))
 		p_btn.name = "PresetBtn_%d" % slot_idx
+		p_btn.clip_text = true
 		p_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		preset_row.add_child(p_btn)
 	var rename_btn := g._button(g.t("ui.account_rename"), func(): _rename_preset_modal(active_slot), Color("17363e"), Vector2(48, 30))
 	rename_btn.name = "PresetRenameBtn"
+	rename_btn.clip_text = true
 	rename_btn.tooltip_text = g.t("ui.preset_rename_title")
 	preset_row.add_child(rename_btn)
 	page.add_child(preset_row)
@@ -1625,18 +1630,22 @@ func show_deck() -> void:
 	action_row.add_theme_constant_override("separation", 8)
 	var share_btn := g._button(g.t("ui.deck_share_btn"), _export_deck_code, g.GOLD, Vector2(0, 32))
 	share_btn.name = "DeckExportBtn"
+	share_btn.clip_text = true
 	share_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	action_row.add_child(share_btn)
 	var import_btn := g._button(g.t("ui.deck_import_btn"), _show_import_deck_dialog, g.JADE, Vector2(0, 32))
 	import_btn.name = "DeckImportBtn"
+	import_btn.clip_text = true
 	import_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	action_row.add_child(import_btn)
 	var lens_btn := g._button(g.t("ui.deck_lens_btn"), _show_deck_lens_modal, Color("3b274c"), Vector2(0, 32))
 	lens_btn.name = "BuildLensBtn"
+	lens_btn.clip_text = true
 	lens_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	action_row.add_child(lens_btn)
 	var purge_altar_btn := g._button(g.t("ui.purge_title"), func(): show_deck_purge(show_deck, 0), Color("4a1d2e"), Vector2(0, 32))
 	purge_altar_btn.name = "DeckPurgeAltarBtn"
+	purge_altar_btn.clip_text = true
 	purge_altar_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	action_row.add_child(purge_altar_btn)
 	page.add_child(action_row)
@@ -1696,7 +1705,11 @@ func show_deck() -> void:
 		var e_name: String = item[1]
 		var active: bool = g.deck_filter_element == e_id
 		var chip := g._button(e_name, func(): g.deck_filter_element = e_id; show_deck(), g.JADE if active else Color("112226"), Vector2(0, 26))
+		chip.clip_text = true
+		chip.add_theme_font_size_override("font_size", 10)
 		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if e_id == "all" or e_id == "":
+			chip.size_flags_stretch_ratio = 1.45
 		elem_chips.add_child(chip)
 	page.add_child(elem_chips)
 
@@ -2260,11 +2273,11 @@ func _toggle_foil_reforge(card: Dictionary) -> void:
 		g._toast(g.t("ui.foil_inscribed_tag"), Color("ffd700"))
 		return
 	var dust_cost := 50
-	var cur_dust: int = int(g.profile.get("card_dust", 0))
+	var cur_dust: int = int(g.profile.get("spirit_dust", 0))
 	if cur_dust < dust_cost:
-		g._toast("灵尘不足 (需 50 灵尘)" if g.lang != "en" else "Not enough Dust (Needs 50)", Color("ff8a8a"))
+		g._toast(g.tf("ui.foil_need_dust_fmt", dust_cost), Color("ff8a8a"))
 		return
-	g.profile.card_dust = cur_dust - dust_cost
+	g.profile.spirit_dust = cur_dust - dust_cost
 	g.profile.foil_cards.append(card.id)
 	SpiritSave.write(g.profile)
 	g._toast(g.t("ui.foil_inscribed_tag") + " ✦ " + g.content.text(card.nameKey, g.lang), Color("ffd700"))
