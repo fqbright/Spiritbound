@@ -124,12 +124,19 @@ static func reset_password(game: SpiritGame, email: String, on_done: Callable = 
 
 static var simulate_mode: bool = false
 static var _apple_signin_in_flight: bool = false
+static var _google_signin_in_flight: bool = false
 
 static func is_apple_signin_in_flight() -> bool:
 	return _apple_signin_in_flight
 
 static func _reset_apple_signin_in_flight() -> void:
 	_apple_signin_in_flight = false
+
+static func is_google_signin_in_flight() -> bool:
+	return _google_signin_in_flight
+
+static func _reset_google_signin_in_flight() -> void:
+	_google_signin_in_flight = false
 
 # Disconnects any prior connection for `method_name` on `plugin`'s `sig_name` before attaching
 # `bound_callable`. In Godot 4 an unbound Callable never compares equal to a `.bind(...)` one,
@@ -291,12 +298,22 @@ static func _on_native_apple_login(result: Dictionary, game: Variant, on_done: C
 		spirit_game._toast(spirit_game.t("ui.auth_link_success"), spirit_game.JADE)
 		if on_done.is_valid(): on_done.call(true, "apple")
 	else:
-		var err_msg: String = str(result.get("error", spirit_game.t("ui.auth_signin_cancelled")))
+		var status_str: String = str(result.get("status", ""))
+		var err_code: int = int(result.get("code", 0))
 		_apple_signin_in_flight = false
+		if status_str == "cancelled" or err_code == 1001:
+			spirit_game._toast(spirit_game.t("ui.auth_signin_cancelled"), spirit_game.MUTED)
+			if on_done.is_valid(): on_done.call(false, "apple_cancelled")
+			return
+		var raw_err: String = str(result.get("error", "")).strip_edges()
+		var err_msg: String = spirit_game.t("ui.auth_signin_cancelled") if raw_err.is_empty() else raw_err
 		spirit_game._toast(err_msg, spirit_game.MUTED)
 		if on_done.is_valid(): on_done.call(false, "apple")
 
 static func sign_in_with_google(game: SpiritGame, on_done: Callable = Callable()) -> void:
+	if _google_signin_in_flight:
+		return
+
 	if simulate_mode:
 		# Test sandbox emulation only
 		var account: Dictionary = game.profile.get("account", {})
@@ -323,6 +340,7 @@ static func sign_in_with_google(game: SpiritGame, on_done: Callable = Callable()
 	if Engine.has_singleton("GoogleSignIn"):
 		var google_plugin = Engine.get_singleton("GoogleSignIn")
 		if google_plugin.has_signal("login_completed"):
+			_google_signin_in_flight = true
 			_connect_unique_native_signal(google_plugin, "login_completed", "_on_native_google_login", Callable(SpiritAuth, "_on_native_google_login").bind(game, on_done))
 			google_plugin.call("start_login")
 			return
@@ -334,6 +352,7 @@ static func sign_in_with_google(game: SpiritGame, on_done: Callable = Callable()
 		return
 
 	# OAuth 2.0 Web Authorization flow with deep link redirect
+	_google_signin_in_flight = true
 	if FileAccess.file_exists("user://oauth_callback_result.json"):
 		DirAccess.remove_absolute("user://oauth_callback_result.json")
 
@@ -344,77 +363,131 @@ static func sign_in_with_google(game: SpiritGame, on_done: Callable = Callable()
 	# Poll for oauth_callback_result.json written upon Safari redirect back to app
 	var waited := 0.0
 	while waited < 90.0:
+		if not is_instance_valid(game) or not game.is_inside_tree():
+			_google_signin_in_flight = false
+			return
 		if FileAccess.file_exists("user://oauth_callback_result.json"):
 			var file := FileAccess.open("user://oauth_callback_result.json", FileAccess.READ)
 			var text := file.get_as_text() if file != null else ""
 			file = null
 			DirAccess.remove_absolute("user://oauth_callback_result.json")
 			var parsed = JSON.parse_string(text)
-			if parsed is Dictionary and parsed.has("url"):
-				var cb_url: String = str(parsed["url"])
-				var parse_res = await SupabaseClient.parse_oauth_callback_url(cb_url, "google", game)
-				if parse_res.get("ok", false):
-					var uid := SupabaseClient.get_user_id()
-					var uemail := SupabaseClient.get_email()
-					var uname := SupabaseClient.get_display_name(game.lang)
-					SpiritSave.link_account(game.profile, "google", uid, uemail, uname)
+			if not (parsed is Dictionary) or not parsed.has("url"):
+				_google_signin_in_flight = false
+				if on_done.is_valid():
+					on_done.call(false, "google_invalid_result")
+				return
+			var cb_url: String = str(parsed["url"])
+			var parse_res = await SupabaseClient.parse_oauth_callback_url(cb_url, "google", game)
+			if not is_instance_valid(game):
+				_google_signin_in_flight = false
+				if on_done.is_valid(): on_done.call(false, "google_cancelled")
+				return
+			if parse_res.get("ok", false):
+				var uid := SupabaseClient.get_user_id()
+				var uemail := SupabaseClient.get_email()
+				var uname := SupabaseClient.get_display_name(game.lang)
+				SpiritSave.link_account(game.profile, "google", uid, uemail, uname)
 
-					var sync_res = await SupabaseClient.sync_save_two_way(game.profile, game)
-					if sync_res.get("ok", false) and sync_res.get("action") == "downloaded":
-						var remote: Dictionary = sync_res.get("profile", {})
-						for k in remote:
-							game.profile[k] = remote[k]
-						SpiritSave.write(game.profile)
-					else:
-						await SupabaseClient.upload_player_save(game.profile, game)
-
-					game._toast(game.t("ui.auth_link_success"), game.JADE)
-					if on_done.is_valid(): on_done.call(true, "google")
+				var sync_res = await SupabaseClient.sync_save_two_way(game.profile, game)
+				if not is_instance_valid(game):
+					_google_signin_in_flight = false
+					if on_done.is_valid(): on_done.call(false, "google_cancelled")
 					return
+				if sync_res.get("ok", false) and sync_res.get("action") == "downloaded":
+					var remote: Dictionary = sync_res.get("profile", {})
+					for k in remote:
+						game.profile[k] = remote[k]
+					SpiritSave.write(game.profile)
 				else:
-					var err_msg: String = str(parse_res.get("error", game.t("ui.auth_google_parse_failed")))
-					game._toast(err_msg, game.MUTED)
-					if on_done.is_valid(): on_done.call(false, err_msg)
-					return
-		await game.get_tree().create_timer(0.3).timeout
+					await SupabaseClient.upload_player_save(game.profile, game)
+					if not is_instance_valid(game):
+						_google_signin_in_flight = false
+						if on_done.is_valid(): on_done.call(false, "google_cancelled")
+						return
+
+				_google_signin_in_flight = false
+				game._toast(game.t("ui.auth_link_success"), game.JADE)
+				if on_done.is_valid(): on_done.call(true, "google")
+				return
+			else:
+				var err_msg: String = str(parse_res.get("error", game.t("ui.auth_google_parse_failed")))
+				_google_signin_in_flight = false
+				game._toast(err_msg, game.MUTED)
+				if on_done.is_valid(): on_done.call(false, err_msg)
+				return
+		var tree := game.get_tree()
+		if tree == null:
+			_google_signin_in_flight = false
+			return
+		await tree.create_timer(0.3).timeout
 		waited += 0.3
 
-	game._toast(game.t("ui.auth_google_cancelled"), game.MUTED)
+	_google_signin_in_flight = false
+	if is_instance_valid(game):
+		game._toast(game.t("ui.auth_google_cancelled"), game.MUTED)
 	if on_done.is_valid():
 		on_done.call(false, "google_cancelled")
 
-static func _on_native_google_login(result: Dictionary, game: SpiritGame, on_done: Callable) -> void:
+static func _on_native_google_login(result: Dictionary, game: Variant, on_done: Callable) -> void:
+	if not is_instance_valid(game) or not (game is SpiritGame):
+		_google_signin_in_flight = false
+		if on_done.is_valid(): on_done.call(false, "google_cancelled")
+		return
+	var spirit_game: SpiritGame = game as SpiritGame
 	if result.get("status") == "success":
 		var user_id: String = str(result.get("user_id", ""))
 		var email: String = str(result.get("email", ""))
 		var display_name: String = str(result.get("display_name", ""))
 		var id_token: String = str(result.get("id_token", ""))
 		if not id_token.is_empty():
-			var s_res = await SupabaseClient.sign_in_with_id_token("google", id_token, "", game)
+			var s_res = await SupabaseClient.sign_in_with_id_token("google", id_token, "", spirit_game)
+			if not is_instance_valid(spirit_game):
+				_google_signin_in_flight = false
+				if on_done.is_valid(): on_done.call(false, "google_cancelled")
+				return
 			if not s_res.get("ok", false):
-				var err_msg: String = str(s_res.get("error", game.t("ui.auth_google_verify_failed")))
-				game._toast(err_msg, game.MUTED)
+				var err_msg: String = str(s_res.get("error", spirit_game.t("ui.auth_google_verify_failed")))
+				_google_signin_in_flight = false
+				spirit_game._toast(err_msg, spirit_game.MUTED)
 				if on_done.is_valid(): on_done.call(false, err_msg)
 				return
 			user_id = SupabaseClient.get_user_id()
 			var supa_email := SupabaseClient.get_email()
 			if not supa_email.is_empty(): email = supa_email
-		SpiritSave.link_account(game.profile, "google", user_id, email, display_name)
+		SpiritSave.link_account(spirit_game.profile, "google", user_id, email, display_name)
 
-		var sync_res = await SupabaseClient.sync_save_two_way(game.profile, game)
+		var sync_res = await SupabaseClient.sync_save_two_way(spirit_game.profile, spirit_game)
+		if not is_instance_valid(spirit_game):
+			_google_signin_in_flight = false
+			if on_done.is_valid(): on_done.call(false, "google_cancelled")
+			return
 		if sync_res.get("ok", false) and sync_res.get("action") == "downloaded":
 			var remote: Dictionary = sync_res.get("profile", {})
 			for k in remote:
-				game.profile[k] = remote[k]
-			SpiritSave.write(game.profile)
+				spirit_game.profile[k] = remote[k]
+			SpiritSave.write(spirit_game.profile)
 		else:
-			await SupabaseClient.upload_player_save(game.profile, game)
+			await SupabaseClient.upload_player_save(spirit_game.profile, spirit_game)
+			if not is_instance_valid(spirit_game):
+				_google_signin_in_flight = false
+				if on_done.is_valid(): on_done.call(false, "google_cancelled")
+				return
 
-		game._toast(game.t("ui.auth_link_success"), game.JADE)
+		_google_signin_in_flight = false
+		spirit_game._toast(spirit_game.t("ui.auth_link_success"), spirit_game.JADE)
 		if on_done.is_valid(): on_done.call(true, "google")
 	else:
-		var err_msg: String = str(result.get("error", game.t("ui.auth_signin_cancelled")))
-		game._toast(err_msg, game.MUTED)
+		var status_str: String = str(result.get("status", ""))
+		var err_code: int = int(result.get("code", 0))
+		_google_signin_in_flight = false
+		if status_str == "cancelled" or err_code == 1001:
+			spirit_game._toast(spirit_game.t("ui.auth_signin_cancelled"), spirit_game.MUTED)
+			if on_done.is_valid(): on_done.call(false, "google_cancelled")
+			return
+		var raw_err: String = str(result.get("error", "")).strip_edges()
+		var err_msg: String = spirit_game.t("ui.auth_signin_cancelled") if raw_err.is_empty() else raw_err
+		spirit_game._toast(err_msg, spirit_game.MUTED)
 		if on_done.is_valid(): on_done.call(false, "google")
 
 static func sync_cloud_save(game: SpiritGame, on_done: Callable = Callable()) -> void:
@@ -503,29 +576,4 @@ static func delete_account(game: SpiritGame, on_done: Callable = Callable()) -> 
 	SpiritSave.write(game.profile)
 	game._toast(game.t("ui.account_delete_success_toast"), game.GOLD)
 	if on_done.is_valid(): on_done.call(true)
-
-# ------------------------------------------------------------------------------
-# Apple Game Center Native Integration (GameKit)
-# ------------------------------------------------------------------------------
-
-static func sync_game_center() -> void:
-	if OS.get_name() != "iOS": return
-	var f := FileAccess.open("user://gamecenter_trigger.json", FileAccess.WRITE)
-	if f != null:
-		f.store_string(JSON.stringify({"action": "auth"}))
-		f.close()
-
-static func submit_game_center_score(leaderboard_id: String, score: int) -> void:
-	if OS.get_name() != "iOS": return
-	var f := FileAccess.open("user://gamecenter_trigger.json", FileAccess.WRITE)
-	if f != null:
-		f.store_string(JSON.stringify({"action": "score", "leaderboard_id": leaderboard_id, "score": score}))
-		f.close()
-
-static func report_game_center_achievement(achievement_id: String, percent: float = 100.0) -> void:
-	if OS.get_name() != "iOS": return
-	var f := FileAccess.open("user://gamecenter_trigger.json", FileAccess.WRITE)
-	if f != null:
-		f.store_string(JSON.stringify({"action": "achievement", "achievement_id": achievement_id, "percent": percent}))
-		f.close()
 

@@ -4475,9 +4475,18 @@ func show_leaderboard(default_category: String = "abyss") -> void:
 		# never falls back (see fetch_leaderboard_for_users), so this fires only when the board
 		# genuinely could not be read.
 		if bool(res.get("offline", false)):
-			var notice := g._label(g.t("ui.leaderboard_sample_notice"), 10, g.EMBER, HORIZONTAL_ALIGNMENT_CENTER, true)
-			notice.name = "LeaderboardSampleNotice"
-			list.add_child(notice)
+			var notice_row := HBoxContainer.new()
+			notice_row.name = "LeaderboardSampleNotice"
+			notice_row.alignment = BoxContainer.ALIGNMENT_CENTER
+			notice_row.add_theme_constant_override("separation", 5)
+			notice_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			notice_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			notice_row.add_child(g._vector_icon("warning", 12.0, g.EMBER, "SampleNoticeWarnIcon"))
+			var notice_lbl := g._label(g.t("ui.leaderboard_sample_notice"), 10, g.EMBER, HORIZONTAL_ALIGNMENT_LEFT, true)
+			notice_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			notice_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			notice_row.add_child(notice_lbl)
+			list.add_child(notice_row)
 
 		var entries: Array = res.get("entries", [])
 		if entries.is_empty():
@@ -4500,12 +4509,24 @@ func show_leaderboard(default_category: String = "abyss") -> void:
 				var row_h := HBoxContainer.new()
 				row_h.add_theme_constant_override("separation", 6)
 
-				var rank_str := "🥇 1" if rank == 1 else ("🥈 2" if rank == 2 else ("🥉 3" if rank == 3 else "#%d" % rank))
 				var rank_col := Color("ffd700") if rank == 1 else (Color("d8e2ec") if rank == 2 else (Color("cd7f32") if rank == 3 else Color("859ba6")))
-				var r_lbl := g._label(rank_str, 11, rank_col, HORIZONTAL_ALIGNMENT_CENTER)
-				r_lbl.custom_minimum_size.x = 36
-				r_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-				row_h.add_child(r_lbl)
+				var rank_badge := HBoxContainer.new()
+				rank_badge.name = "RankBadge_%d" % i
+				rank_badge.custom_minimum_size.x = 36
+				rank_badge.alignment = BoxContainer.ALIGNMENT_CENTER
+				rank_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				rank_badge.add_theme_constant_override("separation", 3)
+				rank_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				if rank <= 3:
+					rank_badge.add_child(g._vector_icon("crown", 13.0, rank_col, "RankCrown_%d" % rank))
+					var r_num := g._label(str(rank), 11, rank_col, HORIZONTAL_ALIGNMENT_CENTER)
+					r_num.mouse_filter = Control.MOUSE_FILTER_IGNORE
+					rank_badge.add_child(r_num)
+				else:
+					var r_lbl := g._label("#%d" % rank, 11, rank_col, HORIZONTAL_ALIGNMENT_CENTER)
+					r_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+					rank_badge.add_child(r_lbl)
+				row_h.add_child(rank_badge)
 
 				var icon := TextureRect.new()
 				icon.custom_minimum_size = Vector2(24, 24)

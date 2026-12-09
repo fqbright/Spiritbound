@@ -1309,12 +1309,12 @@ func _add_stage_pin(index: int) -> void:
 	var branch_options: Array[String] = g.content.node_branch_options(index)
 	if branch_options.size() == 2 and not locked:
 		var opt_meta := {
-			"event":    {"icon": "📖", "key": "ui.branch_event"},
-			"merchant": {"icon": "🛒", "key": "ui.branch_merchant"},
-			"elite":    {"icon": "⚔️", "key": "ui.branch_elite"},
-			"battle":   {"icon": "🗡️", "key": "ui.branch_battle"},
-			"rest":     {"icon": "🔥", "key": "ui.branch_rest"},
-			"bonus":    {"icon": "✦",  "key": "ui.branch_bonus"},
+			"event":    {"icon": "scroll",         "key": "ui.branch_event",    "col": Color("93c5fd")},
+			"merchant": {"icon": "coin_stack",     "key": "ui.branch_merchant", "col": Color("fcd34d")},
+			"elite":    {"icon": "crossed_swords", "key": "ui.branch_elite",    "col": Color("fca5a5")},
+			"battle":   {"icon": "sword",          "key": "ui.branch_battle",   "col": Color("e2e8f0")},
+			"rest":     {"icon": "campfire",       "key": "ui.branch_rest",     "col": Color("fdba74")},
+			"bonus":    {"icon": "star",           "key": "ui.branch_bonus",    "col": Color("fde047")},
 		}
 		var chosen_opt: String = str(g.profile.get("map_choices", {}).get(str(index), ""))
 
@@ -1335,29 +1335,42 @@ func _add_stage_pin(index: int) -> void:
 
 		for opt_idx in 2:
 			var opt_key: String = branch_options[opt_idx]
-			var m: Dictionary = opt_meta.get(opt_key, {"icon": "✦", "key": ""})
+			var m: Dictionary = opt_meta.get(opt_key, {"icon": "star", "key": "", "col": g.GOLD})
 			var opt_label: String = g.t(str(m["key"])) if not str(m["key"]).is_empty() else opt_key
 			var is_selected := chosen_opt == opt_key
 			var btn := Button.new()
 			btn.name = "ForkOptBtn_%d_%d" % [index, opt_idx]
-			btn.text = "%s %s" % [m["icon"], opt_label]
-			btn.custom_minimum_size = Vector2(68, 44)
+			btn.text = ""
+			btn.custom_minimum_size = Vector2(76, 44)
 			btn.focus_mode = Control.FOCUS_NONE
-			if g.font_cjk: btn.add_theme_font_override("font", g.font_cjk)
-			btn.add_theme_font_size_override("font_size", 11)
 			var btn_style := g._panel(Color("163b45") if is_selected else Color("09171c"), 8, g.GOLD if is_selected else Color("22444e"))
-			btn_style.content_margin_left = 5; btn_style.content_margin_right = 5
+			btn_style.content_margin_left = 6; btn_style.content_margin_right = 6
 			btn_style.content_margin_top = 4; btn_style.content_margin_bottom = 4
 			var hov_style := g._panel(Color("225360"), 8, g.JADE)
-			hov_style.content_margin_left = 5; hov_style.content_margin_right = 5
+			hov_style.content_margin_left = 6; hov_style.content_margin_right = 6
 			hov_style.content_margin_top = 4; hov_style.content_margin_bottom = 4
 			var prs_style := g._panel(Color("2d6a7b"), 8, g.GOLD)
-			prs_style.content_margin_left = 5; prs_style.content_margin_right = 5
+			prs_style.content_margin_left = 6; prs_style.content_margin_right = 6
 			prs_style.content_margin_top = 4; prs_style.content_margin_bottom = 4
 			btn.add_theme_stylebox_override("normal", btn_style)
 			btn.add_theme_stylebox_override("hover", hov_style)
 			btn.add_theme_stylebox_override("pressed", prs_style)
-			btn.add_theme_color_override("font_color", g.GOLD if is_selected else g.TEXT)
+			var btn_center := CenterContainer.new()
+			btn_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			btn_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var btn_row := HBoxContainer.new()
+			btn_row.add_theme_constant_override("separation", 4)
+			btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
+			btn_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var icon_col: Color = g.GOLD if is_selected else m.get("col", g.TEXT)
+			btn_row.add_child(g._vector_icon(str(m["icon"]), 13.0, icon_col, "ForkOptIcon_%d_%d" % [index, opt_idx]))
+			var opt_lbl := g._label(opt_label, 11, g.GOLD if is_selected else g.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+			opt_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			btn_row.add_child(opt_lbl)
+			btn_center.add_child(btn_row)
+			btn.add_child(btn_center)
+			var row_min_x: float = btn_row.get_combined_minimum_size().x + 14.0
+			btn.custom_minimum_size.x = maxf(76.0, row_min_x)
 			var captured_opt: String = opt_key
 			g._bind_touch_guard(btn, func():
 				g.make_map_choice(index, captured_opt)
@@ -1383,29 +1396,38 @@ func _add_stage_pin(index: int) -> void:
 
 	if not locked and (index % 3 == 1 or kind == "elite"):
 		var affixes := [
-			{"name": "🔥 炎阳", "name_en": "🔥 Solar", "col": Color("f97316")},
-			{"name": "❄ 寒霜", "name_en": "❄ Frost", "col": Color("38bdf8")},
-			{"name": "⚡ 天罡", "name_en": "⚡ Thunder", "col": Color("facc15")},
-			{"name": "🌿 灵潮", "name_en": "🌿 Leyline", "col": Color("4ade80")}
+			{"key": "ui.weather_badge_solar",   "icon": "flame",     "col": Color("f97316")},
+			{"key": "ui.weather_badge_frost",   "icon": "snowflake", "col": Color("38bdf8")},
+			{"key": "ui.weather_badge_thunder", "icon": "bolt",      "col": Color("facc15")},
+			{"key": "ui.weather_badge_leyline", "icon": "leaf",      "col": Color("4ade80")}
 		]
 		var aff: Dictionary = affixes[index % affixes.size()]
-		var aff_badge := Panel.new()
+		var aff_badge := PanelContainer.new()
 		aff_badge.name = "AffixBadge_%d" % index
-		aff_badge.custom_minimum_size = Vector2(68, 18)
-		aff_badge.size = aff_badge.custom_minimum_size
-		var has_branches: bool = branch_options.size() == 2
-		var y_aff_pos: float = badge_bottom_y - pin_size.y - (74.0 if has_branches else 18.0)
-		aff_badge.position = Vector2(clampf(point.x - 34.0, 4.0, 390.0 - 72.0), y_aff_pos)
 		var aff_style := g._panel(Color("101d22", 0.92), 4, aff["col"])
 		aff_style.border_width_left = 1; aff_style.border_width_right = 1
 		aff_style.border_width_top = 1; aff_style.border_width_bottom = 1
+		aff_style.content_margin_left = 5; aff_style.content_margin_right = 5
+		aff_style.content_margin_top = 1; aff_style.content_margin_bottom = 1
 		aff_badge.add_theme_stylebox_override("panel", aff_style)
 		aff_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var a_lbl := g._label(aff["name_en"] if g.lang == "en" else aff["name"], 10, aff["col"], HORIZONTAL_ALIGNMENT_CENTER)
-		a_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		a_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		var aff_row := HBoxContainer.new()
+		aff_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		aff_row.add_theme_constant_override("separation", 3)
+		aff_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		aff_row.add_child(g._vector_icon(str(aff["icon"]), 11.0, aff["col"], "AffixIcon_%d" % index))
+		var a_lbl := g._label(g.t(str(aff["key"])), 10, aff["col"], HORIZONTAL_ALIGNMENT_CENTER)
 		a_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		aff_badge.add_child(a_lbl)
+		aff_row.add_child(a_lbl)
+		aff_badge.add_child(aff_row)
+		var aff_min: Vector2 = aff_badge.get_combined_minimum_size()
+		var aff_w: float = maxf(68.0, aff_min.x)
+		var aff_h: float = maxf(18.0, aff_min.y)
+		aff_badge.custom_minimum_size = Vector2(aff_w, aff_h)
+		aff_badge.size = aff_badge.custom_minimum_size
+		var has_branches: bool = branch_options.size() == 2
+		var y_aff_pos: float = badge_bottom_y - pin_size.y - (74.0 if has_branches else 18.0)
+		aff_badge.position = Vector2(clampf(point.x - aff_w / 2.0, 4.0, 390.0 - aff_w - 4.0), y_aff_pos)
 		g.map_canvas.add_child(aff_badge)
 
 	var caption_pill := PanelContainer.new()
@@ -1830,12 +1852,12 @@ func _show_branch_picker(index: int, options: Array[String]) -> void:
 
 	# Metadata for each option type (labels/descriptions live in UI_TEXT).
 	var meta := {
-		"event":    {"icon": "📖", "name_key": "ui.branch_picker_event_name",    "desc_key": "ui.branch_picker_event_desc"},
-		"merchant": {"icon": "🛒", "name_key": "ui.branch_picker_merchant_name", "desc_key": "ui.branch_picker_merchant_desc"},
-		"elite":    {"icon": "⚔️", "name_key": "ui.branch_picker_elite_name",    "desc_key": "ui.branch_picker_elite_desc"},
-		"battle":   {"icon": "🗡️", "name_key": "ui.branch_picker_battle_name",   "desc_key": "ui.branch_picker_battle_desc"},
-		"rest":     {"icon": "🔥", "name_key": "ui.branch_picker_rest_name",     "desc_key": "ui.branch_picker_rest_desc"},
-		"bonus":    {"icon": "🎴", "name_key": "ui.branch_picker_bonus_name",    "desc_key": "ui.branch_picker_bonus_desc"},
+		"event":    {"icon": "scroll",         "col": Color("93c5fd"), "name_key": "ui.branch_picker_event_name",    "desc_key": "ui.branch_picker_event_desc"},
+		"merchant": {"icon": "coin_stack",     "col": Color("fcd34d"), "name_key": "ui.branch_picker_merchant_name", "desc_key": "ui.branch_picker_merchant_desc"},
+		"elite":    {"icon": "crossed_swords", "col": Color("fca5a5"), "name_key": "ui.branch_picker_elite_name",    "desc_key": "ui.branch_picker_elite_desc"},
+		"battle":   {"icon": "sword",          "col": Color("e2e8f0"), "name_key": "ui.branch_picker_battle_name",   "desc_key": "ui.branch_picker_battle_desc"},
+		"rest":     {"icon": "campfire",       "col": Color("fdba74"), "name_key": "ui.branch_picker_rest_name",     "desc_key": "ui.branch_picker_rest_desc"},
+		"bonus":    {"icon": "card_stack",     "col": Color("fde047"), "name_key": "ui.branch_picker_bonus_name",    "desc_key": "ui.branch_picker_bonus_desc"},
 	}
 
 	# Bring overlay to top so modal receives all touches ahead of underlying map
@@ -1884,7 +1906,7 @@ func _show_branch_picker(index: int, options: Array[String]) -> void:
 	col.add_child(row)
 
 	for opt in options:
-		var m: Dictionary = meta.get(opt, {"icon":"❓","name_key":"","desc_key":""})
+		var m: Dictionary = meta.get(opt, {"icon": "star", "col": g.GOLD, "name_key": "", "desc_key": ""})
 		var card := Button.new()
 		card.custom_minimum_size = Vector2(154, 196)
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1909,12 +1931,9 @@ func _show_branch_picker(index: int, options: Array[String]) -> void:
 		vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		margin.add_child(vbox)
 
-		var icon_lbl := Label.new()
-		icon_lbl.text = m["icon"]
-		icon_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		icon_lbl.add_theme_font_size_override("font_size", 30)
-		icon_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		vbox.add_child(icon_lbl)
+		var icon_badge := g._vector_icon_badge(str(m["icon"]), m.get("col", g.GOLD), 44, 24.0, "BranchPickerIcon_%s" % opt)
+		icon_badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		vbox.add_child(icon_badge)
 
 		var name_lbl := Label.new()
 		var n_key: String = str(m.get("name_key", ""))

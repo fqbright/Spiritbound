@@ -292,20 +292,6 @@ static func write(profile: Dictionary) -> void:
 		if direct_file != null:
 			direct_file.store_string(json_payload)
 			direct_file.close()
-	if OS.get_name() == "iOS":
-		var icloud_f := FileAccess.open("user://icloud_trigger.json", FileAccess.WRITE)
-		if icloud_f != null:
-			icloud_f.store_string(JSON.stringify({"action": "save", "payload": json_payload}))
-			icloud_f.close()
-		var act_f := FileAccess.open("user://live_activity_trigger.json", FileAccess.WRITE)
-		if act_f != null:
-			act_f.store_string(JSON.stringify({
-				"stamina": profile.get("stamina", {}).get("current", 100),
-				"max_stamina": profile.get("stamina", {}).get("max", 100),
-				"realm": int(profile.get("cultivation_realm", 0)),
-				"highest_pagoda": int(profile.get("pagoda_highest_floor", 1))
-			}))
-			act_f.close()
 
 static func invest_spiritual_root(profile: Dictionary, element: String) -> bool:
 	if int(profile.get("spiritual_root_points", 0)) <= 0: return false

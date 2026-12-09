@@ -113,7 +113,9 @@ static func begin_session(game: Node = null, report_crash: bool = true) -> void:
 			"log_tail": crash_log_tail(),
 		}, game)
 
-# Called from SpiritGame._notification(WmCloseRequest) — a normal, player-initiated quit.
+# Called from SpiritGame._notification() on NOTIFICATION_WM_CLOSE_REQUEST (desktop clean quit)
+# and NOTIFICATION_APPLICATION_PAUSED (iOS/mobile backgrounding/suspension, paired with
+# mark_session_start() on NOTIFICATION_APPLICATION_RESUMED so post-resume crashes are still caught).
 static func end_session_cleanly() -> void:
 	clear_session_marker()
 
