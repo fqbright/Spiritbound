@@ -2743,7 +2743,7 @@ func _modal_dialog(node_name: String, on_dismiss: Callable = Callable()) -> Cont
 	var dim := Color("040a0c"); dim.a = 0.72
 	var dim_btn := Button.new()
 	dim_btn.name = "ModalBackdropDim"
-	dim_btn.flat = true
+	dim_btn.flat = false
 	dim_btn.focus_mode = Control.FOCUS_NONE
 	dim_btn.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	dim_btn.add_theme_stylebox_override("normal", _panel(dim, 0))

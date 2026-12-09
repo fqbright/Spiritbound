@@ -2147,6 +2147,66 @@ func run() -> void:
 	PurchaseService.clear_verify_override()
 	check(not PurchaseService.provider_available(), "clear_provider still tears the wiring down")
 
+	# Milestone #002: Spirit Dust migration, cloud merge, hero_skins sanitization & HERO_SKINS schema
+	var legacy_dust_save := SpiritSave.defaults(content)
+	legacy_dust_save["spirit_dust"] = 30
+	legacy_dust_save["card_dust"] = 45
+	legacy_dust_save["hero_skins"] = {
+		"fox_spirit": "{\"id\":\"moon_shadow\",\"name_zh\":\"广寒月影\"}",
+		"stone_sentinel": "golden_radiance"
+	}
+	var legacy_dust_f := FileAccess.open(SpiritSave.PATH, FileAccess.WRITE)
+	legacy_dust_f.store_string(JSON.stringify(legacy_dust_save))
+	legacy_dust_f.close()
+	var loaded_dust_save := SpiritSave.load_profile(content)
+	check(int(loaded_dust_save.get("spirit_dust", 0)) == 75,
+		"SpiritSave.load_profile() migrates legacy card_dust into spirit_dust (30 + 45 = 75)")
+	check(not loaded_dust_save.has("card_dust"),
+		"SpiritSave.load_profile() removes legacy card_dust key after migration")
+	check(str(loaded_dust_save.get("hero_skins", {}).get("fox_spirit", "")) == "default",
+		"SpiritSave.load_profile() sanitizes corrupted stringified-dict hero_skins back to default")
+	check(str(loaded_dust_save.get("hero_skins", {}).get("stone_sentinel", "")) == "golden_radiance",
+		"SpiritSave.load_profile() preserves valid hero_skins IDs")
+	for expected_hero_id in ["fox_spirit", "stone_sentinel", "shadow_stalker", "miasma_witch"]:
+		check(loaded_dust_save.get("hero_skins", {}).has(expected_hero_id),
+			"SpiritSave.load_profile() ensures hero_skins contains %s" % expected_hero_id)
+
+	var local_merge := SpiritSave.defaults(content)
+	local_merge["spirit_dust"] = 40
+	local_merge["card_dust"] = 25
+	local_merge["sanctuary_last_pet_day"] = 20010
+	local_merge["sanctuary_last_harvest_day"] = 20008
+	var cloud_merge := SpiritSave.defaults(content)
+	cloud_merge["spirit_dust"] = 50
+	cloud_merge["card_dust"] = 30
+	cloud_merge["sanctuary_last_pet_day"] = 20009
+	cloud_merge["sanctuary_last_harvest_day"] = 20012
+	var merged_dust := SpiritSave.merge_profiles(local_merge, cloud_merge)
+	check(int(merged_dust.get("spirit_dust", 0)) == 80,
+		"SpiritSave.merge_profiles() computes maxi(local_dust+legacy, cloud_dust+legacy) without double-counting")
+	check(not merged_dust.has("card_dust"),
+		"SpiritSave.merge_profiles() erases legacy card_dust key")
+	check(int(merged_dust.get("sanctuary_last_pet_day", -1)) == 20010,
+		"SpiritSave.merge_profiles() takes maxi() of sanctuary_last_pet_day")
+	check(int(merged_dust.get("sanctuary_last_harvest_day", -1)) == 20012,
+		"SpiritSave.merge_profiles() takes maxi() of sanctuary_last_harvest_day")
+
+	for req_hero_id in ["fox_spirit", "stone_sentinel", "shadow_stalker", "miasma_witch"]:
+		check(SpiritContent.HERO_SKINS.has(req_hero_id),
+			"SpiritContent.HERO_SKINS defines skins for %s" % req_hero_id)
+		var hero_skin_list: Array = SpiritContent.HERO_SKINS.get(req_hero_id, [])
+		check(hero_skin_list.size() >= 2, "HERO_SKINS[%s] has multiple skins" % req_hero_id)
+		var skins_valid := true
+		for sk_entry in hero_skin_list:
+			if not (sk_entry is Dictionary):
+				skins_valid = false
+				break
+			var sk_d: Dictionary = sk_entry
+			if str(sk_d.get("id", "")).is_empty() or str(sk_d.get("name_zh", "")).is_empty() or str(sk_d.get("name_en", "")).is_empty():
+				skins_valid = false
+				break
+		check(skins_valid, "HERO_SKINS[%s] entries are valid Dictionaries with id, name_zh, name_en" % req_hero_id)
+
 	if had_profile:
 		var restore_file := FileAccess.open(SpiritSave.PATH, FileAccess.WRITE)
 		restore_file.store_string(saved_profile)

@@ -16,7 +16,11 @@ func _freeze_for_snapshot(game: Control) -> void:
 		gpu.emitting = false
 		gpu.speed_scale = 0.0
 
-	# 2. Pause active tweens so idle bobbing / breathing pauses deterministically
+	# 2. Settle entrance fade-in tweens, then pause remaining (looping) tweens deterministically
+	for _step in 2:
+		for t in game.get_tree().get_processed_tweens():
+			if t and t.is_valid():
+				t.custom_step(0.35)
 	for t in game.get_tree().get_processed_tweens():
 		if t and t.is_valid():
 			t.pause()
@@ -77,6 +81,7 @@ func _run() -> void:
 	game.profile.daily_reset_at = 1700086400
 	game.profile.weekly_reset_at = 1700600000
 	game.profile.tutorial_seen = true
+	game.profile.tutorials_seen = {"shop_overview": true, "deck_synergies": true, "card_exchange": true}
 	game.lang = "zh-Hans"
 	# The shop's daily stock/sale/rune/relic (game_shop_deck_screen.gd's _shop_period(), via
 	# game._current_day()) is a pure function of the real calendar day, so its baseline would

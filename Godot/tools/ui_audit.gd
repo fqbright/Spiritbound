@@ -70,6 +70,18 @@ func _containment_breach(c: Control) -> Dictionary:
 	var p: Node = c.get_parent()
 	while p != null and p != root:
 		if p is ScrollContainer:
+			var is_vertical_only: bool = (p is TouchScrollContainer and not (p as TouchScrollContainer).allow_horizontal) \
+				or (p as ScrollContainer).horizontal_scroll_mode == ScrollContainer.SCROLL_MODE_DISABLED
+			if is_vertical_only:
+				var pr: Rect2 = _rect_of(p as Control)
+				var ox: float = maxf(maxf(pr.position.x - r.position.x, r.end.x - pr.end.x), maxf(-r.position.x, r.end.x - screen.size.x))
+				if ox > 1.0:
+					return {
+						"kind": "h_overflow",
+						"ancestor": String(p.name),
+						"over_x": ox,
+						"over_y": 0.0,
+					}
 			# Its children being larger than it is the entire point of a scroller; stop the
 			# clipping walk here and remember that going off-viewport is legitimate.
 			scrollable = true
@@ -310,10 +322,20 @@ func _is_large_text(c: Control) -> bool:
 func _audit_screen(game: Control, name: String) -> void:
 	for _i: int in 4:
 		await process_frame
-	# Freeze ambient motion so the sampled frame is the frame the layout describes, not a
-	# keyframe of a bobbing animation.
+	# Freeze ambient motion and settle entrance fades so the sampled frame matches the settled layout.
 	for p: Node in game.find_children("", "CPUParticles2D", true, false):
 		(p as CPUParticles2D).emitting = false
+		(p as CPUParticles2D).speed_scale = 0.0
+	for p: Node in game.find_children("", "GPUParticles2D", true, false):
+		(p as GPUParticles2D).emitting = false
+		(p as GPUParticles2D).speed_scale = 0.0
+	for _step in 2:
+		for t in game.get_tree().get_processed_tweens():
+			if t and t.is_valid():
+				t.custom_step(0.35)
+	for t in game.get_tree().get_processed_tweens():
+		if t and t.is_valid():
+			t.pause()
 	RenderingServer.force_draw(true)
 	await process_frame
 	_img = root.get_texture().get_image()
@@ -479,6 +501,7 @@ func _run() -> void:
 	game.profile.daily_reset_at = 1700086400
 	game.profile.weekly_reset_at = 1700600000
 	game.profile.tutorial_seen = true
+	game.profile.tutorials_seen = {"shop_overview": true, "deck_synergies": true, "card_exchange": true}
 	game.lang = "zh-Hans"
 	game.test_day_override = 20000
 	await process_frame

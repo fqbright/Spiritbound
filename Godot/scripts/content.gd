@@ -3510,8 +3510,10 @@ const UI_TEXT = {
 	"ui.epiphany_boon_drain": {"zh-Hans":"嗜血杀伐 (下张攻击吸血)", "en":"Blood Pact (Next Attack Lifesteals)"},
 	"ui.epiphany_toast": {"zh-Hans":"神识顿悟觉醒！机缘加身！", "en":"Divine Epiphany awakened!"},
 	"ui.sanctuary_garden_title": {"zh-Hans":"仙府灵草园", "en":"Sanctuary Garden"},
-	"ui.sanctuary_harvest_btn": {"zh-Hans":"采摘灵草 (+%d 灵尘)", "en":"Harvest Herbs (+%d Dust)"},
+	"ui.sanctuary_harvest_btn": {"zh-Hans":"采摘 (+%d尘)", "en":"Harvest (+%d)"},
 	"ui.sanctuary_pet_btn": {"zh-Hans":"抚慰灵宠", "en":"Pet Familiar"},
+	"ui.sanctuary_pet_done": {"zh-Hans":"今日已抚慰", "en":"Petted Today"},
+	"ui.sanctuary_harvest_done": {"zh-Hans":"今日已采摘", "en":"Harvested"},
 	"ui.sanctuary_pet_toast": {"zh-Hans":"灵狐欢快地摇着尾巴，散发温润灵气~", "en":"The spirit fox happily sways its tails!"},
 	"ui.sanctuary_harvest_toast": {"zh-Hans":"采撷仙草灵韵，获得 %d 灵尘！", "en":"Harvested celestial herbs for %d Spirit Dust!"},
 	"ui.victory_card_btn": {"zh-Hans":"道印战报 📜", "en":"Victory Card 📜"},
@@ -3873,7 +3875,7 @@ const UI_TEXT = {
 	"ui.treasury_sub": {"zh-Hans":"资产盘点与灵物炼化置换", "en":"Asset Ledger & Resource Alchemy"},
 	"ui.treasury_gold_desc": {"zh-Hans":"常规行商货币，用于商店日常购牌、删牌净化与卡牌升级。", "en":"Standard currency for shop items, purges, and upgrades."},
 	"ui.treasury_jade_desc": {"zh-Hans":"天地至纯灵玉，章节大捷、成就与试炼斩获，换取高阶秘宝与灵袋。", "en":"Premium meta-currency for booster packs and rare relics."},
-	"ui.treasury_dust_desc": {"zh-Hans":"灵卡炼解灵源，用于自由凝聚合成专属流派神卡（兼容P2P）。", "en":"Alchemical dust from card salvage, used to forge target cards."},
+	"ui.treasury_dust_desc": {"zh-Hans":"灵卡炼解灵源，用于自由凝聚合成专属流派神卡。", "en":"Alchemical dust from card salvage, used to forge target cards."},
 	"ui.treasury_convert_gold_dust": {"zh-Hans":"金币提炼灵尘 (80金币 → 35灵尘)", "en":"Alchemize Dust (80 Gold → 35 Dust)"},
 	"ui.treasury_convert_jade_gold": {"zh-Hans":"灵玉兑换金币 (10灵玉 → 150金币)", "en":"Exchange Gold (10 Jade → 150 Gold)"},
 	"ui.treasury_goto_shop": {"zh-Hans":"前往精选行商", "en":"Visit Curated Shop"},
@@ -4026,7 +4028,7 @@ const UI_TEXT = {
 	"ui.familiar_stage_1": {"zh-Hans":"三尾灵狐", "en":"Three-Tail Fox"},
 	"ui.familiar_stage_2": {"zh-Hans":"六尾仙狐", "en":"Six-Tail Spirit"},
 	"ui.familiar_stage_3": {"zh-Hans":"九尾天狐", "en":"Nine-Tail Celestial"},
-	"ui.familiar_feed_btn": {"zh-Hans":"灵药投喂 (+25契合)", "en":"Nourish (+25 Affinity)"},
+	"ui.familiar_feed_btn": {"zh-Hans":"投喂 (+25)", "en":"Nourish (+25)"},
 	"ui.familiar_stage_perk_0": {"zh-Hans":"每日抚摸产出灵尘", "en":"Daily pets yield spirit dust"},
 	"ui.familiar_stage_perk_1": {"zh-Hans":"战役金币收益 +10%", "en":"+10% Gold from battle victories"},
 	"ui.familiar_stage_perk_2": {"zh-Hans":"战斗首回合抽牌数 +1", "en":"Draw +1 extra card on Turn 1"},
@@ -4040,6 +4042,7 @@ const UI_TEXT = {
 	"ui.astral_root_upgrade_btn": {"zh-Hans":"点亮灵脉 (消耗 1 星魄)", "en":"Attune Root (Cost 1 Spark)"},
 	"ui.astral_sparks_label": {"zh-Hans":"当前星魄: %d", "en":"Astral Sparks: %d"},
 	"ui.foil_inscribe_btn": {"zh-Hans":"✦ 金漆镀灵 (50灵尘)", "en":"✦ Foil Reforge (50 Dust)"},
+	"ui.foil_need_dust_fmt": {"zh-Hans":"灵尘不足（需 %d 灵尘）", "en":"Not enough Dust (Needs %d)"},
 	"ui.foil_inscribed_tag": {"zh-Hans":"✦ 镀金", "en":"✦ Foil"},
 	"ui.pagoda_title": {"zh-Hans":"登仙通天梯", "en":"Celestial Pagoda"},
 	"ui.pagoda_sub": {"zh-Hans":"仙界极限无尽试炼 · 挑战上古天魔", "en":"Endless celestial ladder against primordial fiends"},
@@ -4173,6 +4176,7 @@ const UI_TEXT = {
 	"ui.skin_selector_title": {"zh-Hans":"角色幻化华服", "en":"Hero Attire & Skins"},
 	"ui.skin_selector_sub": {"zh-Hans":"选择主角在大地图与战斗中的灵相外观", "en":"Select hero battle attire and visual style"},
 	"ui.skin_equipped_toast": {"zh-Hans":"已换装法袍！", "en":"Attire equipped!"},
+	"ui.skin_equipped_fmt": {"zh-Hans":"%s (已佩戴)", "en":"%s (Active)"},
 	"ui.hexagram_sub": {"zh-Hans":"演算天机六十四卦，获得本局全域天道律则", "en":"Divinate 64 Hexagrams for run-wide cosmic law"},
 	"ui.cast_hexagram": {"zh-Hans":"起坛演卦", "en":"Cast Hexagram"},
 	"ui.card_fusion_open": {"zh-Hans":"造化炼卡炉", "en":"Fusion Crucible"},
@@ -4525,10 +4529,20 @@ const HERO_SKINS = {
 		{"id": "moon_shadow", "name_zh": "广寒月影", "name_en": "Moonlit Shadow", "color": "38bdf8"},
 		{"id": "nether_flame", "name_zh": "九幽赤炎", "name_en": "Nether Flame", "color": "f43f5e"}
 	],
-	"ironclad_sentinel": [
+	"stone_sentinel": [
 		{"id": "default", "name_zh": "镇山石甲", "name_en": "Mountain Aegis", "color": "e2e8f0"},
 		{"id": "golden_radiance", "name_zh": "玄金战铠", "name_en": "Golden Splendor", "color": "fbbf24"},
 		{"id": "asura_reaper", "name_zh": "黑曜魔相", "name_en": "Obsidian Asura", "color": "a855f7"}
+	],
+	"shadow_stalker": [
+		{"id": "default", "name_zh": "幽影夜行", "name_en": "Night Stalker", "color": "e2e8f0"},
+		{"id": "crimson_eclipse", "name_zh": "猩红月蚀", "name_en": "Crimson Eclipse", "color": "f43f5e"},
+		{"id": "astral_blade", "name_zh": "星辉断刃", "name_en": "Astral Blade", "color": "38bdf8"}
+	],
+	"miasma_witch": [
+		{"id": "default", "name_zh": "幽冥蛊影", "name_en": "Miasma Shroud", "color": "e2e8f0"},
+		{"id": "jade_venom", "name_zh": "碧毒仙莲", "name_en": "Jade Venom", "color": "34d399"},
+		{"id": "violet_plague", "name_zh": "紫煞咒巫", "name_en": "Violet Hex", "color": "a855f7"}
 	]
 }
 

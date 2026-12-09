@@ -1232,6 +1232,7 @@ func show_challenges() -> void:
 			if target != null: scroll.ensure_control_visible(target)
 		, Color("17363e"), Vector2(0, 32))
 		band_btn.name = "ChallengeDock_%s" % band_id
+		band_btn.clip_text = true
 		band_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		dock_row.add_child(band_btn)
 	page.add_child(dock_row)
@@ -1304,6 +1305,7 @@ func _prestige_titles_section() -> Control:
 			Vector2(0, 30)
 		)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.clip_text = true
 		btn.add_theme_font_size_override("font_size", 9)
 		if is_active:
 			btn.add_theme_color_override("font_color", g.GOLD)
@@ -1314,6 +1316,7 @@ func _prestige_titles_section() -> Control:
 func _sanctuary_garden_section() -> Control:
 	var panel := PanelContainer.new()
 	panel.name = "SanctuaryGardenSection"
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var pstyle := g._panel(Color("0f201d"), 12, Color("10b981"))
 	pstyle.content_margin_left = 12
 	pstyle.content_margin_right = 12
@@ -1322,12 +1325,16 @@ func _sanctuary_garden_section() -> Control:
 	panel.add_theme_stylebox_override("panel", pstyle)
 
 	var vbox := VBoxContainer.new()
+	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vbox.add_theme_constant_override("separation", 8)
 	panel.add_child(vbox)
 
 	var head := HBoxContainer.new()
-	head.add_child(g._label("🌿 " + g.t("ui.sanctuary_garden_title"), 13, Color("a7f3d0")))
-	var dust_val: int = int(g.profile.get("card_dust", 0))
+	head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var head_title := g._label("🌿 " + g.t("ui.sanctuary_garden_title"), 13, Color("a7f3d0"))
+	head_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(head_title)
+	var dust_val: int = int(g.profile.get("spirit_dust", 0))
 	head.add_child(g._label("✨ %s: %d" % [g.t("ui.card_dust"), dust_val], 10, g.GOLD))
 	vbox.add_child(head)
 
@@ -1337,19 +1344,38 @@ func _sanctuary_garden_section() -> Control:
 	var perk_desc := g.t("ui.familiar_stage_perk_%d" % fam_stg)
 
 	var stg_info := HBoxContainer.new()
+	stg_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stg_info.add_theme_constant_override("separation", 6)
 	var fox_avatar := g._label(g.t("ui.familiar_fox_label"), 13, Color("fba542"))
 	fox_avatar.name = "FoxAvatar"
 	stg_info.add_child(fox_avatar)
 	stg_info.add_child(g._label("【%s】" % stg_name, 11, Color("ffd700")))
-	stg_info.add_child(g._label(perk_desc, 9, Color("93c5fd")))
 	if fam_stg < 3:
 		stg_info.add_child(g._label(g.tf("ui.familiar_affinity_fmt", fam_aff), 9, Color("a7f3d0")))
 	else:
 		stg_info.add_child(g._label(g.t("ui.familiar_max_stage"), 9, Color("ffd700")))
 	vbox.add_child(stg_info)
 
+	var perk_lbl := g._label(perk_desc, 9, Color("93c5fd"), HORIZONTAL_ALIGNMENT_LEFT, true)
+	perk_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	perk_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vbox.add_child(perk_lbl)
+
+	var today: int = g._current_day()
+	var petted_today: bool = int(g.profile.get("sanctuary_last_pet_day", -1)) >= today
+	var harvested_today: bool = int(g.profile.get("sanctuary_last_harvest_day", -1)) >= today
+
+	var pet_btn := g._button(g.t("ui.sanctuary_pet_done") if petted_today else g.t("ui.sanctuary_pet_btn"), Callable(), Color("2d261e"), Vector2(0, 32))
+	pet_btn.name = "PetFamiliarBtn"
+	pet_btn.disabled = petted_today
+	pet_btn.clip_text = true
+	pet_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pet_btn.add_theme_font_size_override("font_size", 10)
+
 	var on_pet := func():
+		if int(g.profile.get("sanctuary_last_pet_day", -1)) >= g._current_day():
+			return
+		pet_btn.disabled = true
 		g._haptic("tap")
 		if g.is_inside_tree() and g.get_tree() != null and is_instance_valid(fox_avatar):
 			var orig_pos := fox_avatar.position
@@ -1371,7 +1397,8 @@ func _sanctuary_garden_section() -> Control:
 				h_tw.chain().tween_property(heart, "modulate:a", 0.0, 0.25)
 				h_tw.chain().tween_callback(heart.queue_free)
 
-		g.profile.card_dust = int(g.profile.get("card_dust", 0)) + 5
+		g.profile["sanctuary_last_pet_day"] = g._current_day()
+		g.profile.spirit_dust = int(g.profile.get("spirit_dust", 0)) + 5
 		var aff: int = int(g.profile.get("familiar_affinity", 0)) + 10
 		var stg: int = int(g.profile.get("familiar_stage", 0))
 		if aff >= 100 and stg < 3:
@@ -1383,21 +1410,22 @@ func _sanctuary_garden_section() -> Control:
 		SpiritSave.write(g.profile)
 		g._toast(g.t("ui.sanctuary_pet_toast"), Color("fba542"))
 		if g.is_inside_tree() and g.get_tree() != null:
-			g.get_tree().create_timer(0.35, true, false, true).timeout.connect(show_camp)
+			var gen: int = g.screen_generation
+			g.get_tree().create_timer(0.35, true, false, true).timeout.connect(func():
+				if g.screen_generation == gen:
+					show_camp()
+			)
 		else:
 			show_camp()
 
-	var pet_btn := g._button(g.t("ui.sanctuary_pet_btn"), on_pet, Color("2d261e"), Vector2(0, 32))
-	pet_btn.name = "PetFamiliarBtn"
-	pet_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	pet_btn.add_theme_font_size_override("font_size", 10)
+	g._bind_touch_guard(pet_btn, on_pet)
 
 	var on_feed := func():
-		var dust: int = int(g.profile.get("card_dust", 0))
+		var dust: int = int(g.profile.get("spirit_dust", 0))
 		if dust < 15:
 			g._toast(g.t("ui.familiar_feed_need_dust"), Color("ff8a8a"))
 			return
-		g.profile.card_dust = dust - 15
+		g.profile.spirit_dust = dust - 15
 		var aff: int = int(g.profile.get("familiar_affinity", 0)) + 25
 		var stg: int = int(g.profile.get("familiar_stage", 0))
 		if aff >= 100 and stg < 3:
@@ -1407,22 +1435,28 @@ func _sanctuary_garden_section() -> Control:
 		g.profile.familiar_stage = stg
 		g.profile.familiar_affinity = aff
 		SpiritSave.write(g.profile)
-		g._toast(g.t("ui.familiar_feed_btn") + " (+25)", Color("ffd700"))
+		g._toast(g.t("ui.familiar_feed_btn"), Color("ffd700"))
 		show_camp()
 
 	var feed_btn := g._button(g.t("ui.familiar_feed_btn"), on_feed, Color("3b2914"), Vector2(0, 32))
 	feed_btn.name = "FeedFamiliarBtn"
+	feed_btn.clip_text = true
 	feed_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	feed_btn.add_theme_font_size_override("font_size", 10)
 
 	var on_harvest := func():
-		g.profile.card_dust = int(g.profile.get("card_dust", 0)) + 20
+		if int(g.profile.get("sanctuary_last_harvest_day", -1)) >= g._current_day():
+			return
+		g.profile["sanctuary_last_harvest_day"] = g._current_day()
+		g.profile.spirit_dust = int(g.profile.get("spirit_dust", 0)) + 20
 		SpiritSave.write(g.profile)
-		g._toast(g.t("ui.sanctuary_harvest_toast"), g.JADE)
+		g._toast(g.tf("ui.sanctuary_harvest_toast", 20), g.JADE)
 		show_camp()
 
-	var harvest_btn := g._button(g.t("ui.sanctuary_harvest_btn"), on_harvest, Color("14382c"), Vector2(0, 32))
+	var harvest_btn := g._button(g.t("ui.sanctuary_harvest_done") if harvested_today else g.tf("ui.sanctuary_harvest_btn", 20), on_harvest, Color("14382c"), Vector2(0, 32))
 	harvest_btn.name = "HarvestGardenBtn"
+	harvest_btn.disabled = harvested_today
+	harvest_btn.clip_text = true
 	harvest_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	harvest_btn.add_theme_font_size_override("font_size", 10)
 
@@ -1548,16 +1582,18 @@ func _astral_roots_section() -> Control:
 		rc_box.alignment = BoxContainer.ALIGNMENT_CENTER
 		rc_box.add_theme_constant_override("separation", 2)
 		root_card.add_child(rc_box)
-		rc_box.add_child(g._label(g.t("ui.astral_root_%s" % r_k), 8, r_col, HORIZONTAL_ALIGNMENT_CENTER))
+		var root_lbl := g._label(g.t("ui.astral_root_%s" % r_k), 8, r_col, HORIZONTAL_ALIGNMENT_CENTER, true)
+		root_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		rc_box.add_child(root_lbl)
 		rc_box.add_child(g._label("Lv.%d" % r_lvl, 10, Color("f3e8cf"), HORIZONTAL_ALIGNMENT_CENTER))
 		var on_attune := func():
 			var cur_sparks: int = int(g.profile.get("astral_sparks", 0))
 			if cur_sparks <= 0:
 				var d_cost := 40
-				if int(g.profile.get("card_dust", 0)) < d_cost:
+				if int(g.profile.get("spirit_dust", 0)) < d_cost:
 					g._toast(g.t("ui.astral_need_cost_toast"), Color("ff8a8a"))
 					return
-				g.profile.card_dust = int(g.profile.get("card_dust", 0)) - d_cost
+				g.profile.spirit_dust = int(g.profile.get("spirit_dust", 0)) - d_cost
 			else:
 				g.profile.astral_sparks = cur_sparks - 1
 			if not g.profile.get("astral_roots") is Dictionary:
@@ -1621,7 +1657,9 @@ func _hero_spotlight_section() -> Control:
 	main_row.add_child(stage_box)
 
 	var stage_holder := Control.new()
+	stage_holder.name = "HeroSpotlightStageHolder"
 	stage_holder.custom_minimum_size = Vector2(92, 130)
+	stage_holder.clip_contents = true
 	stage_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage_box.add_child(stage_holder)
 
@@ -1634,22 +1672,30 @@ func _hero_spotlight_section() -> Control:
 	pedestal.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage_holder.add_child(pedestal)
 
+	var portrait_holder := Control.new()
+	portrait_holder.name = "HeroPortraitHolder"
+	portrait_holder.custom_minimum_size = Vector2(86, 100)
+	portrait_holder.size = Vector2(86, 100)
+	portrait_holder.position = Vector2(3, 8)
+	portrait_holder.pivot_offset = Vector2(43, 50)
+	portrait_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage_holder.add_child(portrait_holder)
+
 	var hero_sprite_key: String = str(hero.get("sprite", "fox"))
 	var spr := TextureRect.new()
-	spr.texture = g._get_character_texture(hero_sprite_key)
-	spr.custom_minimum_size = Vector2(86, 100)
-	spr.size = spr.custom_minimum_size
-	spr.position = Vector2(3, 8)
+	spr.name = "HeroSpotlightPortrait"
 	spr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	spr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	spr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	spr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stage_holder.add_child(spr)
+	spr.texture = g._get_character_texture(hero_sprite_key)
+	portrait_holder.add_child(spr)
 
-	var tw := spr.create_tween().set_loops()
-	tw.tween_property(spr, "position:y", 5.0, 1.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.parallel().tween_property(spr, "scale", Vector2(1.02, 0.98), 1.3).set_trans(Tween.TRANS_SINE)
-	tw.tween_property(spr, "position:y", 11.0, 1.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	tw.parallel().tween_property(spr, "scale", Vector2(0.98, 1.02), 1.3).set_trans(Tween.TRANS_SINE)
+	var tw := portrait_holder.create_tween().set_loops()
+	tw.tween_property(portrait_holder, "position:y", 5.0, 1.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.parallel().tween_property(portrait_holder, "scale", Vector2(1.02, 0.98), 1.3).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(portrait_holder, "position:y", 11.0, 1.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	tw.parallel().tween_property(portrait_holder, "scale", Vector2(0.98, 1.02), 1.3).set_trans(Tween.TRANS_SINE)
 
 	# Right Column: Hero Details, Realm, and Fast Switcher
 	var details := VBoxContainer.new()
@@ -3680,7 +3726,7 @@ func _leaderboard_entry_section() -> Control:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 6)
 	head.add_child(g._nav_icon("nav_quest", 26))
-	var title := g._label(g.t("ui.leaderboard_title"), 13, g.GOLD)
+	var title := g._label(g.t("ui.leaderboard_title"), 13, g.GOLD, HORIZONTAL_ALIGNMENT_LEFT, true)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(title)
@@ -3692,6 +3738,7 @@ func _leaderboard_entry_section() -> Control:
 
 	var open_btn := g._button(g.t("ui.leaderboard_open"), func(): show_leaderboard("abyss"), Color("225046"), Vector2(0, 32))
 	open_btn.name = "LeaderboardOpenBtn"
+	open_btn.clip_text = true
 	col.add_child(open_btn)
 
 	return panel
@@ -3714,7 +3761,7 @@ func _friends_section() -> Control:
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 6)
 	head.add_child(g._nav_icon("profile", 26))
-	var title := g._label(g.t("ui.friends_title"), 13, g.JADE)
+	var title := g._label(g.t("ui.friends_title"), 13, g.JADE, HORIZONTAL_ALIGNMENT_LEFT, true)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(title)
@@ -3725,10 +3772,11 @@ func _friends_section() -> Control:
 	col.add_child(sub)
 
 	var friend_list: Array = g.profile.get("friends", [])
-	col.add_child(g._label(g.tf("ui.friends_count", [friend_list.size(), SpiritContent.FRIEND_LIST_MAX]), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT))
+	col.add_child(g._label(g.tf("ui.friends_count", [friend_list.size(), SpiritContent.FRIEND_LIST_MAX]), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
 	var open_btn := g._button(g.t("ui.friends_manage_btn"), func(): show_friends_modal(), Color("225046"), Vector2(0, 32))
 	open_btn.name = "FriendsManageBtn"
+	open_btn.clip_text = true
 	col.add_child(open_btn)
 
 	return panel
@@ -4824,6 +4872,8 @@ func _lethal_puzzles_section() -> Control:
 		var btn_text: String = ("✓ " + p_title) if is_done else p_title
 		var p_btn := g._button(btn_text, func(): begin_lethal_puzzle_battle(pid), g.JADE if is_done else Color("2c1c38"), Vector2(0, 32))
 		p_btn.name = "PuzzleBtn_%s" % pid
+		p_btn.clip_text = true
+		p_btn.add_theme_font_size_override("font_size", 10)
 		p_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(p_btn)
 	vbox.add_child(row)
@@ -5116,7 +5166,8 @@ func _hero_skins_section() -> Control:
 	vbox.add_child(g._label(g.t("ui.skin_selector_sub"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
 	var hero_class: String = str(g.profile.get("hero_class", "fox_spirit"))
-	var skins: Array = g.content.HERO_SKINS.get(hero_class, ["default"])
+	var raw_skins: Array = g.content.HERO_SKINS.get(hero_class, [])
+	var skins: Array = raw_skins if not raw_skins.is_empty() else [{"id": "default", "name_zh": "原生法相", "name_en": "Default"}]
 	var cur_skin: String = str(g.profile.get("hero_skins", {}).get(hero_class, "default"))
 
 	var skin_grid := GridContainer.new()
@@ -5125,23 +5176,27 @@ func _hero_skins_section() -> Control:
 	skin_grid.add_theme_constant_override("v_separation", 6)
 	skin_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for sk in skins:
-		var skin_id: String = str(sk)
+		var skin_id: String = "default"
+		var s_name: String = ""
+		if sk is Dictionary:
+			var sk_dict: Dictionary = sk
+			skin_id = str(sk_dict.get("id", "default"))
+			s_name = str(sk_dict.get("name_en" if g.lang == "en" else "name_zh", skin_id))
+		else:
+			skin_id = str(sk)
+			s_name = ("原生法相" if g.lang != "en" else "Default") if skin_id == "default" else skin_id
 		var is_equipped: bool = (skin_id == cur_skin)
-		var s_name: String = skin_id
-		if skin_id == "default": s_name = "原生法相" if g.lang != "en" else "Default"
-		elif skin_id == "fox_crimson_nine": s_name = "赤焰九尾" if g.lang != "en" else "Crimson Nine-Tails"
-		elif skin_id == "fox_spirit_bride": s_name = "冥幽灵华" if g.lang != "en" else "Spirit Wraith"
-		elif skin_id == "sentinel_iron_warden": s_name = "玄铁重铠" if g.lang != "en" else "Iron Warden"
-		elif skin_id == "sentinel_celestial_guard": s_name = "天宫金卫" if g.lang != "en" else "Celestial Guard"
-
-		var skin_btn := g._button(("%s (已佩戴)" % s_name if g.lang != "en" else "%s (Active)" % s_name) if is_equipped else s_name, func():
+		var btn_text: String = g.tf("ui.skin_equipped_fmt", s_name) if is_equipped else s_name
+		var skin_btn := g._button(btn_text, func():
 			if not (g.profile.get("hero_skins") is Dictionary): g.profile["hero_skins"] = {}
 			g.profile.hero_skins[hero_class] = skin_id
-			g.save_game()
+			SpiritSave.write(g.profile)
 			g.play_sfx("equip")
 			g._toast(g.t("ui.skin_equipped_toast"), g.GOLD)
 			show_camp()
 		, Color("581c87") if is_equipped else Color("1e1b4b"), Vector2(0, 32))
+		skin_btn.name = "SkinBtn_%s" % skin_id
+		skin_btn.clip_text = true
 		skin_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		skin_btn.add_theme_font_size_override("font_size", 10)
 		skin_grid.add_child(skin_btn)
@@ -5169,10 +5224,14 @@ func _hexagram_divination_section() -> Control:
 	if not h_info.is_empty():
 		var h_name: String = str(h_info.get("name_en" if g.lang == "en" else "name_zh", active_hex))
 		var h_desc: String = str(h_info.get("desc_en" if g.lang == "en" else "desc_zh", ""))
-		vbox.add_child(g._label("%s: %s %s" % [hex_title, h_info.get("symbol", "☯"), h_name], 14, Color("facc15"), HORIZONTAL_ALIGNMENT_LEFT))
+		var hex_lbl := g._label("%s: %s %s" % [hex_title, h_info.get("symbol", "☯"), h_name], 14, Color("facc15"), HORIZONTAL_ALIGNMENT_LEFT, true)
+		hex_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		vbox.add_child(hex_lbl)
 		vbox.add_child(g._label(h_desc, 9, Color("fef08a"), HORIZONTAL_ALIGNMENT_LEFT, true))
 	else:
-		vbox.add_child(g._label(hex_title, 14, Color("facc15"), HORIZONTAL_ALIGNMENT_LEFT))
+		var hex_lbl := g._label(hex_title, 14, Color("facc15"), HORIZONTAL_ALIGNMENT_LEFT, true)
+		hex_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		vbox.add_child(hex_lbl)
 		vbox.add_child(g._label(g.t("ui.hexagram_sub"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
 	var cast_btn := g._button(g.t("ui.cast_hexagram"), func():
@@ -5180,13 +5239,14 @@ func _hexagram_divination_section() -> Control:
 		var p_info: Dictionary = all_hex[randi() % all_hex.size()]
 		var picked: String = str(p_info.get("id", "hex_qian"))
 		g.profile["active_hexagram"] = picked
-		g.save_game()
+		SpiritSave.write(g.profile)
 		g.play_sfx("card_upgrade")
 		var p_name: String = str(p_info.get("name_en" if g.lang == "en" else "name_zh", picked))
 		var p_desc: String = str(p_info.get("desc_en" if g.lang == "en" else "desc_zh", ""))
 		g._toast("☯ %s: %s" % [p_name, p_desc], g.GOLD)
 		show_camp()
 	, Color("854d0e"), Vector2(160, 34))
+	cast_btn.name = "CastHexagramBtn"
 	cast_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	vbox.add_child(cast_btn)
 	return panel
