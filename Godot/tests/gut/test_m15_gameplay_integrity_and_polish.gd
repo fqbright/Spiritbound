@@ -200,7 +200,8 @@ func test_story_events_purge_for_gold_relic_discovery_and_upgrade_two_refund():
 		# Pre-discover stage monster so begin_battle() doesn't add +20 first-discovery bestiary gold
 		g._rewards_screen._mark_discovered("bestiary", str(g.content.encounters[cm_idx].name))
 		g.profile.gold = 100
-		var before_deck_sz: int = g.profile.deck.size()
+		var before_strikes: int = g.profile.deck.count("strike")
+		var before_foxfire: int = g.profile.deck.count("foxfire")
 		g.show_event(cm_idx, "event")
 		await _settle_frames(2)
 		var pfg_btn := _find_button_containing(g.root, "出售秘宝" if lang_code == "zh-Hans" else "Sell Card")
@@ -213,7 +214,9 @@ func test_story_events_purge_for_gold_relic_discovery_and_upgrade_two_refund():
 		purge_confirm.pressed.emit()
 		await _settle_frames(2)
 		assert_eq(int(g.profile.gold), 135, "[%s] purge_for_gold granted +35 Gold" % lang_code)
-		assert_eq(g.profile.deck.size(), before_deck_sz - 1, "[%s] purge_for_gold removed 1 card" % lang_code)
+		assert_eq(g.profile.deck.size(), 25, "[%s] purge_for_gold preserves 25-card deck invariant" % lang_code)
+		assert_eq(g.profile.deck.count("strike"), before_strikes - 1, "[%s] purge_for_gold transmuted 1 strike" % lang_code)
+		assert_eq(g.profile.deck.count("foxfire"), before_foxfire + 1, "[%s] purge_for_gold added 1 foxfire replacement" % lang_code)
 		assert_true(g.profile.claimed_stage_events.has(cm_idx), "[%s] purge_for_gold marked stage event claimed" % lang_code)
 		g._leave_battle()
 		await _settle_frames(1)
@@ -380,11 +383,12 @@ func test_computed_max_hp_matches_combat_and_preserves_consumables_and_7_heal_pa
 	g._leave_battle()
 	await _settle_frames(1)
 
-	# 7. Shop elixir_vitality (+25)
-	g.profile.health = 65
+	# 7. Shop elixir_vitality (+15 Max HP & +12 Starting Shield for next battle)
 	g.profile.gold = 500
 	g._shop_deck_screen._buy_consumable({"id": "elixir_vitality"}, 20, 0, "Elixir")
-	assert_eq(int(g.profile.health), mini(expected_max, 90), "Heal path #7 (elixir_vitality) exceeds 60")
+	assert_eq(int(g.profile.combat_consumables.get("max_hp", 0)), 15, "elixir_vitality queues +15 Max HP for next battle")
+	assert_eq(int(g.profile.combat_consumables.get("shield", 0)), 12, "elixir_vitality queues +12 Starting Shield for next battle")
+	assert_eq(g._computed_max_hp(), expected_max + 15, "computed_max_hp reflects queued elixir_vitality +15 Max HP")
 
 	_teardown_game(g)
 

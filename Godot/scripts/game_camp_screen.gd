@@ -3144,7 +3144,7 @@ func begin_sandbox_battle(stage: int) -> void:
 	# Always a fresh 60 HP (SpiritCombat.create's own baseline before relic/mastery bonuses),
 	# never the player's real current health — a practice bout should never be handicapped by
 	# whatever state the live campaign run happens to be in.
-	g.combat.create(seed, g.content.encounters[g.current_stage], g.profile.deck, 60, g.profile.upgrades, equipped, g.profile.card_runes, g.active_modifier, g.profile.relics, g._current_hero_mastery_bonuses(), g.profile.equipment_tiers, g.profile.equipment_inscriptions, g.profile.get("card_branches", {}))
+	g.combat.create(seed, g.content.encounters[g.current_stage], g.profile.deck, 60, g.profile.upgrades, equipped, g.profile.card_runes, g.active_modifier, g.profile.relics, g._current_hero_mastery_bonuses(false), g.profile.equipment_tiers, g.profile.equipment_inscriptions, g.profile.get("card_branches", {}))
 	g.battle_log = BattleLog.new()
 	g.combat.event.connect(g._combat_event)
 	g.advancing_to_reward = false
@@ -5018,6 +5018,7 @@ func begin_tribulation_battle() -> void:
 		"reward": 50,
 		"name": "紫霄心魔天劫",
 		"name_en": "Heavenly Tribulation",
+		"art_key": "m_s004",
 		"art": "m_s004.png",
 		"mechanics": {"shield_per_turn": 6},
 		"adds": 0,
@@ -5079,7 +5080,7 @@ func _cultivation_realm_section() -> Control:
 	trib_btn.name = "TribulationBattleBtn"
 	row.add_child(trib_btn)
 
-	var preview_btn := g._button("✦ 境界感悟" if g.lang == "zh-Hans" else "✦ Realm Lore", func(): _show_realm_breakthrough_ceremony(realm_idx), Color("1e293b"), Vector2(100, 44))
+	var preview_btn := g._button(g.t("ui.realm_ceremony_btn"), func(): _show_realm_breakthrough_ceremony(realm_idx), Color("1e293b"), Vector2(100, 44))
 	preview_btn.name = "RealmCeremonyPreviewBtn"
 	row.add_child(preview_btn)
 
@@ -5132,7 +5133,7 @@ func _show_realm_breakthrough_ceremony(realm_idx: int) -> void:
 	d_pad.add_child(d_vbox)
 
 	var perks: Array = [
-		g.tf("ui.breakthrough_perk_hp", realm_idx * 15),
+		g.tf("ui.breakthrough_perk_hp", realm_idx * 10),
 		g.tf("ui.breakthrough_perk_shield", realm_idx * 5),
 		g.t("ui.breakthrough_perk_qi"),
 		g.t("ui.breakthrough_perk_cards")
@@ -5276,7 +5277,7 @@ func _spiritual_roots_section() -> Control:
 	var title_lbl := g._label(g.t("ui.spiritual_roots_title"), 13, Color("38bdf8"), HORIZONTAL_ALIGNMENT_LEFT)
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_row.add_child(title_lbl)
-	var pts_text: String = ("造化点: %d" if g.lang != "en" else "Pts: %d") % pts
+	var pts_text: String = g.tf("ui.spiritual_root_pts_fmt", pts)
 	var pts_lbl := g._label(pts_text, 11, g.GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 	title_row.add_child(pts_lbl)
 	vbox.add_child(title_row)
@@ -5307,7 +5308,7 @@ func _spiritual_roots_section() -> Control:
 		var btn_bg: Color = elem_colors.get(elem, Color("1e293b")) if pts > 0 else Color("0f172a")
 		var b := g._button("%s:%d" % [short_name, val], func():
 			if SpiritSave.invest_spiritual_root(g.profile, elem):
-				var succ_msg: String = ("灵根淬炼成功！%s提升至 %d" % [elem_name, val + 1]) if g.lang != "en" else ("Spiritual Root refined! %s increased to %d" % [elem_name, val + 1])
+				var succ_msg: String = g.tf("ui.spiritual_root_upgraded_toast", [elem_name, val + 1])
 				g._toast(succ_msg, g.GOLD)
 				g.show_camp()
 		, btn_bg, Vector2(0, 44))
@@ -5347,7 +5348,7 @@ func _endless_pagoda_section() -> Control:
 	var pag_title_lbl := g._label(g.t("ui.pagoda_title"), 13, g.EMBER, HORIZONTAL_ALIGNMENT_LEFT)
 	pag_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pag_title_row.add_child(pag_title_lbl)
-	var floor_text: String = ("最高: %d层" if g.lang != "en" else "Record: Fl.%d") % cur_fl
+	var floor_text: String = g.tf("ui.pagoda_short_record_fmt", cur_fl)
 	var pag_rec_lbl := g._label(floor_text, 11, g.GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 	pag_title_row.add_child(pag_rec_lbl)
 	vbox.add_child(pag_title_row)
@@ -5356,7 +5357,7 @@ func _endless_pagoda_section() -> Control:
 	var btn_row := HBoxContainer.new()
 	btn_row.add_theme_constant_override("separation", 8)
 
-	var enter_str: String = g.tf("ui.pagoda_enter_btn", cur_fl) if g.lang != "en" else ("Ascend (Fl.%d)" % cur_fl)
+	var enter_str: String = g.tf("ui.pagoda_enter_btn", cur_fl)
 	var enter_btn := g._button(enter_str, func(): begin_pagoda_battle(cur_fl), g.EMBER, Vector2(0, 44))
 	enter_btn.name = "PagodaEnterBtn"
 	enter_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -5476,8 +5477,18 @@ func begin_training_dummy_battle() -> void:
 	g.active_modifier = {"is_training_dummy": true}
 	g.combat = SpiritCombat.new(g.content)
 	var equipped: Array = g.profile.equipment_slots.values()
-	var dummy_enc := {"name": "演武木人", "name_en": "Training Dummy", "enemies": ["training_dummy"]}
-	g.combat.create(seed, dummy_enc, g.profile.deck, 999, g.profile.upgrades, equipped, g.profile.card_runes, g.active_modifier, g.profile.relics, g._current_hero_mastery_bonuses(), g.profile.equipment_tiers, g.profile.equipment_inscriptions, g.profile.get("card_branches", {}))
+	var dummy_enc := {
+		"name": "机关木人桩",
+		"name_en": "Training Dummy",
+		"art_key": "m_s001",
+		"health": 99999,
+		"damage": 0,
+		"chapter": 1,
+		"level": 1,
+		"adds": 0,
+		"mechanics": {},
+	}
+	g.combat.create(seed, dummy_enc, g.profile.deck, 60, g.profile.upgrades, equipped, g.profile.card_runes, g.active_modifier, g.profile.relics, g._current_hero_mastery_bonuses(false), g.profile.equipment_tiers, g.profile.equipment_inscriptions, g.profile.get("card_branches", {}))
 	g.battle_log = BattleLog.new()
 	g.combat.event.connect(g._combat_event)
 	g.advancing_to_reward = false

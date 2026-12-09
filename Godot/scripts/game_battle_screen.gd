@@ -4875,19 +4875,40 @@ func _advance_to_reward() -> void:
 	if g.combat == null or g.combat.state.phase != "won": return
 	if g.in_sandbox:
 		g.in_sandbox = false
-		if g.active_modifier.get("is_tribulation", false):
+		var mod: Dictionary = g.active_modifier.duplicate()
+		g.active_modifier = {}
+		if bool(mod.get("is_tribulation", false)):
 			SpiritSave.advance_cultivation_realm(g.profile)
 			g._toast(g.t("ui.tribulation_victory_toast"), g.GOLD)
 			g.show_camp()
 			if g._camp_screen and g._camp_screen.has_method("_show_realm_breakthrough_ceremony"):
 				g._camp_screen._show_realm_breakthrough_ceremony(int(g.profile.get("cultivation_realm", 0)))
 			return
-		elif g.active_modifier.get("is_puzzle", false):
-			var pid: String = str(g.active_modifier.get("puzzle_id", ""))
+		elif bool(mod.get("is_pagoda", false)):
+			var cleared_floor: int = maxi(1, int(mod.get("pagoda_floor", int(g.profile.get("pagoda_highest_floor", 1)))))
+			var next_floor: int = cleared_floor + 1
+			var gold_gain: int = 20 + cleared_floor * 5
+			var dust_gain: int = 8 + cleared_floor * 2
+			g.profile.gold = int(g.profile.get("gold", 0)) + gold_gain
+			g.profile.spirit_dust = int(g.profile.get("spirit_dust", 0)) + dust_gain
+			g._advance_quest("win_battles", 1)
+			g._advance_quest("earn_gold", gold_gain)
+			g._rewards_screen._grant_mastery_xp(12 + mini(cleared_floor, 20))
+			g._add_season_xp(30)
+			SpiritSave.record_pagoda_progress(g.profile, next_floor)
+			g._toast(g.tf("ui.pagoda_victory_toast_fmt", [cleared_floor, gold_gain, dust_gain]), g.GOLD)
+			g.show_challenges()
+			return
+		elif bool(mod.get("is_puzzle", false)):
+			var pid: String = str(mod.get("puzzle_id", ""))
+			if not (g.profile.get("lethal_puzzles_cleared") is Array):
+				g.profile["lethal_puzzles_cleared"] = []
 			if not g.profile.lethal_puzzles_cleared.has(pid):
 				g.profile.lethal_puzzles_cleared.append(pid)
 				SpiritSave.write(g.profile)
 			g._toast(g.t("ui.puzzle_cleared_toast"), g.JADE)
+			g.show_challenges()
+			return
 		else:
 			g._toast(g.t("ui.sandbox_complete_toast"), g.JADE)
 		g.show_camp()
@@ -6253,6 +6274,7 @@ func _leave_battle() -> void:
 		# Zero-stakes: profile.health was never touched on the way in, so there is nothing to
 		# restore and nothing worth writing to disk on the way out either.
 		g.in_sandbox = false
+		g.active_modifier = {}
 		g.show_camp()
 		return
 	if g.in_boss_rush:

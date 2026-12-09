@@ -67,20 +67,82 @@ func show_deck_purge(return_callback: Callable, cost := 0, on_done := Callable()
 			if cost > 0 and int(g.profile.gold) < cost:
 				g._toast(g.t("ui.shop_no_gold"))
 				return
-			if g.profile.deck.size() <= 12:
-				g._toast(g.t("ui.deck_too_small"))
-				return
-			if cost > 0: g.profile.gold -= cost
-			var idx: int = g.profile.deck.find(card.id)
-			if idx >= 0: g.profile.deck.remove_at(idx)
-			if int(g.profile.collection.get(card.id, 0)) > 0:
-				g.profile.collection[card.id] = maxi(0, int(g.profile.collection[card.id]) - 1)
-			# Refinement Alchemy bonus (炼化返还天地灵尘与金币)
-			var dust_bonus := 15
-			g.profile.spirit_dust = int(g.profile.get("spirit_dust", 0)) + dust_bonus
-			SpiritSave.write(g.profile)
-			g._haptic("heavy")
-			g._toast(g.tf("ui.card_purged_toast", g.content.text(card.nameKey, g.lang)) + (" · 炼化得灵尘+%d" % dust_bonus if g.lang != "en" else " · +%d Dust" % dust_bonus), g.JADE)
+			var total_owned: int = 0
+			for owned_cnt in g.profile.collection.values():
+				total_owned += maxi(0, int(owned_cnt))
+			var card_name: String = g.content.text(card.nameKey, g.lang)
+			var dust_bonus: int = 15 if cost > 0 else 0
+			if total_owned <= 25:
+				if str(card.get("rarity", "")) != "Starter":
+					g._toast(g.t("ui.purge_min_collection_toast"), g.EMBER)
+					return
+				if cost > 0:
+					g.profile.gold -= cost
+				var replacement_id: String = "foxfire" if str(card.id) == "strike" else ("mirrorWard" if str(card.id) == "ward" else "wildSpark")
+				var idx: int = g.profile.deck.find(card.id)
+				if idx >= 0:
+					g.profile.deck[idx] = replacement_id
+				if int(g.profile.collection.get(card.id, 0)) > 0:
+					g.profile.collection[card.id] = maxi(0, int(g.profile.collection[card.id]) - 1)
+				g.profile.collection[replacement_id] = int(g.profile.collection.get(replacement_id, 0)) + 1
+				g._mark_discovered("cards", replacement_id)
+				if dust_bonus > 0:
+					g.profile.spirit_dust = int(g.profile.get("spirit_dust", 0)) + dust_bonus
+				g.profile["purged_cards_count"] = int(g.profile.get("purged_cards_count", 0)) + 1
+				g._deck_entry_snapshot = g.profile.deck.duplicate()
+				SpiritSave.write(g.profile)
+				g._haptic("heavy")
+				var rep_card: Dictionary = g.content.card(replacement_id)
+				var rep_name: String = g.content.text(rep_card.nameKey, g.lang) if not rep_card.is_empty() else replacement_id
+				if dust_bonus > 0:
+					g._toast(g.tf("ui.card_transmuted_dust_toast_fmt", [card_name, rep_name, dust_bonus]), g.JADE)
+				else:
+					g._toast(g.tf("ui.card_transmuted_toast_fmt", [card_name, rep_name]), g.JADE)
+			else:
+				if cost > 0:
+					g.profile.gold -= cost
+				var idx: int = g.profile.deck.find(card.id)
+				if idx >= 0:
+					g.profile.deck.remove_at(idx)
+				if int(g.profile.collection.get(card.id, 0)) > 0:
+					g.profile.collection[card.id] = maxi(0, int(g.profile.collection[card.id]) - 1)
+				while g.profile.deck.size() < 25:
+					var best_distinct_id: String = ""
+					var best_distinct_score: float = -1e9
+					var best_fallback_id: String = ""
+					var best_fallback_score: float = -1e9
+					for cid_raw in g.profile.collection.keys():
+						var cid: String = str(cid_raw)
+						var owned_n: int = int(g.profile.collection.get(cid, 0))
+						var in_deck_n: int = g.profile.deck.count(cid)
+						if owned_n <= in_deck_n:
+							continue
+						var cand: Dictionary = g.content.card(cid)
+						if cand.is_empty():
+							continue
+						var sc: float = _card_build_score(cand)
+						if cid != str(card.id):
+							if sc > best_distinct_score:
+								best_distinct_score = sc
+								best_distinct_id = cid
+						else:
+							if sc > best_fallback_score:
+								best_fallback_score = sc
+								best_fallback_id = cid
+					var pick_id: String = best_distinct_id if not best_distinct_id.is_empty() else best_fallback_id
+					if pick_id.is_empty():
+						break
+					g.profile.deck.append(pick_id)
+				if dust_bonus > 0:
+					g.profile.spirit_dust = int(g.profile.get("spirit_dust", 0)) + dust_bonus
+				g.profile["purged_cards_count"] = int(g.profile.get("purged_cards_count", 0)) + 1
+				g._deck_entry_snapshot = g.profile.deck.duplicate()
+				SpiritSave.write(g.profile)
+				g._haptic("heavy")
+				if dust_bonus > 0:
+					g._toast(g.tf("ui.card_purged_dust_toast_fmt", [card_name, dust_bonus]), g.JADE)
+				else:
+					g._toast(g.tf("ui.card_purged_toast", card_name), g.JADE)
 			if on_done.is_valid(): on_done.call()
 			else: return_callback.call()
 		, g.EMBER, Vector2(88, 44))
@@ -445,22 +507,27 @@ func _buy_consumable(item: Dictionary, price_gold: int, price_jade: int, display
 	if not _spend_payment(price_gold, price_jade):
 		g._toast(g.t("ui.shop_no_gold"))
 		return
+	if not (g.profile.get("combat_consumables") is Dictionary):
+		g.profile["combat_consumables"] = {"strength": 0, "focus": 0, "energy": 0, "shield": 0, "max_hp": 0}
+	var cc: Dictionary = g.profile["combat_consumables"]
+	for cc_key in ["strength", "focus", "energy", "shield", "max_hp"]:
+		if not cc.has(cc_key):
+			cc[cc_key] = 0
 	match str(item.id):
 		"elixir_vitality":
-			g.profile.health = mini(g._computed_max_hp(), int(g.profile.health) + 25)
+			cc["max_hp"] = int(cc.get("max_hp", 0)) + 15
+			cc["shield"] = int(cc.get("shield", 0)) + 12
 			g._toast(g.tf("ui.shop_item_bought", display_name), g.JADE)
 			SpiritSave.write(g.profile)
 			show_shop()
 		"elixir_might":
-			if not g.profile.has("combat_consumables"): g.profile.combat_consumables = {"strength":0,"focus":0,"energy":0}
-			g.profile.combat_consumables.strength = int(g.profile.combat_consumables.get("strength", 0)) + 2
+			cc["strength"] = int(cc.get("strength", 0)) + 2
 			g._toast(g.tf("ui.shop_item_bought", display_name), g.EMBER)
 			SpiritSave.write(g.profile)
 			show_shop()
 		"elixir_focus":
-			if not g.profile.has("combat_consumables"): g.profile.combat_consumables = {"strength":0,"focus":0,"energy":0}
-			g.profile.combat_consumables.energy = int(g.profile.combat_consumables.get("energy", 0)) + 1
-			g.profile.combat_consumables.focus = int(g.profile.combat_consumables.get("focus", 0)) + 1
+			cc["energy"] = int(cc.get("energy", 0)) + 1
+			cc["focus"] = int(cc.get("focus", 0)) + 1
 			g._toast(g.tf("ui.shop_item_bought", display_name), g.GOLD)
 			SpiritSave.write(g.profile)
 			show_shop()
@@ -1856,7 +1923,7 @@ func show_deck() -> void:
 		lens_btn.name = "BuildLensBtn"
 		lens_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		action_row.add_child(lens_btn)
-		var purge_altar_btn := g._button(g.t("ui.purge_title"), func(): show_deck_purge(show_deck, 0), Color("4a1d2e"), Vector2(0, 44))
+		var purge_altar_btn := g._button(g.t("ui.purge_title"), func(): show_deck_purge(show_deck, 50), Color("4a1d2e"), Vector2(0, 44))
 		purge_altar_btn.name = "DeckPurgeAltarBtn"
 		purge_altar_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		action_row.add_child(purge_altar_btn)
@@ -1866,7 +1933,7 @@ func show_deck() -> void:
 		var inscribe_bar := HBoxContainer.new()
 		inscribe_bar.name = "DeckInscribeBar"
 		inscribe_bar.add_theme_constant_override("separation", 8)
-		var inscribe_btn := g._button("", _show_card_inscribe_modal, Color("1d2c38"), Vector2(0, 44))
+		var inscribe_btn := g._button("", func(): _show_card_inscribe_modal(), Color("1d2c38"), Vector2(0, 44))
 		inscribe_btn.name = "DeckInscribeBtn"
 		inscribe_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var insc_center := CenterContainer.new()
@@ -3223,11 +3290,43 @@ func _populate_reforge_modal(vbox: VBoxContainer, item: Dictionary) -> void:
 
 	vbox.add_child(inscribe_box)
 
-func _show_card_inscribe_modal() -> void:
+func _show_card_inscribe_modal(selected_card_id: String = "") -> void:
 	if g.overlay == null: return
+	var existing: Node = g.overlay.get_node_or_null("CardInscribeModal")
+	if existing != null:
+		if existing.get_parent(): existing.get_parent().remove_child(existing)
+		existing.queue_free()
+
+	var unique_ids: Array[String] = []
+	for cid_raw in g.profile.get("deck", []):
+		var cid: String = str(cid_raw)
+		if not unique_ids.has(cid):
+			unique_ids.append(cid)
+	if unique_ids.is_empty():
+		return
+
+	var target_id: String = ""
+	if not selected_card_id.is_empty() and unique_ids.has(selected_card_id):
+		target_id = selected_card_id
+	else:
+		for cid in unique_ids:
+			var c_info: Dictionary = g.content.card(cid)
+			if str(c_info.get("rarity", "")) != "Starter":
+				target_id = cid
+				break
+		if target_id.is_empty():
+			target_id = unique_ids[0]
+
+	var target_card: Dictionary = g.content.card(target_id)
+	var target_name: String = g.content.text(target_card.nameKey, g.lang) if not target_card.is_empty() else target_id
+	var inscriptions_map: Dictionary = g.profile.get("card_inscriptions", {}) if g.profile.get("card_inscriptions") is Dictionary else {}
+	var current_target_rune: String = str(inscriptions_map.get(target_id, ""))
+
 	var modal := g._modal_dialog("CardInscribeModal", func():
 		var ex: Node = g.overlay.get_node_or_null("CardInscribeModal")
-		if ex: ex.queue_free()
+		if ex:
+			if ex.get_parent(): ex.get_parent().remove_child(ex)
+			ex.queue_free()
 	)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -3235,25 +3334,28 @@ func _show_card_inscribe_modal() -> void:
 	modal.add_child(center)
 
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(340, 0)
+	panel.custom_minimum_size = Vector2(346, 0)
 	var pstyle := g._panel(Color("0f172a"), 14, Color("38bdf8"))
-	pstyle.content_margin_left = 16
-	pstyle.content_margin_right = 16
-	pstyle.content_margin_top = 16
-	pstyle.content_margin_bottom = 16
+	pstyle.content_margin_left = 14
+	pstyle.content_margin_right = 14
+	pstyle.content_margin_top = 14
+	pstyle.content_margin_bottom = 14
 	panel.add_theme_stylebox_override("panel", pstyle)
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	center.add_child(panel)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 10)
+	vbox.add_theme_constant_override("separation", 8)
 	panel.add_child(vbox)
 
 	var head := HBoxContainer.new()
 	var inscribe_title := g._label(g.t("ui.card_inscribe_title"), 15, Color("38bdf8"))
 	inscribe_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(inscribe_title)
-	var close_btn := g._button("✕", func(): modal.queue_free(), Color("221730"), Vector2(44, 44))
+	var close_btn := g._button("✕", func():
+		if modal.get_parent(): modal.get_parent().remove_child(modal)
+		modal.queue_free()
+	, Color("221730"), Vector2(44, 44))
 	close_btn.name = "CardInscribeCloseBtn"
 	close_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 	head.add_child(close_btn)
@@ -3261,18 +3363,80 @@ func _show_card_inscribe_modal() -> void:
 
 	vbox.add_child(g._label(g.t("ui.card_inscribe_sub"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
+	var picker_scroll := TouchScrollContainer.new()
+	picker_scroll.name = "InscribeCardPickerScroll"
+	picker_scroll.allow_horizontal = true
+	picker_scroll.allow_vertical = false
+	picker_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	picker_scroll.custom_minimum_size = Vector2(0, 50)
+	picker_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var picker_row := HBoxContainer.new()
+	picker_row.name = "InscribeCardPickerRow"
+	picker_row.add_theme_constant_override("separation", 6)
+	picker_scroll.add_child(picker_row)
+	for cid in unique_ids:
+		var c_dict: Dictionary = g.content.card(cid)
+		var c_label: String = g.content.text(c_dict.nameKey, g.lang) if not c_dict.is_empty() else cid
+		var has_rune: bool = not str(inscriptions_map.get(cid, "")).is_empty()
+		var chip_text: String = ("✦ " + c_label) if has_rune else c_label
+		var is_sel: bool = (cid == target_id)
+		var chip_bg: Color = Color("0c4a6e") if is_sel else Color("172334")
+		var chip_border: Color = g.GOLD if is_sel else (Color("38bdf8") if has_rune else Color("2a3d4f"))
+		var pick_id: String = cid
+		var chip_btn := g._button(chip_text, func(): _show_card_inscribe_modal(pick_id), chip_bg, Vector2(56, 44))
+		chip_btn.name = "InscribeCardPickBtn_" + cid
+		chip_btn.add_theme_font_size_override("font_size", 11)
+		for st_name in ["normal", "hover", "pressed"]:
+			var st := g._button_style(chip_bg, 8, chip_border, st_name)
+			st.content_margin_left = 10
+			st.content_margin_right = 10
+			st.content_margin_top = 4
+			st.content_margin_bottom = 4
+			chip_btn.add_theme_stylebox_override(st_name, st)
+		picker_row.add_child(chip_btn)
+	vbox.add_child(picker_scroll)
+
+	var target_hdr := g._label(g.tf("ui.card_inscribe_target_fmt", target_name), 12, g.GOLD, HORIZONTAL_ALIGNMENT_LEFT, true)
+	target_hdr.name = "InscribeTargetHeader"
+	vbox.add_child(target_hdr)
+
 	for r_id in g.content.CARD_INSCRIPTIONS:
 		var r_data: Dictionary = g.content.CARD_INSCRIPTIONS[r_id]
 		var r_name: String = str(r_data.get("name_zh" if g.lang != "en" else "name_en", r_id))
 		var r_desc: String = str(r_data.get("desc_zh" if g.lang != "en" else "desc_en", ""))
-		var r_btn := g._button(g.tf("ui.card_inscribe_opt_fmt", [r_name, r_desc]), func():
-			var deck: Array = g.profile.get("deck", [])
-			if not deck.is_empty():
-				SpiritSave.inscribe_card(g.profile, str(deck[0]), r_id)
-				g._toast(g.tf("ui.card_inscribe_done_toast", r_name), g.GOLD)
-				modal.queue_free()
-				show_deck()
-		, Color("1e293b"), Vector2(0, 44))
+		var is_cur_rune: bool = (current_target_rune == r_id)
+		var rune_bg: Color = Color("173042") if is_cur_rune else Color("1e293b")
+		var rune_border: Color = g.GOLD if is_cur_rune else Color("334155")
+		var chosen_r_id: String = r_id
+		var chosen_r_name: String = r_name
+		var r_btn := g._button("", func():
+			SpiritSave.inscribe_card(g.profile, target_id, chosen_r_id)
+			g._toast(g.tf("ui.card_inscribe_done_toast_fmt", [target_name, chosen_r_name]), g.GOLD)
+			if modal.get_parent(): modal.get_parent().remove_child(modal)
+			modal.queue_free()
+			show_deck()
+		, rune_bg, Vector2(0, 56))
 		r_btn.name = "RuneOptBtn_" + r_id
+		r_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		r_btn.clip_contents = true
+		for st_name in ["normal", "hover", "pressed"]:
+			r_btn.add_theme_stylebox_override(st_name, g._button_style(rune_bg, 10, rune_border, st_name))
+		var r_pad := MarginContainer.new()
+		r_pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		r_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		for s in ["left", "right"]: r_pad.add_theme_constant_override("margin_%s" % s, 12)
+		for s in ["top", "bottom"]: r_pad.add_theme_constant_override("margin_%s" % s, 6)
+		var r_v := VBoxContainer.new()
+		r_v.alignment = BoxContainer.ALIGNMENT_CENTER
+		r_v.add_theme_constant_override("separation", 2)
+		r_v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var rn_lbl := g._label(("✦ " + r_name) if is_cur_rune else r_name, 12, g.GOLD if is_cur_rune else Color("e2e8f0"), HORIZONTAL_ALIGNMENT_LEFT)
+		rn_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		r_v.add_child(rn_lbl)
+		var rd_lbl := g._label(r_desc, 10, Color("cbd5e1"), HORIZONTAL_ALIGNMENT_LEFT, true)
+		rd_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		r_v.add_child(rd_lbl)
+		r_pad.add_child(r_v)
+		r_btn.add_child(r_pad)
 		vbox.add_child(r_btn)
 

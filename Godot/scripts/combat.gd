@@ -50,7 +50,12 @@ func create(seed: int, encounter: Dictionary, deck: Array, player_health: int, u
 	if asc_level >= 15 and (bool(encounter.get("is_boss", false)) or bool(encounter.get("is_great_boss", false)) or str(encounter.get("kind", "")) in ["boss", "greatboss"]):
 		health_scale *= 1.25
 	var boss_art: String = str(encounter.get("art_key", encounter.get("art", "m_s001")))
-	var enemies: Array = [_enemy("boss", encounter.name, str(encounter.get("name_en", encounter.name)), boss_art, int(round(encounter.health * health_scale)), int(round((encounter.damage + damage_bonus) * damage_mult)), encounter.mechanics)]
+	var enc_name: String = str(encounter.get("name", "妖灵"))
+	var enc_health: int = int(encounter.get("health", 20))
+	var enc_damage: int = int(encounter.get("damage", 0))
+	var enc_mech: Dictionary = encounter.get("mechanics", {}) if encounter.get("mechanics") is Dictionary else {}
+	var enc_chapter: int = int(encounter.get("chapter", 1))
+	var enemies: Array = [_enemy("boss", enc_name, str(encounter.get("name_en", enc_name)), boss_art, int(round(enc_health * health_scale)), int(round((enc_damage + damage_bonus) * damage_mult)), enc_mech)]
 	enemies[0]["tier"] = int(encounter.get("tier", 1))
 	if bool(encounter.get("is_ghost", false)):
 		enemies[0]["is_ghost"] = true
@@ -58,7 +63,7 @@ func create(seed: int, encounter: Dictionary, deck: Array, player_health: int, u
 	var add_name: String = str(encounter.get("add_name", "灵迹随从"))
 	var add_name_en: String = str(encounter.get("add_name_en", "Spirit Minion"))
 	for add_index in int(encounter.get("adds", 0)) + int(modifier.get("extra_enemy", 0)):
-		enemies.append(_enemy("add-%d" % add_index, add_name, add_name_en, add_art, int(round((9 + encounter.chapter) * health_scale)), int(round((2 + encounter.chapter / 3 + damage_bonus) * damage_mult)), {}))
+		enemies.append(_enemy("add-%d" % add_index, add_name, add_name_en, add_art, int(round((9 + enc_chapter) * health_scale)), int(round((2 + enc_chapter / 3 + damage_bonus) * damage_mult)), {}))
 	var draw_pile: Array = []
 	for i in deck.size(): draw_pile.append({"uid":i,"card_id":deck[i]})
 	_shuffle(draw_pile)
