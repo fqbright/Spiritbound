@@ -4575,6 +4575,7 @@ func _run() -> void:
 	await _milestone_009_checks(game)
 	await _milestone_013_icon_unity_checks(game)
 	await _milestone_014_runtime_and_hud_checks(game)
+	await _milestone_015_checks(game)
 	await _ui_readability_checks(game)
 
 	_restore_save()
@@ -6224,6 +6225,51 @@ func _milestone_014_runtime_and_hud_checks(game: Control) -> void:
 		if info_popup != null:
 			game._battle_screen._clear_info_popup()
 	game.combat.state.phase = "lost"
+	game._leave_battle()
+	await process_frame
+
+	game.lang = saved_lang
+	game.profile = saved_prof
+	game.test_seed_override = saved_seed
+
+func _milestone_015_checks(game: Control) -> void:
+	section("== Milestone #015: Story Events, 4-Hero Identity & True Max HP ==")
+	var saved_lang: String = game.lang
+	var saved_prof: Dictionary = game.profile.duplicate(true)
+	var saved_seed: int = int(game.test_seed_override)
+
+	game.profile = SpiritSave.defaults(game.content)
+	game.profile.tutorial_seen = true
+	game.profile.tutorials_seen = {"shop_overview": true, "deck_synergies": true, "card_exchange": true, "rest_purify": true}
+	game.lang = "en"
+	game.profile.language = "en"
+	game.test_seed_override = 12345
+
+	# 1. Story Event rendering & clickability
+	game.show_event(1, "event")
+	await process_frame
+	check(game.root.find_child("StoryEventIcon", true, false) is GameIcon, "M15: Story Event renders vector StoryEventIcon")
+	_sweep_buttons_clickable(game.root, "M15 Story Event screen")
+
+	# 2. Non-Fox hero battle HUD & ultimate cast
+	game.profile.hero_class = "shadow_stalker"
+	game.profile.relics = ["titanBell"]
+	game.begin_battle(0)
+	await process_frame
+	check(str(game.combat.state.get("hero_class", "")) == "shadow_stalker", "M15: non-Fox hero_class passed into CombatEngine")
+	check(game._computed_max_hp() == int(game.combat.state.player.max_health), "M15: _computed_max_hp() matches combat max_health (%d)" % int(game.combat.state.player.max_health))
+	var php_bar: ProgressBar = game.root.find_child("PlayerHealthBar", true, false) as ProgressBar
+	check(php_bar != null and php_bar.position == Vector2(14.0, 107.0), "M15: PlayerHealthBar anchored safely at (14, 107)")
+	game.combat.state["qi_gauge"] = 100
+	game.combat.state.enemies[0]["health"] = 15
+	game.show_battle()
+	await process_frame
+	var ult_btn: Button = game.root.find_child("UltimateQiMeter", true, false) as Button
+	check(ult_btn != null, "M15: UltimateQiMeter ready at 100% Qi for shadow_stalker")
+	if ult_btn != null:
+		tap_button(ult_btn, "Shadow Stalker Ultimate")
+		await process_frame
+		check(str(game.combat.state.phase) == "won", "M15: shadow_stalker lethal ultimate transitions battle to won")
 	game._leave_battle()
 	await process_frame
 

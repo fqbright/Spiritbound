@@ -10,6 +10,33 @@ var rng := RandomNumberGenerator.new()
 func _init(game_content: SpiritContent) -> void:
 	content = game_content
 
+static func compute_player_max_hp(base_hp: int, equipment: Array, equipment_inscriptions: Dictionary, relics: Array, hero_bonuses: Dictionary, game_content: SpiritContent) -> int:
+	var max_hp: int = base_hp
+	var soul_pacts: Array = hero_bonuses.get("pagoda_soul_pacts", []) if hero_bonuses.get("pagoda_soul_pacts") is Array else []
+	if soul_pacts.has("asura_blood_pact"):
+		max_hp = maxi(1, int(round(float(max_hp) * 0.75)))
+	if game_content != null:
+		var inscr: Dictionary = game_content.aggregate_inscriptions(equipment, equipment_inscriptions)
+		var inscr_hp: int = int(inscr.get("hp", 0))
+		if inscr_hp > 0:
+			max_hp += inscr_hp
+	if relics.has("titanBell"):
+		max_hp += 20
+	if game_content != null:
+		var active_res: Array[Dictionary] = game_content.active_relic_resonances(relics)
+		for r in active_res:
+			if str(r.get("id", "")) == "res_chaos_titan":
+				max_hp += 15
+				break
+	var roots: Dictionary = hero_bonuses.get("astral_roots", {}) if hero_bonuses.get("astral_roots") is Dictionary else {}
+	var r_wood: int = int(roots.get("wood", 0))
+	if r_wood > 0:
+		max_hp += r_wood * 5
+	var bonus_max_hp: int = int(hero_bonuses.get("max_hp", 0))
+	if bonus_max_hp > 0:
+		max_hp += bonus_max_hp
+	return max_hp
+
 func create(seed: int, encounter: Dictionary, deck: Array, player_health: int, upgrades := {}, equipment := [], card_runes := {}, modifier := {}, relics := [], hero_bonuses := {}, equipment_tiers := {}, equipment_inscriptions := {}, card_branches := {}) -> Dictionary:
 	rng.seed = seed
 	var health_scale: float = modifier.get("health_scale", 1.0)
@@ -25,6 +52,8 @@ func create(seed: int, encounter: Dictionary, deck: Array, player_health: int, u
 	var boss_art: String = str(encounter.get("art_key", encounter.get("art", "m_s001")))
 	var enemies: Array = [_enemy("boss", encounter.name, str(encounter.get("name_en", encounter.name)), boss_art, int(round(encounter.health * health_scale)), int(round((encounter.damage + damage_bonus) * damage_mult)), encounter.mechanics)]
 	enemies[0]["tier"] = int(encounter.get("tier", 1))
+	if bool(encounter.get("is_ghost", false)):
+		enemies[0]["is_ghost"] = true
 	var add_art: String = str(encounter.get("add_art_key", encounter.get("art_key", boss_art)))
 	var add_name: String = str(encounter.get("add_name", "灵迹随从"))
 	var add_name_en: String = str(encounter.get("add_name_en", "Spirit Minion"))
@@ -121,9 +150,15 @@ func create(seed: int, encounter: Dictionary, deck: Array, player_health: int, u
 	}
 	if state.destiny_boons.has("alchemical_physique"):
 		state.player.shield += 4
+	var base_after_pact: int = maxi(1, int(round(float(60) * 0.75))) if state.pagoda_soul_pacts.has("asura_blood_pact") else 60
+	var max_hp_bonuses: Dictionary = hero_bonuses.duplicate()
+	max_hp_bonuses["pagoda_soul_pacts"] = state.pagoda_soul_pacts
+	var computed_max_hp: int = SpiritCombat.compute_player_max_hp(60, equipment, equipment_inscriptions, relics, max_hp_bonuses, content)
+	var additive_max_hp: int = computed_max_hp - base_after_pact
 	if state.pagoda_soul_pacts.has("asura_blood_pact"):
-		state.player.max_health = maxi(1, int(round(float(state.player.max_health) * 0.75)))
-		state.player.health = mini(state.player.health, state.player.max_health)
+		state.player.health = mini(state.player.health, base_after_pact)
+	state.player.max_health = computed_max_hp
+	state.player.health += additive_max_hp
 	if state.pagoda_soul_pacts.has("taishang_detachment"):
 		state.energy += 1
 	if state.is_training_dummy:
@@ -160,20 +195,11 @@ func create(seed: int, encounter: Dictionary, deck: Array, player_health: int, u
 		var fc_tier: int = clampi(_equip_tier("focusCharm"), 0, 3)
 		state.player.focus += [1, 2, 2, 3][fc_tier]
 		state.player.strength = int(state.player.get("strength", 0)) + [0, 0, 1, 1][fc_tier]
-	var inscr_hp: int = int(state.inscr_bonuses.get("hp", 0))
-	if inscr_hp > 0:
-		state.player.max_health += inscr_hp
-		state.player.health += inscr_hp
 	var inscr_shield: int = int(state.inscr_bonuses.get("shield", 0))
 	if inscr_shield > 0:
 		state.player.shield += inscr_shield
 	if _has_relic("titanBell"):
-		state.player.max_health += 20
-		state.player.health += 20
 		state.player.shield += 15
-	if _has_resonance("res_chaos_titan"):
-		state.player.max_health += 15
-		state.player.health += 15
 	if _has_resonance("res_glacial_mirror"):
 		state.player.shield += 12
 	if _has_resonance("res_phoenix_fire"):
@@ -183,10 +209,6 @@ func create(seed: int, encounter: Dictionary, deck: Array, player_health: int, u
 	if fam_stg >= 3:
 		state.player.shield += 10
 	var roots: Dictionary = hero_bonuses.get("astral_roots", {})
-	var r_wood: int = int(roots.get("wood", 0))
-	if r_wood > 0:
-		state.player.max_health += r_wood * 5
-		state.player.health += r_wood * 5
 	var r_water: int = int(roots.get("water", 0))
 	if r_water > 0:
 		state.player.shield += r_water * 5
@@ -211,10 +233,6 @@ func create(seed: int, encounter: Dictionary, deck: Array, player_health: int, u
 	# the same battle-start/first-attack/per-turn hooks relics and equipment already use
 	# (see _resolve_effects, play(), end_turn()), just keyed off save-file progression
 	# (content.gd's mastery_bonuses()) instead of an item the player is carrying.
-	var mastery_max_hp: int = int(hero_bonuses.get("max_hp", 0))
-	if mastery_max_hp > 0:
-		state.player.max_health += mastery_max_hp
-		state.player.health += mastery_max_hp
 	state.player.shield += int(hero_bonuses.get("shield_start", 0))
 	state.player.strength += int(hero_bonuses.get("strength_start", 0))
 	state.player.focus += int(hero_bonuses.get("focus_start", 0))
@@ -451,20 +469,51 @@ func cast_ultimate(target_index: int = 0) -> bool:
 	if not can_cast_ultimate(): return false
 	state.qi_gauge = 0
 	var h_class: String = str(state.get("hero_class", "fox_spirit"))
-	if h_class == "fox_spirit":
-		for ei in state.enemies.size():
-			var en: Dictionary = state.enemies[ei]
-			if int(en.get("health", 0)) > 0:
-				_damage_enemy(ei, 28, false)
-				en["burn"] = int(en.get("burn", 0)) + 3
-				en["stun"] = int(en.get("stun", 0)) + 1
-		emit_signal("event", "ultimate_cast", {"hero": "fox_spirit", "name": "九尾天狐劫", "name_en": "Nine-Tailed Calamity"})
-	else:
-		state.player.shield = int(state.player.shield) + 25
-		if state.has("stats"): state.stats.shield_gained = int(state.stats.get("shield_gained", 0)) + 25
-		var slam_dmg: int = int(state.player.shield * 2)
-		_damage_enemy(target_index, slam_dmg, true)
-		emit_signal("event", "ultimate_cast", {"hero": "ironclad_sentinel", "name": "万钧神盾击", "name_en": "Titan Slam", "damage": slam_dmg})
+	var resolved_target: int = target_index
+	if resolved_target < 0 or resolved_target >= state.enemies.size() or int(state.enemies[resolved_target].get("health", 0)) <= 0:
+		resolved_target = _smart_target()
+	var canonical_hero: String = "stone_sentinel" if h_class == "ironclad_sentinel" else h_class
+	if not SpiritContent.HERO_ULTIMATES.has(canonical_hero):
+		canonical_hero = "fox_spirit"
+	var ult_meta: Dictionary = SpiritContent.HERO_ULTIMATES[canonical_hero]
+	var payload: Dictionary = {
+		"hero": canonical_hero,
+		"name": str(ult_meta.get("name_zh", "")),
+		"name_en": str(ult_meta.get("name_en", "")),
+	}
+	match canonical_hero:
+		"fox_spirit":
+			for ei in state.enemies.size():
+				var en: Dictionary = state.enemies[ei]
+				if int(en.get("health", 0)) > 0:
+					_damage_enemy(ei, 28, true)
+					en["burn"] = int(en.get("burn", 0)) + 3
+					en["stun"] = int(en.get("stun", 0)) + 1
+		"stone_sentinel":
+			state.player.shield = int(state.player.shield) + 25
+			if state.has("stats"): state.stats.shield_gained = int(state.stats.get("shield_gained", 0)) + 25
+			var slam_dmg: int = int(state.player.shield * 2)
+			payload["damage"] = slam_dmg
+			if resolved_target >= 0 and resolved_target < state.enemies.size():
+				_damage_enemy(resolved_target, slam_dmg, true)
+		"shadow_stalker":
+			payload["damage"] = 32
+			if resolved_target >= 0 and resolved_target < state.enemies.size():
+				var target_en: Dictionary = state.enemies[resolved_target]
+				target_en["vulnerable"] = int(target_en.get("vulnerable", 0)) + 2
+				_damage_enemy(resolved_target, 32, true)
+			_draw(2)
+		"miasma_witch":
+			var total_detonated := 0
+			for ei in state.enemies.size():
+				var en: Dictionary = state.enemies[ei]
+				if int(en.get("health", 0)) > 0:
+					en["poison"] = int(en.get("poison", 0)) + 6
+					var det_dmg: int = int(en.get("poison", 0)) * 2
+					total_detonated += det_dmg
+					_damage_enemy(ei, det_dmg, true)
+			payload["damage"] = total_detonated
+	emit_signal("event", "ultimate_cast", payload)
 	return true
 
 func play(hand_index: int, target_index := -1) -> bool:
@@ -1256,7 +1305,8 @@ func _damage_enemy(index: int, amount: int, pierce: bool, is_dot: bool = false) 
 		enemy.damage = int(enemy.get("damage", 0)) + 3
 		enemy.shield = int(enemy.get("shield", 0)) + 12
 		emit_signal("event", "boss_phase_transition", {
-			"boss_name": enemy.get("name", "妖王"),
+			"boss_name": str(enemy.get("name", "")),
+			"boss_name_en": str(enemy.get("name_en", enemy.get("name", ""))),
 			"enrage_quote_key": "ui.boss_phase2_enrage_quote",
 			"bonus_shield": 12,
 			"bonus_damage": 3

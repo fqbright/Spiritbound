@@ -83,7 +83,7 @@ func show_deck_purge(return_callback: Callable, cost := 0, on_done := Callable()
 			g._toast(g.tf("ui.card_purged_toast", g.content.text(card.nameKey, g.lang)) + (" · 炼化得灵尘+%d" % dust_bonus if g.lang != "en" else " · +%d Dust" % dust_bonus), g.JADE)
 			if on_done.is_valid(): on_done.call()
 			else: return_callback.call()
-		, g.EMBER, Vector2(88, 38))
+		, g.EMBER, Vector2(88, 44))
 		purge_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		hbox.add_child(purge_btn)
 
@@ -231,9 +231,14 @@ func show_deck_upgrade(return_callback: Callable, on_done := Callable()) -> void
 		var kind_lbl := g._label("%s · %s" % [g.t("kind.%s" % card.get("kind", "Skill")), g.t("rarity.%s" % card.get("rarity", "Common"))], 10, g.GOLD)
 		texts.add_child(kind_lbl)
 
-		var info_btn := g._button("ℹ️", func(): _show_card_upgrade_diff_modal(card, up_lvl), Color("17363e"), Vector2(44, 44))
+		var info_btn := g._button("", func(): _show_card_upgrade_diff_modal(card, up_lvl), Color("17363e"), Vector2(44, 44))
 		info_btn.name = "UpgradeDiffBtn_%s" % card_id
 		info_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var info_center := CenterContainer.new()
+		info_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		info_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		info_center.add_child(g._vector_icon("eye", 18.0, Color("c4e6ec"), "UpgradeDiffIcon"))
+		info_btn.add_child(info_center)
 		hbox.add_child(info_btn)
 
 		if not maxed:
@@ -442,7 +447,7 @@ func _buy_consumable(item: Dictionary, price_gold: int, price_jade: int, display
 		return
 	match str(item.id):
 		"elixir_vitality":
-			g.profile.health = mini(60, int(g.profile.health) + 25)
+			g.profile.health = mini(g._computed_max_hp(), int(g.profile.health) + 25)
 			g._toast(g.tf("ui.shop_item_bought", display_name), g.JADE)
 			SpiritSave.write(g.profile)
 			show_shop()
@@ -1573,7 +1578,7 @@ func _rename_preset_modal(slot_idx: int) -> void:
 func _render_archetype_synergy_compass(parent: Control) -> Control:
 	if parent == null or not is_instance_valid(parent): return null
 	var deck: Array = g.profile.deck if (g.profile and g.profile.get("deck") is Array) else []
-	var counts := {"fire": 0, "water": 0, "frost": 0, "thunder": 0, "gale": 0, "stone": 0, "poison": 0, "void": 0}
+	var counts := {"fire": 0, "water": 0, "frost": 0, "thunder": 0, "gale": 0, "stone": 0, "poison": 0, "void": 0, "spirit": 0}
 	for cid in deck:
 		var c := g.content.card(cid)
 		var el: String = str(c.get("element", "")).to_lower()
@@ -1708,6 +1713,7 @@ func _render_archetype_synergy_compass(parent: Control) -> Control:
 		el_row.add_child(pill)
 	var gale_cnt: int = counts["gale"]
 	var thunder_cnt: int = counts["thunder"]
+	var spirit_cnt: int = counts["spirit"]
 	if fire_cnt > 0:
 		add_el_pill.call(g.tf("ui.elem_pill_fire", fire_cnt), Color("fdba74"))
 	if water_frost > 0:
@@ -1722,6 +1728,8 @@ func _render_archetype_synergy_compass(parent: Control) -> Control:
 		add_el_pill.call(g.tf("ui.elem_pill_poison", poison_cnt), Color("86efac"))
 	if void_cnt > 0:
 		add_el_pill.call(g.tf("ui.elem_pill_void", void_cnt), Color("ddd6fe"))
+	if spirit_cnt > 0:
+		add_el_pill.call(g.tf("ui.elem_pill_spirit", spirit_cnt), Color("5eead4"))
 	if el_row.get_child_count() > 0:
 		compass_stack.add_child(el_row)
 

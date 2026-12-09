@@ -508,7 +508,7 @@ func _build_compendium_achievements(list: VBoxContainer) -> void:
 				claim_btn.add_child(cb_center)
 				title_row.add_child(claim_btn)
 			else:
-				title_row.add_child(g._label("✓ %s" % (g.t("ui.claimed") if g.content.UI_TEXT.has("ui.claimed") else "已领取"), 11, g.JADE))
+				title_row.add_child(g._label("✓ %s" % g.t("ui.claimed"), 11, g.JADE))
 		else:
 			var locked_rew_row := HBoxContainer.new()
 			locked_rew_row.add_theme_constant_override("separation", 3)
@@ -3202,7 +3202,7 @@ func begin_phantom_arena() -> void:
 func begin_ghost_arena_battle() -> void:
 	g.in_ghost_arena = true
 	var ghost: Dictionary = g.ghost_arena_target
-	var enc: Dictionary = g.content.ghost_arena_encounter(str(ghost.get("name", "无名修士")), str(ghost.get("character_id", "fox")), str(ghost.get("category", "abyss")), int(ghost.get("score", 1)))
+	var enc: Dictionary = g.content.ghost_arena_encounter(str(ghost.get("name", g.t("ui.default_player_name"))), str(ghost.get("character_id", "fox")), str(ghost.get("category", "abyss")), int(ghost.get("score", 1)))
 	# Carried onto ghost_arena_target (rather than recomputed from category+score again) so
 	# _grant_stage_rewards()'s win branch can scale gold off the exact same resolved difficulty
 	# this encounter actually used, without reaching back into content.gd's normalization helper.
@@ -3289,7 +3289,8 @@ func _show_player_deck_inspector_modal(player_name: String, char_id: String, cat
 	icon.custom_minimum_size = Vector2(32, 32)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.texture = g._get_character_texture(char_id)
+	var inspector_tex_key: String = g._hero_portrait_key(char_id)
+	icon.texture = g._get_character_texture(inspector_tex_key if not inspector_tex_key.is_empty() else char_id)
 	p_row.add_child(icon)
 
 	var info_box := VBoxContainer.new()
@@ -3303,11 +3304,11 @@ func _show_player_deck_inspector_modal(player_name: String, char_id: String, cat
 	var cap_card_id := "samadhiFire"
 	var branch_type := "surge"
 	match char_id:
-		"sentinel", "ironclad":
+		"stone_sentinel", "sentinel", "ironclad", "ironclad_sentinel":
 			cap_card_id = "shieldSlam"
 			branch_type = "surge"
 			archetype_cards = ["shieldSlam", "bastionForm", "ironHide", "stoneBreaker", "stoneRebound", "steadyPulse", "ward", "ward", "strike", "strike", "strike", "strike"]
-		"stalker", "crane":
+		"shadow_stalker", "stalker", "crane":
 			cap_card_id = "shadowClone"
 			branch_type = "flow"
 			archetype_cards = ["thousandBlades", "shadowClone", "moonfang", "twinMoon", "cinderHex", "piercingBolt", "strike", "strike", "strike", "ward", "ward", "ward"]
@@ -3315,7 +3316,7 @@ func _show_player_deck_inspector_modal(player_name: String, char_id: String, cat
 			cap_card_id = "catalyst"
 			branch_type = "flow"
 			archetype_cards = ["catalyst", "bloodPact", "toxinDart", "witherTouch", "miasmaBrew", "miasma_shield", "strike", "strike", "ward", "ward", "strike", "ward"]
-		_:
+		"fox_spirit", _:
 			cap_card_id = "samadhiFire"
 			branch_type = "flow"
 			archetype_cards = ["samadhiFire", "spiritSurge", "foxfire", "wildSpark", "emberClaw", "foxBlessing", "strike", "strike", "strike", "ward", "ward", "ward"]
@@ -4496,7 +4497,7 @@ func show_leaderboard(default_category: String = "abyss") -> void:
 			for i in entries.size():
 				var entry: Dictionary = entries[i]
 				var rank: int = int(entry.get("rank", i + 1))
-				var name_str: String = str(entry.get("player_name", "无名修士"))
+				var name_str: String = str(entry.get("player_name", g.t("ui.default_player_name")))
 				var char_id: String = str(entry.get("character_id", "fox"))
 				var score_num: int = int(entry.get("score", 0))
 
@@ -4533,7 +4534,8 @@ func show_leaderboard(default_category: String = "abyss") -> void:
 				icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 				icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 				icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-				icon.texture = g._get_character_texture(char_id)
+				var lb_tex_key: String = g._hero_portrait_key(char_id)
+				icon.texture = g._get_character_texture(lb_tex_key if not lb_tex_key.is_empty() else char_id)
 				icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				row_h.add_child(icon)
 
@@ -4597,12 +4599,7 @@ func show_leaderboard(default_category: String = "abyss") -> void:
 		if my_p_name.is_empty(): my_p_name = g.t("ui.default_player_name")
 
 		var my_hero_class: String = str(g.profile.get("hero_class", "fox_spirit"))
-		var my_char_id := "fox"
-		if my_hero_class.begins_with("sentinel"): my_char_id = "sentinel"
-		elif my_hero_class.begins_with("ironclad"): my_char_id = "ironclad"
-		elif my_hero_class.begins_with("miasma"): my_char_id = "miasma_witch"
-		elif my_hero_class.begins_with("crane"): my_char_id = "crane"
-		elif my_hero_class.begins_with("phoenix"): my_char_id = "phoenix"
+		var my_char_id: String = g._leaderboard_char_id(my_hero_class)
 
 		var my_score: int = 0
 		if cat == "abyss":

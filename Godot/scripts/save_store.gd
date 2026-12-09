@@ -129,6 +129,7 @@ static func load_profile(content: SpiritContent) -> Dictionary:
 	if not base.get("achievements_claimed") is Dictionary: base.achievements_claimed = {}
 	if not base.has("reduce_motion"): base.reduce_motion = false
 	if not base.get("season_pass") is Dictionary:
+		# Internal save-schema metadata only; Season Pass UI displays localized ui.season_pass_sub / ui.season_1_name.
 		base.season_pass = {"season_id":1,"season_name":"灵火初醒","xp":0,"claimed_free":[],"claimed_premium":[]}
 	if not base.get("draft_arena") is Dictionary:
 		base.draft_arena = {"active": false, "wins": 0, "losses": 0, "round": 1, "deck": [], "current_pool": []}

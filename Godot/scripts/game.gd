@@ -321,6 +321,24 @@ const CARD_ATLAS_2_POS = {
 	"moltenCore": Vector2i(0, 1),
 }
 
+func _leaderboard_char_id(hero_id: String) -> String:
+	var k: String = hero_id.strip_edges().to_lower()
+	if k == "fox_spirit" or k.begins_with("fox"): return "fox_spirit"
+	if k == "stone_sentinel" or k.begins_with("sentinel") or k.begins_with("ironclad") or k.begins_with("stone"): return "stone_sentinel"
+	if k == "shadow_stalker" or k.begins_with("stalker") or k.begins_with("shadow"): return "shadow_stalker"
+	if k == "miasma_witch" or k.begins_with("miasma"): return "miasma_witch"
+	if k == "crane" or k == "phoenix": return k
+	return "fox_spirit"
+
+func _hero_portrait_key(char_id: String) -> String:
+	var k: String = char_id.strip_edges().to_lower()
+	match k:
+		"fox_spirit", "fox", "hero_fox_spirit": return "hero_fox_spirit"
+		"stone_sentinel", "sentinel", "ironclad", "ironclad_sentinel", "hero_stone_sentinel": return "hero_stone_sentinel"
+		"shadow_stalker", "stalker", "shadow", "hero_shadow_stalker": return "hero_shadow_stalker"
+		"miasma_witch", "miasma", "hero_miasma_witch": return "hero_miasma_witch"
+	return ""
+
 func _get_character_texture(key: String) -> Texture2D:
 	# Standalone portraits (monsters or heroes outside the 3x3 atlas) take priority
 	var monster_path := "res://assets/characters/monsters/%s.png" % key
@@ -329,6 +347,12 @@ func _get_character_texture(key: String) -> Texture2D:
 	var standalone_path := "res://assets/characters/%s.png" % key
 	if ResourceLoader.exists(standalone_path):
 		return load(standalone_path)
+	if not CHAR_KEYS.has(key):
+		var hero_key := _hero_portrait_key(key)
+		if not hero_key.is_empty():
+			var hero_path := "res://assets/characters/%s.png" % hero_key
+			if ResourceLoader.exists(hero_path):
+				return load(hero_path)
 	if _char_atlas_tex == null:
 		_char_atlas_tex = load("res://assets/characters/character-atlas-v3.png")
 	if not CHAR_KEYS.has(key):
@@ -345,6 +369,10 @@ func _art_key_for_enemy(enemy: Dictionary) -> String:
 	if enemy.has("art_key") and not str(enemy.get("art_key", "")).is_empty():
 		return str(enemy.get("art_key"))
 	var art_str: String = str(enemy.get("art", ""))
+	if bool(enemy.get("is_ghost", false)):
+		var ghost_hero_key := _hero_portrait_key(art_str)
+		if not ghost_hero_key.is_empty() and ResourceLoader.exists("res://assets/characters/%s.png" % ghost_hero_key):
+			return ghost_hero_key
 	if not art_str.is_empty():
 		var base_art := art_str.get_file().get_basename()
 		if ResourceLoader.exists("res://assets/characters/monsters/%s.png" % base_art):
@@ -440,6 +468,25 @@ func _relic_resonance_name(res: Dictionary) -> String:
 
 func _relic_resonance_detail(res: Dictionary) -> String:
 	return content.relic_resonance_detail(res, lang)
+
+func _computed_max_hp() -> int:
+	var hero_id: String = str(profile.get("hero_class", "fox_spirit"))
+	var xp: int = int(profile.get("hero_masteries", {}).get(hero_id, {}).get("xp", 0))
+	var m_bonuses: Dictionary = content.mastery_bonuses(hero_id, content.mastery_level_for_xp(xp))
+	var bonus_max_hp: int = int(m_bonuses.get("max_hp", 0))
+	var samsara_cnt: int = int(profile.get("samsara_count", 0))
+	if samsara_cnt > 0:
+		bonus_max_hp += int(content.samsara_bonuses(samsara_cnt).get("max_hp", 0))
+	bonus_max_hp += int(content.meridian_bonuses(profile.get("meridians", {})).get("max_hp", 0))
+	var read_only_bonuses: Dictionary = {
+		"max_hp": bonus_max_hp,
+		"astral_roots": profile.get("astral_roots", {}),
+		"pagoda_soul_pacts": profile.get("pagoda_soul_pacts", []),
+	}
+	var equipped: Array = profile.equipment_slots.values() if profile.get("equipment_slots") is Dictionary else []
+	var inscriptions: Dictionary = profile.get("equipment_inscriptions", {}) if profile.get("equipment_inscriptions") is Dictionary else {}
+	var relics: Array = profile.get("relics", []) if profile.get("relics") is Array else []
+	return SpiritCombat.compute_player_max_hp(60, equipped, inscriptions, relics, read_only_bonuses, content)
 
 
 
@@ -2846,26 +2893,14 @@ func _submit_abyss_record(floor_num: int) -> void:
 	if floor_num <= 0: return
 	var p_name: String = str(profile.get("name", ""))
 	if p_name.is_empty(): p_name = str(profile.get("account", {}).get("username", ""))
-	var char_id: String = str(profile.get("hero_class", "fox_spirit"))
-	if char_id.begins_with("fox"): char_id = "fox"
-	elif char_id.begins_with("sentinel"): char_id = "sentinel"
-	elif char_id.begins_with("ironclad"): char_id = "ironclad"
-	elif char_id.begins_with("miasma"): char_id = "miasma_witch"
-	elif char_id.begins_with("crane"): char_id = "crane"
-	elif char_id.begins_with("phoenix"): char_id = "phoenix"
+	var char_id: String = _leaderboard_char_id(str(profile.get("hero_class", "fox_spirit")))
 	SupabaseClient.submit_score("abyss", floor_num, p_name, char_id, {"boons": profile.get("abyss_boons", [])}, self)
 
 func _submit_daily_trial_record(stage_num: int) -> void:
 	if stage_num <= 0: return
 	var p_name: String = str(profile.get("name", ""))
 	if p_name.is_empty(): p_name = str(profile.get("account", {}).get("username", ""))
-	var char_id: String = str(profile.get("hero_class", "fox_spirit"))
-	if char_id.begins_with("fox"): char_id = "fox"
-	elif char_id.begins_with("sentinel"): char_id = "sentinel"
-	elif char_id.begins_with("ironclad"): char_id = "ironclad"
-	elif char_id.begins_with("miasma"): char_id = "miasma_witch"
-	elif char_id.begins_with("crane"): char_id = "crane"
-	elif char_id.begins_with("phoenix"): char_id = "phoenix"
+	var char_id: String = _leaderboard_char_id(str(profile.get("hero_class", "fox_spirit")))
 	var streak: int = int(profile.daily_trial_record.get("streak", 0))
 	var score: int = stage_num * 1000 + streak * 100
 	SupabaseClient.submit_score("daily_trial", score, p_name, char_id, {"stage": stage_num, "streak": streak}, self)
@@ -2874,13 +2909,7 @@ func _submit_samsara_record(samsara_count: int) -> void:
 	if samsara_count <= 0: return
 	var p_name: String = str(profile.get("name", ""))
 	if p_name.is_empty(): p_name = str(profile.get("account", {}).get("username", ""))
-	var char_id: String = str(profile.get("hero_class", "fox_spirit"))
-	if char_id.begins_with("fox"): char_id = "fox"
-	elif char_id.begins_with("sentinel"): char_id = "sentinel"
-	elif char_id.begins_with("ironclad"): char_id = "ironclad"
-	elif char_id.begins_with("miasma"): char_id = "miasma_witch"
-	elif char_id.begins_with("crane"): char_id = "crane"
-	elif char_id.begins_with("phoenix"): char_id = "phoenix"
+	var char_id: String = _leaderboard_char_id(str(profile.get("hero_class", "fox_spirit")))
 	var score: int = samsara_count * 10 + int(profile.get("difficulty", 0))
 	SupabaseClient.submit_score("samsara", score, p_name, char_id, {"cycles": samsara_count, "unlocked": int(profile.get("unlocked", 0))}, self)
 
@@ -5182,12 +5211,8 @@ func _build_victory_recap_card(stats: Dictionary) -> Control:
 				top_card_id = str(cid)
 	if not top_card_id.is_empty():
 		var c_info := content.card(top_card_id)
-		var c_name := str(c_info.get("name_en" if lang == "en" else "name", top_card_id))
-		var mvp_str := ""
-		if is_impact:
-			mvp_str = "✦ MVP: %s (+%d 战效) ✦" % [c_name, top_val] if lang != "en" else "✦ MVP: %s (+%d Impact) ✦" % [c_name, top_val]
-		else:
-			mvp_str = "✦ MVP: %s ×%d ✦" % [c_name, top_val]
+		var c_name: String = _card_name(c_info, top_card_id)
+		var mvp_str := tf("ui.recap_mvp_impact_fmt", [c_name, top_val]) if is_impact else tf("ui.recap_mvp_count_fmt", [c_name, top_val])
 		var mvp_label := _label(mvp_str, 10, Color("ffd700"), HORIZONTAL_ALIGNMENT_CENTER, true)
 		mvp_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		vstack.add_child(mvp_label)
