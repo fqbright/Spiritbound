@@ -2451,6 +2451,92 @@ func run() -> void:
 		"CampScreen._format_countdown() returns deterministic '12h00m' in en (got '%s')" % m3_game._format_countdown(reset_at_20000))
 	m3_game.free()
 
+	# Milestone #004: App Store Privacy Disclosure, restore_purchases_flow, WORLD_EVENTS contrast, victory rank guard
+	for m4_key in [
+		"ui.season_pass_store_unavailable_notice",
+		"ui.branch_event", "ui.branch_merchant", "ui.branch_elite",
+		"ui.branch_battle", "ui.branch_rest", "ui.branch_bonus",
+		"ui.header_login", "ui.header_cloud",
+		"ui.pill_quick_confirm_title", "ui.pill_quick_confirm_stock_fmt", "ui.pill_quick_confirm_btn",
+	]:
+		var m4_entry: Dictionary = SpiritContent.UI_TEXT.get(m4_key, {})
+		check(not str(m4_entry.get("zh-Hans", "")).strip_edges().is_empty() and not str(m4_entry.get("en", "")).strip_edges().is_empty(),
+			"Milestone #004 UI_TEXT key '%s' exists in both zh-Hans and en" % m4_key)
+
+	var priv_zh: String = content.ui("ui.privacy_policy_content", "zh-Hans")
+	var priv_en: String = content.ui("ui.privacy_policy_content", "en")
+	check("Supabase" in priv_zh and "Supabase" in priv_en,
+		"privacy policy explicitly names Supabase as sub-processor in both languages")
+	check(("崩溃" in priv_zh or "日志" in priv_zh) and ("crash" in priv_en.to_lower() and "log" in priv_en.to_lower()),
+		"privacy policy discloses crash-adjacent log diagnostics in both languages")
+	check(("client_events" in priv_zh or "漏斗" in priv_zh) and ("client_events" in priv_en and "funnel" in priv_en.to_lower()),
+		"privacy policy discloses minimal gameplay funnel telemetry in both languages")
+	check(("排行榜" in priv_zh) and ("leaderboard" in priv_en.to_lower()),
+		"privacy policy discloses public leaderboards in both languages")
+	check(("注销账号" in priv_zh) and ("Delete Account" in priv_en),
+		"privacy policy discloses in-app account deletion in both languages")
+
+	# PurchaseService.restore_purchases_flow() must propagate verified restore outcome to on_done
+	var m4_game := SpiritGame.new()
+	m4_game.profile = SpiritSave.defaults(content)
+	PurchaseService.clear_provider()
+	PurchaseService.clear_receipts()
+	var restore_done_results: Array = []
+	PurchaseService.set_verify_override(func(_p, _r, _t): return {"ok": true, "premium": true, "error": ""})
+	await PurchaseService.restore_purchases_flow(m4_game, func(ok: bool): restore_done_results.append(ok))
+	check(restore_done_results.size() == 1 and restore_done_results[0] == true,
+		"restore_purchases_flow invokes on_done(true) when verified restore grants premium")
+	check(PurchaseService.has_premium(m4_game.profile),
+		"restore_purchases_flow persists verified premium entitlement onto game.profile")
+	var restore_raw: Dictionary = await PurchaseService.restore(m4_game.profile)
+	check(bool(restore_raw.get("ok", false)) and bool(restore_raw.get("premium", false)),
+		"PurchaseService.restore() returns premium=true alongside ok=true after verified restore")
+
+	PurchaseService.set_verify_override(func(_p, _r, _t): return {"ok": true, "premium": false, "error": ""})
+	await PurchaseService.restore_purchases_flow(m4_game, func(ok: bool): restore_done_results.append(ok))
+	check(restore_done_results.size() == 2 and restore_done_results[1] == false,
+		"restore_purchases_flow invokes on_done(false) when server answers not owned")
+	check(not PurchaseService.has_premium(m4_game.profile),
+		"restore_purchases_flow revokes premium when server answers not owned")
+	PurchaseService.clear_verify_override()
+	PurchaseService.clear_receipts()
+
+	# WORLD_EVENTS colors must achieve WCAG AA (>= 4.5:1) against Challenges card background #1c1621
+	var we_bg := Color("1c1621")
+	for ev: Dictionary in SpiritContent.WORLD_EVENTS:
+		var ev_col := Color(str(ev.get("color", "ffffff")))
+		var ratio: float = m4_game.contrast_ratio(ev_col, we_bg)
+		check(ratio >= 4.5,
+			"WORLD_EVENTS '%s' color #%s clears 4.5:1 WCAG AA against #1c1621 (got %.2f:1)" % [str(ev.get("id", "")), str(ev.get("color", "")), ratio])
+
+	# _build_victory_recap_card() must not award S rank on zero/synthetic combat telemetry
+	m4_game.profile.health = 60
+	m4_game.lang = "en"
+	var zero_recap: Control = m4_game._build_victory_recap_card({"turns_taken": 0, "damage_dealt": 0, "direct_damage": 0, "dot_damage": 0, "cards_played": 0})
+	var zero_texts := ""
+	for lbl in zero_recap.find_children("", "Label", true, false):
+		zero_texts += (lbl as Label).text + " | "
+	check(not ("Rank S" in zero_texts) and ("Rank B" in zero_texts),
+		"_build_victory_recap_card() does not award Rank S on zero-telemetry battle (got '%s')" % zero_texts)
+	zero_recap.free()
+
+	var zero_dmg_recap: Control = m4_game._build_victory_recap_card({"turns_taken": 2, "damage_dealt": 0, "direct_damage": 0, "dot_damage": 0, "cards_played": 0})
+	var zero_dmg_texts := ""
+	for lbl in zero_dmg_recap.find_children("", "Label", true, false):
+		zero_dmg_texts += (lbl as Label).text + " | "
+	check(not ("Rank S" in zero_dmg_texts) and ("Rank B" in zero_dmg_texts),
+		"_build_victory_recap_card() does not award Rank S on zero-damage/zero-card telemetry (got '%s')" % zero_dmg_texts)
+	zero_dmg_recap.free()
+
+	var real_recap: Control = m4_game._build_victory_recap_card({"turns_taken": 3, "damage_dealt": 48, "direct_damage": 48, "dot_damage": 6, "shield_blocked": 12, "cards_played": 6})
+	var real_texts := ""
+	for lbl in real_recap.find_children("", "Label", true, false):
+		real_texts += (lbl as Label).text + " | "
+	check("Rank S" in real_texts,
+		"_build_victory_recap_card() awards Rank S for fast high-HP battle with real telemetry (got '%s')" % real_texts)
+	real_recap.free()
+	m4_game.free()
+
 	print("SPIRITBOUND TESTS: %d checks, %d failures" % [checks,failures])
 	quit(1 if failures else 0)
 

@@ -233,13 +233,13 @@ static func restore(profile: Dictionary, node: Node = null) -> Dictionary:
 	)
 	if bool(res.get("ok", false)) and bool(res.get("premium", false)):
 		apply_entitlement(profile, true)
-		return {"ok": true, "verified": true, "error": ""}
+		return {"ok": true, "verified": true, "premium": has_premium(profile), "error": ""}
 	if bool(res.get("ok", false)):
 		# Server answered authoritatively and the answer was "you don't own this" — reflect that:
 		# a refund or a revoked transaction must take the entitlement away again.
 		apply_entitlement(profile, false)
-		return {"ok": false, "verified": true, "error": "not_owned"}
-	return {"ok": false, "verified": false, "error": str(res.get("error", "verify_failed"))}
+		return {"ok": false, "verified": true, "premium": has_premium(profile), "error": "not_owned"}
+	return {"ok": false, "verified": false, "premium": has_premium(profile), "error": str(res.get("error", "verify_failed"))}
 
 static func _verify_and_apply(profile: Dictionary, product_id: String, receipt: String, txid: String, node: Node) -> Dictionary:
 	var res: Dictionary = await verify_receipt(product_id, receipt, txid, node)
@@ -261,7 +261,7 @@ static func restore_purchases_flow(game: Object, on_done: Callable = Callable())
 		game.call("_toast", game.call("t", "ui.auth_syncing"), Color("888888"))
 	var prof: Dictionary = game.get("profile") if (game != null and "profile" in game) else {}
 	var res: Dictionary = await restore(prof, game as Node)
-	if bool(res.get("ok", false)) and bool(res.get("premium", false)):
+	if bool(res.get("ok", false)) and has_premium(prof):
 		SpiritSave.write(prof)
 		if game != null and game.has_method("_toast"):
 			game.call("_toast", game.call("t", "ui.restore_purchases_success"), Color("f6c445"))

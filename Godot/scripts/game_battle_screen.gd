@@ -328,24 +328,39 @@ func show_battle() -> void:
 	_show_turn_banner(true)
 	var page := g._create_page(4)
 
-	var top := HBoxContainer.new(); top.custom_minimum_size.y = 32
-	top.add_theme_constant_override("separation", 6)
+	var top_panel := PanelContainer.new()
+	top_panel.name = "BattleTopBarPanel"
+	var top_style := g._panel(Color("09171d", 0.84), 10, Color("1f3b44", 0.7))
+	top_style.content_margin_left = 8
+	top_style.content_margin_right = 8
+	top_style.content_margin_top = 4
+	top_style.content_margin_bottom = 4
+	top_panel.add_theme_stylebox_override("panel", top_style)
+	top_panel.mouse_filter = Control.MOUSE_FILTER_PASS
+
+	var top := HBoxContainer.new(); top.custom_minimum_size.y = 44
+	top.add_theme_constant_override("separation", 4)
+	top_panel.add_child(top)
 
 	var stage_text: String = "%d-%d  %s" % [encounter.chapter, encounter.level, g._current_stage_label()]
 	var stage_fs: int = 12
 	if g.font_cjk:
-		while stage_fs > 9 and g.font_cjk.get_string_size(stage_text, HORIZONTAL_ALIGNMENT_LEFT, -1, stage_fs).x > 134.0:
+		while stage_fs > 9 and g.font_cjk.get_string_size(stage_text, HORIZONTAL_ALIGNMENT_LEFT, -1, stage_fs).x > 122.0:
 			stage_fs -= 1
 	var stage_lbl := g._label(stage_text, stage_fs, g.JADE)
 	stage_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stage_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	stage_lbl.clip_text = true
 	stage_lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	stage_lbl.custom_minimum_size = Vector2(80, 0)
+	stage_lbl.custom_minimum_size = Vector2(76, 0)
+	stage_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
+	stage_lbl.add_theme_constant_override("outline_size", 2)
 	top.add_child(stage_lbl)
 
 	var turn_lbl := g._label("· " + g.tf("ui.turn_n", g.combat.state.turn), 11, g.GOLD)
 	turn_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	turn_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
+	turn_lbl.add_theme_constant_override("outline_size", 2)
 	top.add_child(turn_lbl)
 
 	var max_speed: float = g.get_max_allowed_speed()
@@ -365,9 +380,16 @@ func show_battle() -> void:
 			return
 		g._cycle_speed(max_speed)
 
-	var speed_btn := g._button(speed_label, on_cycle_speed, Color("142226") if not speed_unlocked else Color("1a3a42"), Vector2(38, 28))
+	var speed_bg := Color("142226") if not speed_unlocked else Color("1a3a42")
+	var speed_btn := g._button(speed_label, on_cycle_speed, speed_bg, Vector2(44, 44))
 	speed_btn.name = "SpeedToggle"
 	speed_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	speed_btn.add_theme_font_size_override("font_size", 11)
+	for st_name in ["normal", "hover", "pressed"]:
+		var sp_st := g._button_style(speed_bg, 10, Color.TRANSPARENT, st_name)
+		sp_st.content_margin_left = 4
+		sp_st.content_margin_right = 4
+		speed_btn.add_theme_stylebox_override(st_name, sp_st)
 	var speed_color: Color = g.JADE
 	if not speed_unlocked:
 		speed_color = g.MUTED
@@ -399,25 +421,49 @@ func show_battle() -> void:
 		if auto_btn != null and is_instance_valid(auto_btn):
 			auto_btn.text = g.t("ui.auto_battle_active") if g.auto_battle_active else g.t("ui.auto_battle")
 			var btn_color := Color("205944") if g.auto_battle_active else Color("1a3a42")
-			auto_btn.add_theme_stylebox_override("normal", g._panel(btn_color, 10, g.GOLD if g.auto_battle_active else Color("1c333a")))
-			auto_btn.add_theme_stylebox_override("hover", g._panel(btn_color.lightened(0.1), 10, g.JADE))
-			auto_btn.add_theme_stylebox_override("pressed", g._panel(btn_color.darkened(0.12), 10, g.EMBER))
+			var a_norm := g._panel(btn_color, 10, g.GOLD if g.auto_battle_active else Color("1c333a"))
+			a_norm.content_margin_left = 4; a_norm.content_margin_right = 4
+			var a_hov := g._panel(btn_color.lightened(0.1), 10, g.JADE)
+			a_hov.content_margin_left = 4; a_hov.content_margin_right = 4
+			var a_prs := g._panel(btn_color.darkened(0.12), 10, g.EMBER)
+			a_prs.content_margin_left = 4; a_prs.content_margin_right = 4
+			auto_btn.add_theme_stylebox_override("normal", a_norm)
+			auto_btn.add_theme_stylebox_override("hover", a_hov)
+			auto_btn.add_theme_stylebox_override("pressed", a_prs)
 		if g.auto_battle_active and not g.resolving and g.combat != null and g.combat.state.phase == "player":
 			_maybe_step_auto_battle()
 
 	var auto_bg := Color("142226") if not auto_unlocked else (Color("205944") if g.auto_battle_active else Color("1a3a42"))
-	auto_btn = g._button(auto_label, on_toggle_auto, auto_bg, Vector2(52, 28))
+	auto_btn = g._button(auto_label, on_toggle_auto, auto_bg, Vector2(58, 44))
 	auto_btn.name = "AutoBattleToggle"
 	auto_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	auto_btn.add_theme_font_size_override("font_size", 11)
 	if not auto_unlocked:
 		auto_btn.add_theme_color_override("font_color", g.MUTED)
+		for st_name in ["normal", "hover", "pressed"]:
+			var au_st := g._button_style(auto_bg, 10, Color.TRANSPARENT, st_name)
+			au_st.content_margin_left = 4
+			au_st.content_margin_right = 4
+			auto_btn.add_theme_stylebox_override(st_name, au_st)
 	elif g.auto_battle_active:
-		auto_btn.add_theme_stylebox_override("normal", g._panel(Color("205944"), 10, g.GOLD))
-		auto_btn.add_theme_stylebox_override("hover", g._panel(Color("205944").lightened(0.1), 10, g.JADE))
-		auto_btn.add_theme_stylebox_override("pressed", g._panel(Color("205944").darkened(0.12), 10, g.EMBER))
+		var a_norm := g._panel(Color("205944"), 10, g.GOLD)
+		a_norm.content_margin_left = 4; a_norm.content_margin_right = 4
+		var a_hov := g._panel(Color("205944").lightened(0.1), 10, g.JADE)
+		a_hov.content_margin_left = 4; a_hov.content_margin_right = 4
+		var a_prs := g._panel(Color("205944").darkened(0.12), 10, g.EMBER)
+		a_prs.content_margin_left = 4; a_prs.content_margin_right = 4
+		auto_btn.add_theme_stylebox_override("normal", a_norm)
+		auto_btn.add_theme_stylebox_override("hover", a_hov)
+		auto_btn.add_theme_stylebox_override("pressed", a_prs)
+	else:
+		for st_name in ["normal", "hover", "pressed"]:
+			var au_st := g._button_style(auto_bg, 10, Color.TRANSPARENT, st_name)
+			au_st.content_margin_left = 4
+			au_st.content_margin_right = 4
+			auto_btn.add_theme_stylebox_override(st_name, au_st)
 	top.add_child(auto_btn)
 
-	var leave_size := Vector2(32, 28)
+	var leave_size := Vector2(44, 44)
 	var leave_btn := g._button("", _prompt_leave_battle, Color("17363e"), leave_size)
 	leave_btn.name = "LeaveBattleBtn"
 	leave_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -431,7 +477,7 @@ func show_battle() -> void:
 	leave_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	leave_btn.add_child(leave_icon)
 	top.add_child(leave_btn)
-	page.add_child(top)
+	page.add_child(top_panel)
 
 	var top_sub := HBoxContainer.new()
 	top_sub.custom_minimum_size.y = 22
@@ -1158,10 +1204,31 @@ func _enemy_view(index: int, depth_t := 0.0) -> Control:
 		name_prefix = "✦ "
 		name_color = Color("ff5577")
 	var content_y: float = 26.0 + spr_size.y + 4.0
-	var name_lbl := g._label(name_prefix + g._enemy_name(enemy), 10, name_color, HORIZONTAL_ALIGNMENT_CENTER)
-	name_lbl.position = Vector2(0, content_y)
-	name_lbl.size = Vector2(u_width, 18.0)
-	unit.add_child(name_lbl)
+	var name_plate := PanelContainer.new()
+	name_plate.name = "EnemyNameplate"
+	var np_style := g._panel(Color("09171d", 0.86), 6, Color("1f3b44", 0.65))
+	np_style.content_margin_left = 6
+	np_style.content_margin_right = 6
+	np_style.content_margin_top = 1
+	np_style.content_margin_bottom = 1
+	name_plate.add_theme_stylebox_override("panel", np_style)
+	name_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var enemy_display_name: String = name_prefix + g._enemy_name(enemy)
+	var name_fs: int = 10
+	if g.font_cjk:
+		while name_fs > 8 and g.font_cjk.get_string_size(enemy_display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, name_fs).x > u_width - 14.0:
+			name_fs -= 1
+	var name_lbl := g._label(enemy_display_name, name_fs, name_color, HORIZONTAL_ALIGNMENT_CENTER)
+	name_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
+	name_lbl.add_theme_constant_override("outline_size", 2)
+	name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	name_plate.add_child(name_lbl)
+	var np_min: Vector2 = name_plate.get_combined_minimum_size()
+	var np_w: float = clampf(np_min.x, 56.0, u_width)
+	name_plate.size = Vector2(np_w, maxf(np_min.y, 17.0))
+	name_plate.position = Vector2((u_width - np_w) / 2.0, content_y)
+	unit.add_child(name_plate)
 
 	var hp_bar_w := u_width - 12.0
 	var hp_bar := g._stat_bar(hp_bar_w, 16.0, int(enemy.health), int(enemy.max_health), Color(enemy.get("tint", "83e4c1")), "%d/%d" % [enemy.health, enemy.max_health], 9)
@@ -1241,10 +1308,10 @@ func _build_player_stage() -> Control:
 	var can_fam_ult: bool = (fam_qi >= 100)
 	fam_btn.text = "🦊" if not can_fam_ult else "🦊⚡"
 	fam_btn.tooltip_text = g.t("ui.familiar_ultimate_ready") if can_fam_ult else g.tf("ui.familiar_ult_charge_tooltip", fam_qi)
-	fam_btn.custom_minimum_size = Vector2(34.0, 34.0)
+	fam_btn.custom_minimum_size = Vector2(44.0, 44.0)
 	fam_btn.size = fam_btn.custom_minimum_size
-	fam_btn.position = Vector2(player_x + 58.0, 48.0)
-	var fam_style := g._panel(Color("1e3a40") if can_fam_ult else Color("141e24"), 17, Color("5ffbe2") if can_fam_ult else Color("2a4450"))
+	fam_btn.position = Vector2(138.0, 44.0)
+	var fam_style := g._panel(Color("1e3a40") if can_fam_ult else Color("141e24"), 22, Color("5ffbe2") if can_fam_ult else Color("2a4450"))
 	fam_btn.add_theme_stylebox_override("normal", fam_style)
 	fam_btn.add_theme_stylebox_override("hover", fam_style)
 	fam_btn.add_theme_stylebox_override("pressed", fam_style)
@@ -1255,20 +1322,27 @@ func _build_player_stage() -> Control:
 				g._toast(g.t("ui.familiar_ultimate_ready"), g.GOLD)
 				g._haptic("heavy")
 				g.show_battle()
+		else:
+			g._toast(g.tf("ui.familiar_ult_charge_tooltip", fam_qi), g.JADE)
+			g.play_sfx("button")
+			g._haptic("tap")
 	)
 	stage.add_child(fam_btn)
 
 	# Battle Consumable Pouch (战局丹药灵囊 - Balatro & 月圆之夜对标)
 	var pills_inv: Dictionary = g.profile.get("alchemy_pills", {})
 	var available_pill_types: Array = []
+	var total_pills: int = 0
 	for pk in SpiritContent.ALCHEMY_RECIPES:
-		if int(pills_inv.get(pk, 0)) > 0:
+		var pk_cnt: int = int(pills_inv.get(pk, 0))
+		if pk_cnt > 0:
 			available_pill_types.append(pk)
+			total_pills += pk_cnt
 
-	var pouch_holder := HBoxContainer.new()
+	var pouch_holder := VBoxContainer.new()
 	pouch_holder.name = "CombatPouchHolder"
 	pouch_holder.add_theme_constant_override("separation", 6)
-	pouch_holder.position = Vector2(player_x - 98.0, 48.0)
+	pouch_holder.position = Vector2(4.0, 10.0)
 	stage.add_child(pouch_holder)
 
 	var pill_used: bool = bool(g.combat.state.get("pill_used_this_combat", false)) if g.combat else false
@@ -1277,40 +1351,49 @@ func _build_player_stage() -> Control:
 	pill_btn.name = "CombatPillBtn"
 	pill_btn.text = "💊" if not pill_used else "💊✕"
 	pill_btn.tooltip_text = g.t("ui.pill_quick_use")
-	pill_btn.custom_minimum_size = Vector2(34.0, 34.0)
+	pill_btn.custom_minimum_size = Vector2(44.0, 44.0)
 	pill_btn.size = pill_btn.custom_minimum_size
-	var p_style := g._panel(Color("1e3a2f") if not pill_used else Color("141a18"), 17, Color("34d399") if not pill_used else Color("243e34"))
+	var p_style := g._panel(Color("1e3a2f") if not pill_used else Color("141a18"), 22, Color("34d399") if not pill_used else Color("243e34"))
 	pill_btn.add_theme_stylebox_override("normal", p_style)
 	pill_btn.add_theme_stylebox_override("hover", p_style)
 	pill_btn.add_theme_stylebox_override("pressed", p_style)
 	pill_btn.disabled = pill_used or available_pill_types.is_empty()
 	pill_btn.pressed.connect(_show_combat_pill_modal)
+	if total_pills > 0:
+		var cnt_badge := g._label(str(total_pills), 9, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+		cnt_badge.name = "PillCountBadge"
+		cnt_badge.position = Vector2(24.0, 27.0)
+		cnt_badge.size = Vector2(18.0, 14.0)
+		cnt_badge.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
+		cnt_badge.add_theme_constant_override("outline_size", 2)
+		cnt_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pill_btn.add_child(cnt_badge)
 	pouch_holder.add_child(pill_btn)
 
-	# Slot 2: Pouch Talisman / Quick Recovery Slot (快捷服用首选丹药)
+	# Slot 2: Pouch Talisman / Quick Recovery Slot (快捷服用首选丹药，附确认弹窗)
 	if not available_pill_types.is_empty():
 		var quick_pk: String = str(available_pill_types[0])
+		var quick_cnt: int = int(pills_inv.get(quick_pk, 0))
 		var quick_recipe: Dictionary = SpiritContent.ALCHEMY_RECIPES.get(quick_pk, {})
 		var quick_btn := Button.new()
 		quick_btn.name = "CombatQuickPouchBtn"
-		quick_btn.text = "⚡" if not pill_used else "🔒"
+		quick_btn.text = ("⚡x%d" % quick_cnt) if not pill_used else "🔒"
 		var quick_name: String = str(quick_recipe.get("name_en" if g.lang == "en" else "name_zh", quick_pk))
-		quick_btn.tooltip_text = g.tf("ui.pill_quick_tooltip_fmt", [quick_name, int(pills_inv.get(quick_pk, 0))])
-		quick_btn.custom_minimum_size = Vector2(28.0, 28.0)
+		quick_btn.tooltip_text = g.tf("ui.pill_quick_tooltip_fmt", [quick_name, quick_cnt])
+		quick_btn.custom_minimum_size = Vector2(44.0, 44.0)
 		quick_btn.size = quick_btn.custom_minimum_size
-		quick_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var q_style := g._panel(Color("132d2a"), 14, Color("5eead4") if not pill_used else Color("1e3b37"))
+		if g.font_cjk: quick_btn.add_theme_font_override("font", g.font_cjk)
+		quick_btn.add_theme_font_size_override("font_size", 10)
+		quick_btn.add_theme_color_override("font_color", g.TEXT)
+		var q_style := g._panel(Color("132d2a"), 22, Color("5eead4") if not pill_used else Color("1e3b37"))
+		q_style.content_margin_left = 2; q_style.content_margin_right = 2
 		quick_btn.add_theme_stylebox_override("normal", q_style)
 		quick_btn.add_theme_stylebox_override("hover", q_style)
 		quick_btn.add_theme_stylebox_override("pressed", q_style)
 		quick_btn.disabled = pill_used
 		quick_btn.pressed.connect(func():
-			if not pill_used and g.combat and g.combat.use_alchemy_pill(quick_pk):
-				SpiritSave.consume_pill(g.profile, quick_pk)
-				g._toast(g.tf("ui.pill_used_fmt", quick_name), g.GOLD)
-				g.play_sfx("card_play")
-				g._haptic("heavy")
-				show_battle()
+			if not pill_used and g.combat:
+				_show_combat_quick_pill_confirm_modal(quick_pk)
 		)
 		pouch_holder.add_child(quick_btn)
 
@@ -1475,7 +1558,7 @@ func _build_player_stage() -> Control:
 
 	var max_hp: int = int(g.combat.state.player.get("max_health", 60))
 	var hp_bar_w := 148.0
-	var hp_bar := g._stat_bar(hp_bar_w, 18.0, int(g.combat.state.player.health), max_hp, g.EMBER, "%s  ♥ %d/%d" % [g.t("ui.spirit_name"), g.combat.state.player.health, max_hp], 10)
+	var hp_bar := g._stat_bar(hp_bar_w, 18.0, int(g.combat.state.player.health), max_hp, Color("b83a24"), "%s  ♥ %d/%d" % [g.t("ui.spirit_name"), g.combat.state.player.health, max_hp], 10)
 	hp_bar.position = Vector2(player_x - hp_bar_w / 2.0, 106.0)
 	stage.add_child(hp_bar)
 
@@ -5867,6 +5950,76 @@ func _show_combat_pill_modal() -> void:
 func _clear_combat_pill_modal() -> void:
 	if g.overlay == null: return
 	var old := g.overlay.get_node_or_null("CombatPillModal")
+	if old and is_instance_valid(old):
+		if old.get_parent(): old.get_parent().remove_child(old)
+		old.queue_free()
+
+func _show_combat_quick_pill_confirm_modal(pill_id: String) -> void:
+	if g.overlay == null or g.combat == null: return
+	_clear_combat_quick_pill_confirm_modal()
+	var pills_inv: Dictionary = g.profile.get("alchemy_pills", {})
+	var count: int = int(pills_inv.get(pill_id, 0))
+	if count <= 0: return
+	var recipe: Dictionary = SpiritContent.ALCHEMY_RECIPES.get(pill_id, {})
+	var r_name: String = str(recipe.get("name_en" if g.lang == "en" else "name_zh", pill_id))
+	var r_desc: String = str(recipe.get("desc_en" if g.lang == "en" else "desc_zh", ""))
+
+	var modal := g._modal_dialog("CombatQuickPillConfirmModal", _clear_combat_quick_pill_confirm_modal)
+
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	modal.add_child(center)
+
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(300, 0)
+	panel.add_theme_stylebox_override("panel", g._panel(Color("0f241d"), 14, Color("10b981")))
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	center.add_child(panel)
+
+	var pad := MarginContainer.new()
+	for s in ["left", "right", "top", "bottom"]: pad.add_theme_constant_override("margin_%s" % s, 14)
+	panel.add_child(pad)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 10)
+	pad.add_child(vbox)
+
+	vbox.add_child(g._label(g.t("ui.pill_quick_confirm_title"), 15, Color("a7f3d0"), HORIZONTAL_ALIGNMENT_CENTER))
+	vbox.add_child(g._label(r_name, 14, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER))
+	var desc_lbl := g._label(r_desc, 11, g.TEXT, HORIZONTAL_ALIGNMENT_CENTER, true)
+	desc_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vbox.add_child(desc_lbl)
+	var stock_lbl := g._label(g.tf("ui.pill_quick_confirm_stock_fmt", count), 11, g.JADE, HORIZONTAL_ALIGNMENT_CENTER, true)
+	stock_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vbox.add_child(stock_lbl)
+
+	var btn_row := HBoxContainer.new()
+	btn_row.add_theme_constant_override("separation", 10)
+	var cancel_btn := g._button(g.t("ui.cancel"), _clear_combat_quick_pill_confirm_modal, Color("334155"), Vector2(0, 44))
+	cancel_btn.name = "CombatQuickPillCancelBtn"
+	cancel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_row.add_child(cancel_btn)
+
+	var confirm_btn := g._button(g.t("ui.pill_quick_confirm_btn"), func():
+		if g.combat and g.combat.use_alchemy_pill(pill_id):
+			SpiritSave.consume_pill(g.profile, pill_id)
+			g._toast(g.tf("ui.pill_used_fmt", r_name), g.GOLD)
+			g.play_sfx("card_play")
+			g._haptic("heavy")
+			_clear_combat_quick_pill_confirm_modal()
+			show_battle()
+		else:
+			_clear_combat_quick_pill_confirm_modal()
+	, Color("059669"), Vector2(0, 44))
+	confirm_btn.name = "CombatQuickPillConfirmBtn"
+	confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_row.add_child(confirm_btn)
+	vbox.add_child(btn_row)
+
+func _clear_combat_quick_pill_confirm_modal() -> void:
+	if g.overlay == null: return
+	var old := g.overlay.get_node_or_null("CombatQuickPillConfirmModal")
 	if old and is_instance_valid(old):
 		if old.get_parent(): old.get_parent().remove_child(old)
 		old.queue_free()

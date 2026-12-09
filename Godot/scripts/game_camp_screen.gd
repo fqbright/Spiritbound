@@ -1644,7 +1644,7 @@ func _astral_roots_section() -> Control:
 			SpiritSave.write(g.profile)
 			g._toast("✦ " + g.t("ui.astral_root_%s" % r_k) + " Lv.%d ✦" % g.profile.astral_roots[r_k], r_col)
 			show_camp()
-		var att_btn := g._button("+", on_attune, Color("142730"), Vector2(0, 20))
+		var att_btn := g._button("+", on_attune, Color("142730"), Vector2(0, 44))
 		att_btn.name = "AttuneBtn_%s" % r_k
 		att_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		rc_box.add_child(att_btn)
@@ -3500,8 +3500,6 @@ func show_season_pass() -> void:
 	top_info.add_child(g._label(g.tf("ui.season_pass_level_fmt", current_lvl), 14, g.GOLD))
 	var xp_in_level: int = xp % 200 if current_lvl < 20 else 200
 	top_info.add_child(g._label(g.tf("ui.season_pass_xp_fmt", [xp_in_level, 200]), 10, g.JADE))
-	if not is_premium:
-		top_info.add_child(g._label(g.t("ui.season_pass_premium_hint"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
 	var claim_all_btn := g._button(g.t("ui.season_pass_claim_all"), _claim_all_season_pass, g.EMBER, Vector2(100, 36))
 	claim_all_btn.name = "SeasonPassClaimAllBtn"
@@ -3512,33 +3510,50 @@ func show_season_pass() -> void:
 
 	# Purchase gate (Docs/LAUNCH_READINESS.md Section 2). Shown only while the premium track is
 	# locked; both buttons route through PurchaseService, the one place allowed to unlock it.
-	# Restore is not optional — Apple checks for it on any app with non-consumable purchases.
+	# Following SpiritRate.is_available() (Docs/STORE_SUBMISSION.md §5), live Buy/Restore buttons
+	# are only rendered when a platform billing provider is wired so review never hits a dead button.
 	if not is_premium:
 		var shop_card := PanelContainer.new()
 		var sstyle := g._panel(Color("0d1e24"), 12, g.GOLD)
 		sstyle.content_margin_left = 12; sstyle.content_margin_right = 12
-		sstyle.content_margin_top = 8; sstyle.content_margin_bottom = 8
+		sstyle.content_margin_top = 10; sstyle.content_margin_bottom = 10
 		shop_card.add_theme_stylebox_override("panel", sstyle)
-		var shop_row := HBoxContainer.new()
-		shop_row.add_theme_constant_override("separation", 10)
-		shop_card.add_child(shop_row)
+
+		var shop_col := VBoxContainer.new()
+		shop_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		shop_col.add_theme_constant_override("separation", 8)
+		shop_card.add_child(shop_col)
 
 		var info2 := VBoxContainer.new()
 		info2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		info2.add_theme_constant_override("separation", 2)
-		info2.add_child(g._label(g.t("ui.season_pass_premium"), 12, g.GOLD))
-		info2.add_child(g._label(g.t("ui.season_pass_premium_hint"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
-		shop_row.add_child(info2)
+		info2.add_theme_constant_override("separation", 4)
+		info2.add_child(g._label(g.t("ui.season_pass_premium"), 13, g.GOLD))
+		var hint_lbl := g._label(g.t("ui.season_pass_premium_hint"), 11, g.TEXT, HORIZONTAL_ALIGNMENT_LEFT, true)
+		hint_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info2.add_child(hint_lbl)
+		shop_col.add_child(info2)
 
-		var buy_btn := g._button(g.t("ui.season_pass_buy"), _buy_season_pass, Color("9e6b28"), Vector2(110, 36))
-		buy_btn.name = "SeasonPassBuyBtn"
-		buy_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		shop_row.add_child(buy_btn)
+		if PurchaseService.provider_available():
+			var action_row := HBoxContainer.new()
+			action_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			action_row.add_theme_constant_override("separation", 8)
 
-		var restore_btn := g._button(g.t("ui.season_pass_restore"), _restore_season_pass, g.PANEL, Vector2(84, 36))
-		restore_btn.name = "SeasonPassRestoreBtn"
-		restore_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		shop_row.add_child(restore_btn)
+			var buy_btn := g._button(g.t("ui.season_pass_buy"), _buy_season_pass, Color("9e6b28"), Vector2(0, 44))
+			buy_btn.name = "SeasonPassBuyBtn"
+			buy_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			action_row.add_child(buy_btn)
+
+			var restore_btn := g._button(g.t("ui.season_pass_restore"), _restore_season_pass, g.PANEL, Vector2(0, 44))
+			restore_btn.name = "SeasonPassRestoreBtn"
+			restore_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			action_row.add_child(restore_btn)
+
+			shop_col.add_child(action_row)
+		else:
+			var notice_lbl := g._label(g.t("ui.season_pass_store_unavailable_notice"), 11, g.JADE, HORIZONTAL_ALIGNMENT_LEFT, true)
+			notice_lbl.name = "SeasonPassStoreUnavailableNotice"
+			notice_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			shop_col.add_child(notice_lbl)
 
 		page.add_child(shop_card)
 
@@ -5048,18 +5063,18 @@ func _spiritual_roots_section() -> Control:
 				var succ_msg: String = ("灵根淬炼成功！%s提升至 %d" % [elem_name, val + 1]) if g.lang != "en" else ("Spiritual Root refined! %s increased to %d" % [elem_name, val + 1])
 				g._toast(succ_msg, g.GOLD)
 				g.show_camp()
-		, btn_bg, Vector2(0, 28))
+		, btn_bg, Vector2(0, 44))
 		b.name = "RootBtn_%s" % elem
 		b.tooltip_text = "%s\n%s" % [elem_name, str(elem_perk.get("desc_zh" if g.lang != "en" else "desc_en", ""))]
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size", 9)
+		b.add_theme_font_size_override("font_size", 10)
 		var border_col: Color = elem_borders.get(elem, g.GOLD) if pts > 0 else Color("2a3d42")
 		for st_name in ["normal", "hover", "pressed"]:
 			var b_style := g._button_style(btn_bg, 6, border_col, st_name)
 			b_style.content_margin_left = 3
 			b_style.content_margin_right = 3
-			b_style.content_margin_top = 2
-			b_style.content_margin_bottom = 2
+			b_style.content_margin_top = 4
+			b_style.content_margin_bottom = 4
 			b.add_theme_stylebox_override(st_name, b_style)
 		row.add_child(b)
 	vbox.add_child(row)

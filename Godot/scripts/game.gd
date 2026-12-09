@@ -1455,7 +1455,7 @@ func _stat_bar(bar_width: float, bar_height: float, value: int, max_value: int, 
 		var lbl := _label(text, font_size, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 		lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
+		lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
 		lbl.add_theme_constant_override("outline_size", 3)
 		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bar.add_child(lbl)
@@ -2245,7 +2245,7 @@ func _header(title: String, subtitle: String, back := Callable(), currencies: Ar
 		logo.texture = logo_tex
 		logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		logo.custom_minimum_size = Vector2(168.0, 52.0)
+		logo.custom_minimum_size = Vector2(148.0, 48.0)
 		logo.size = logo.custom_minimum_size
 		logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		logo_stack.add_child(logo)
@@ -2264,7 +2264,9 @@ func _header(title: String, subtitle: String, back := Callable(), currencies: Ar
 		left_box.add_child(logo_stack)
 	else:
 		if back.is_valid():
-			var back_btn := _button("‹", back, Color("17363e"), Vector2(34, 34))
+			var back_btn := _button("‹", back, Color("17363e"), Vector2(44, 44))
+			back_btn.name = "HeaderBackBtn"
+			back_btn.add_theme_font_size_override("font_size", 20)
 			back_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			left_box.add_child(back_btn)
 
@@ -3559,12 +3561,13 @@ func show_settings() -> void:
 	legal_box.add_theme_constant_override("separation", 6)
 	legal_box.add_child(_label(t("ui.legal_links"), 12, GOLD))
 
-	var restore_btn := _button(t("ui.restore_purchases"), func():
-		PurchaseService.restore_purchases_flow(self)
-	, Color("1f3d35"), Vector2(0, 36))
-	restore_btn.name = "RestorePurchasesBtn"
-	restore_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	legal_box.add_child(restore_btn)
+	if PurchaseService.provider_available() or SpiritSave.is_cloud_linked(profile):
+		var restore_btn := _button(t("ui.restore_purchases"), func():
+			PurchaseService.restore_purchases_flow(self)
+		, Color("1f3d35"), Vector2(0, 44))
+		restore_btn.name = "RestorePurchasesBtn"
+		restore_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		legal_box.add_child(restore_btn)
 
 	var legal_row := HBoxContainer.new()
 	legal_row.add_theme_constant_override("separation", 8)
@@ -4868,19 +4871,21 @@ func _build_victory_recap_card(stats: Dictionary) -> Control:
 	vstack.add_theme_constant_override("separation", 3)
 	pad.add_child(vstack)
 
-	var turns: int = maxi(1, int(stats.get("turns_taken", 1)))
+	var raw_turns: int = int(stats.get("turns_taken", 0))
+	var turns: int = maxi(1, raw_turns)
+	var direct_dmg: int = int(stats.get("direct_damage", stats.get("damage_dealt", 0)))
+	var dot_dmg: int = int(stats.get("dot_damage", 0))
+	var cards_played: int = int(stats.get("cards_played", 0))
+	var is_synthetic: bool = raw_turns <= 0 or ((direct_dmg + dot_dmg) <= 0 and cards_played <= 0)
 	var p_hp: int = int(profile.get("health", 60))
-	var rank_str := "天阶 S" if lang != "en" else "Rank S"
-	var rank_col := Color("ffd700")
-	if turns <= 4 and p_hp >= 45:
+	var rank_str := "中品 · 玄阶 B" if lang != "en" else "Rank B"
+	var rank_col := Color("a7f3d0")
+	if not is_synthetic and turns <= 4 and p_hp >= 45:
 		rank_str = "极境 · 天阶 S" if lang != "en" else "Rank S"
 		rank_col = Color("ffd700")
-	elif turns <= 8 and p_hp >= 25:
+	elif not is_synthetic and turns <= 8 and p_hp >= 25:
 		rank_str = "上品 · 地阶 A" if lang != "en" else "Rank A"
 		rank_col = Color("67e8f9")
-	else:
-		rank_str = "中品 · 玄阶 B" if lang != "en" else "Rank B"
-		rank_col = Color("a7f3d0")
 
 	var title_row := HBoxContainer.new()
 	title_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -4892,8 +4897,6 @@ func _build_victory_recap_card(stats: Dictionary) -> Control:
 	var row1 := HBoxContainer.new()
 	row1.alignment = BoxContainer.ALIGNMENT_CENTER
 	row1.add_theme_constant_override("separation", 12)
-	var direct_dmg: int = int(stats.get("direct_damage", stats.get("damage_dealt", 0)))
-	var dot_dmg: int = int(stats.get("dot_damage", 0))
 	var blocked_dmg: int = int(stats.get("shield_blocked", 0))
 	row1.add_child(_label(tf("ui.recap_direct_dmg", direct_dmg), 9, Color("ff8a8a")))
 	row1.add_child(_label(tf("ui.recap_dot_dmg", dot_dmg), 9, Color("ffa94d")))
