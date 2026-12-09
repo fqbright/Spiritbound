@@ -130,10 +130,16 @@ func test_combat_action_bar_all_buttons_never_overflow():
 		assert_not_null(leak_badge, "[%s] PassTurnLeakBadge present" % lang)
 		assert_not_null(undo_btn, "[%s] CombatUndoBtn present" % lang)
 
-		# Verify localized ult button text is concise and not printing raw key
-		assert_ne(ult_btn.text, "ui.cast_ultimate", "[%s] Ultimate text must be localized" % lang)
-		assert_true(ult_btn.text == "⚡神通" or ult_btn.text == "⚡Ult",
-			"[%s] Ultimate button has concise label: got '%s'" % [lang, ult_btn.text])
+		# Verify localized ult button label + vector QiBoltIcon (no raw ⚡ emoji)
+		var ult_lbl: Label = ult_btn.find_child("UltimateQiLabel", true, false) as Label
+		var ult_icon: GameIcon = ult_btn.find_child("QiBoltIcon", true, false) as GameIcon
+		assert_not_null(ult_lbl, "[%s] UltimateQiLabel present inside UltimateQiMeter" % lang)
+		assert_not_null(ult_icon, "[%s] QiBoltIcon present inside UltimateQiMeter" % lang)
+		assert_eq(ult_btn.text, "", "[%s] UltimateQiMeter uses child label/icon instead of raw button text" % lang)
+		if ult_lbl != null:
+			assert_ne(ult_lbl.text, "ui.cast_ultimate", "[%s] Ultimate text must be localized" % lang)
+			assert_true(ult_lbl.text == "神通" or ult_lbl.text == "Ult",
+				"[%s] Ultimate button has concise emoji-free label: got '%s'" % [lang, ult_lbl.text])
 
 		# Verify action bar (HBoxContainer status) total minimum width fits inside 366px
 		var status_row: HBoxContainer = pass_btn.get_parent() as HBoxContainer

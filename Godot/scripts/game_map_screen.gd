@@ -339,11 +339,16 @@ func show_map() -> void:
 	quest_icon.modulate = Color.WHITE if quest_unlocked else Color(0.55, 0.55, 0.55, 0.65)
 	btn_quests.add_child(quest_icon)
 	if not quest_unlocked:
-		var q_lock := g._label("🔒", 10, g.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+		var q_lock := Panel.new()
 		q_lock.name = "LockBadge"
-		q_lock.position = Vector2(btn_size.x - 16.0, btn_size.y - 16.0)
+		q_lock.custom_minimum_size = Vector2(14.0, 14.0)
 		q_lock.size = Vector2(14.0, 14.0)
+		q_lock.position = Vector2(btn_size.x - 15.0, btn_size.y - 15.0)
 		q_lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		q_lock.add_theme_stylebox_override("panel", g._panel(Color(0.05, 0.11, 0.14, 0.92), 7, Color(0.62, 0.78, 0.82, 0.75)))
+		var q_lock_ic := g._lock_icon(10.0, Color("d4e6ea"))
+		q_lock_ic.position = Vector2(2.0, 2.0)
+		q_lock.add_child(q_lock_ic)
 		btn_quests.add_child(q_lock)
 	if _has_claimable_quest(): _add_notification_dot(btn_quests, btn_size)
 
@@ -369,11 +374,16 @@ func show_map() -> void:
 	camp_icon.modulate = Color.WHITE if camp_unlocked else Color(0.55, 0.55, 0.55, 0.65)
 	btn_camp.add_child(camp_icon)
 	if not camp_unlocked:
-		var c_lock := g._label("🔒", 10, g.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+		var c_lock := Panel.new()
 		c_lock.name = "LockBadge"
-		c_lock.position = Vector2(btn_size.x - 16.0, btn_size.y - 16.0)
+		c_lock.custom_minimum_size = Vector2(14.0, 14.0)
 		c_lock.size = Vector2(14.0, 14.0)
+		c_lock.position = Vector2(btn_size.x - 15.0, btn_size.y - 15.0)
 		c_lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		c_lock.add_theme_stylebox_override("panel", g._panel(Color(0.05, 0.11, 0.14, 0.92), 7, Color(0.62, 0.78, 0.82, 0.75)))
+		var c_lock_ic := g._lock_icon(10.0, Color("d4e6ea"))
+		c_lock_ic.position = Vector2(2.0, 2.0)
+		c_lock.add_child(c_lock_ic)
 		btn_camp.add_child(c_lock)
 	if _has_claimable_camp_reward(): _add_notification_dot(btn_camp, btn_size)
 
@@ -540,7 +550,7 @@ func show_map() -> void:
 			btn.text = "\n" + g.t(item[1])
 			btn.add_theme_color_override("font_color", g.GOLD)
 		else:
-			btn.text = "🔒\n" + g.t(item[1])
+			btn.text = "\n" + g.t(item[1])
 			btn.add_theme_color_override("font_color", Color(0.65, 0.65, 0.65, 0.7))
 		var s := StyleBoxEmpty.new()
 		var h := StyleBoxFlat.new(); h.bg_color = Color(1,1,1,0.05); h.corner_radius_bottom_left = 26 if i==0 else 0; h.corner_radius_top_left = 26 if i==0 else 0; h.corner_radius_bottom_right = 26 if i==items.size()-1 else 0; h.corner_radius_top_right = 26 if i==items.size()-1 else 0
@@ -553,7 +563,7 @@ func show_map() -> void:
 			if is_unlocked or str(item[0]) == "nav_trial":
 				click_action.call()
 			else:
-				g._toast("🔒 " + g.t(lock_key), g.MUTED)
+				g._toast(g.t(lock_key), g.MUTED)
 		)
 
 		var icon := TextureRect.new()
@@ -570,6 +580,12 @@ func show_map() -> void:
 		if not is_unlocked:
 			icon.modulate = Color(0.4, 0.4, 0.4, 0.5)
 		btn.add_child(icon)
+		if not is_unlocked:
+			var lock_ic := g._lock_icon(12.0, Color("c4d6d9"))
+			lock_ic.anchor_left = 0.5; lock_ic.anchor_right = 0.5
+			lock_ic.offset_left = 4.0; lock_ic.offset_right = 16.0
+			lock_ic.offset_top = 4.0; lock_ic.offset_bottom = 16.0
+			btn.add_child(lock_ic)
 
 		# The deck slot gets the same "something to check in here" red dot whenever the
 		# player owns a card copy that isn't in their current deck — cards obtained from a
@@ -1266,7 +1282,7 @@ func _add_stage_pin(index: int) -> void:
 	pin.add_child(pin_stack)
 	if locked:
 		pin_stack.alignment = BoxContainer.ALIGNMENT_CENTER
-		pin_stack.add_child(g._label("🔒", 12, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
+		pin_stack.add_child(g._lock_icon(16.0, Color("c8d8dc")))
 	else:
 		# The number/rank labels sit in a small solid strip at the bottom of the badge — the
 		# painted art behind them is busy enough that plain shadowed text (which is all this

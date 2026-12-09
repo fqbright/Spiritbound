@@ -215,353 +215,53 @@ EOF
     fi
 fi
 
-# Patch dummy.swift with native Sign in with Apple & OAuth URL interceptor
+# Verify canonical Swift bridge source exists before patching
+BRIDGE_SWIFT="$REPO_DIR/scripts/ios_native_bridge.swift"
+if [ ! -f "$BRIDGE_SWIFT" ]; then
+    echo -e "${RED}✗ Missing canonical iOS bridge source: $BRIDGE_SWIFT${NC}"
+    exit 1
+fi
+
+# Patch dummy.swift with canonical native bridge (idempotent marker injection)
 DUMMY_SWIFT="$BUILD_DIR/Spiritbound/dummy.swift"
 if [ "$DRY_RUN" = false ] && [ -f "$DUMMY_SWIFT" ]; then
-    if ! grep -q "AppleAuthBridge" "$DUMMY_SWIFT"; then
-        cat << 'EOF' >> "$DUMMY_SWIFT"
+    python3 - "$DUMMY_SWIFT" "$BRIDGE_SWIFT" << 'PYEOF'
+import sys
 
-import Foundation
-import UIKit
-import AuthenticationServices
-import GameKit
+dummy_path, bridge_path = sys.argv[1], sys.argv[2]
+BEGIN = "// BEGIN SPIRITBOUND_NATIVE_BRIDGE"
+END = "// END SPIRITBOUND_NATIVE_BRIDGE"
 
-@objc public class TapticBridge: NSObject {
-    public static let shared = TapticBridge()
-    private let lightGen = UIImpactFeedbackGenerator(style: .light)
-    private let mediumGen = UIImpactFeedbackGenerator(style: .medium)
-    private let heavyGen = UIImpactFeedbackGenerator(style: .heavy)
-    private let softGen = UIImpactFeedbackGenerator(style: .soft)
-    private let rigidGen = UIImpactFeedbackGenerator(style: .rigid)
-    private let notifGen = UINotificationFeedbackGenerator()
+with open(dummy_path, "r", encoding="utf-8") as f:
+    src = f.read()
+with open(bridge_path, "r", encoding="utf-8") as f:
+    bridge = f.read().rstrip()
 
-    public func trigger(_ kind: String) {
-        DispatchQueue.main.async {
-            switch kind {
-            case "tap":
-                self.lightGen.prepare()
-                self.lightGen.impactOccurred()
-            case "card_drag":
-                self.softGen.prepare()
-                self.softGen.impactOccurred()
-            case "shield", "hit":
-                self.mediumGen.prepare()
-                self.mediumGen.impactOccurred()
-            case "heavy":
-                self.heavyGen.prepare()
-                self.heavyGen.impactOccurred()
-            case "lethal":
-                self.rigidGen.prepare()
-                self.rigidGen.impactOccurred()
-                self.notifGen.notificationOccurred(.warning)
-            case "success", "victory":
-                self.notifGen.notificationOccurred(.success)
-            case "defeat":
-                self.notifGen.notificationOccurred(.error)
-            default:
-                self.lightGen.impactOccurred()
-            }
-        }
-    }
-}
+marked = f"{BEGIN}\n{bridge}\n{END}\n"
 
-@objc public class GameCenterBridge: NSObject {
-    public static let shared = GameCenterBridge()
-    public var isAuthenticated: Bool = false
+if BEGIN in src and END in src:
+    start_idx = src.index(BEGIN)
+    end_idx = src.index(END, start_idx) + len(END)
+    if end_idx < len(src) and src[end_idx] == "\n":
+        end_idx += 1
+    out = src[:start_idx] + marked + src[end_idx:]
+elif "AppleAuthBridge" in src:
+    cut_idx = -1
+    for needle in ("\nimport Foundation\nimport UIKit", "import Foundation\nimport UIKit", "@objc public class TapticBridge"):
+        idx = src.find(needle)
+        if idx != -1:
+            cut_idx = idx
+            break
+    prefix = src[:cut_idx].rstrip() if cut_idx != -1 else src.rstrip()
+    out = (prefix + "\n\n" if prefix else "") + marked
+else:
+    prefix = src.rstrip()
+    out = (prefix + "\n\n" if prefix else "") + marked
 
-    public func authenticateLocalPlayer() {
-        GKLocalPlayer.local.authenticateHandler = { vc, error in
-            if let vc = vc {
-                if let window = UIApplication.shared.windows.first(where: { $0.isKeyWindow }),
-                   let rootVC = window.rootViewController {
-                    rootVC.present(vc, animated: true)
-                }
-            } else if GKLocalPlayer.local.isAuthenticated {
-                self.isAuthenticated = true
-                let dict: [String: Any] = [
-                    "status": "authenticated",
-                    "player_id": GKLocalPlayer.local.gamePlayerID,
-                    "alias": GKLocalPlayer.local.alias
-                ]
-                AppURLInterceptor.saveResultToAll(dict, filename: "gamecenter_status.json")
-            }
-        }
-    }
-
-    public func submitScore(leaderboardId: String, score: Int) {
-        if #available(iOS 14.0, *) {
-            GKLeaderboard.submitScore(score, context: 0, player: GKLocalPlayer.local, leaderboardIDs: [leaderboardId]) { _ in }
-        }
-    }
-
-    public func reportAchievement(achievementId: String, percentComplete: Double) {
-        let ach = GKAchievement(identifier: achievementId)
-        ach.percentComplete = percentComplete
-        ach.showsCompletionBanner = true
-        GKAchievement.report([ach]) { _ in }
-    }
-}
-
-@objc public class ICloudSyncBridge: NSObject {
-    public static let shared = ICloudSyncBridge()
-
-    public func saveProfileSnapshot(_ jsonStr: String) {
-        NSUbiquitousKeyValueStore.default.set(jsonStr, forKey: "spiritbound_cloud_save")
-        NSUbiquitousKeyValueStore.default.synchronize()
-    }
-
-    public func fetchProfileSnapshot() -> String? {
-        return NSUbiquitousKeyValueStore.default.string(forKey: "spiritbound_cloud_save")
-    }
-}
-
-@objc public class LiveActivityBridge: NSObject {
-    public static let shared = LiveActivityBridge()
-    public func updateActivity(stamina: Int, maxStamina: Int, realm: Int, pagodaFloor: Int) {
-        let payload: [String: Any] = [
-            "stamina": stamina,
-            "max_stamina": maxStamina,
-            "realm": realm,
-            "pagoda": pagodaFloor,
-            "timestamp": Date().timeIntervalSince1970
-        ]
-        AppURLInterceptor.saveResultToAll(payload, filename: "live_activity_status.json")
-    }
-}
-
-@available(iOS 13.0, *)
-@objc public class AppleAuthBridge: NSObject, ASAuthorizationControllerDelegate, ASAuthorizationControllerPresentationContextProviding {
-    @objc public static let shared = AppleAuthBridge()
-
-    @objc public func startSignIn() {
-        DispatchQueue.main.async {
-            let appleIDProvider = ASAuthorizationAppleIDProvider()
-            let request = appleIDProvider.createRequest()
-            request.requestedScopes = [.fullName, .email]
-
-            let authorizationController = ASAuthorizationController(authorizationRequests: [request])
-            authorizationController.delegate = self
-            authorizationController.presentationContextProvider = self
-            authorizationController.performRequests()
-        }
-    }
-
-    public func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
-        if let windowScene = UIApplication.shared.connectedScenes.first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene,
-           let window = windowScene.windows.first(where: { $0.isKeyWindow }) {
-            return window
-        }
-        if let window = UIApplication.shared.windows.first(where: { $0.isKeyWindow }) {
-            return window
-        }
-        return UIWindow()
-    }
-
-    public func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization) {
-        if let appleIDCredential = authorization.credential as? ASAuthorizationAppleIDCredential {
-            let userId = appleIDCredential.user
-            let idTokenData = appleIDCredential.identityToken
-            let idTokenString = idTokenData != nil ? String(data: idTokenData!, encoding: .utf8) ?? "" : ""
-            let email = appleIDCredential.email ?? ""
-            let givenName = appleIDCredential.fullName?.givenName ?? ""
-            let familyName = appleIDCredential.fullName?.familyName ?? ""
-            let displayName = [givenName, familyName].filter { !$0.isEmpty }.joined(separator: " ")
-
-            let dict: [String: Any] = [
-                "status": "success",
-                "user_id": userId,
-                "id_token": idTokenString,
-                "identity_token": idTokenString,
-                "email": email,
-                "display_name": displayName
-            ]
-            saveResult(dict, filename: "auth_apple_result.json")
-        }
-    }
-
-    public func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
-        let dict: [String: Any] = [
-            "status": "error",
-            "error": error.localizedDescription
-        ]
-        AppURLInterceptor.saveResultToAll(dict, filename: "auth_apple_result.json")
-    }
-
-    private func saveResult(_ dict: [String: Any], filename: String) {
-        AppURLInterceptor.saveResultToAll(dict, filename: filename)
-    }
-}
-
-@objc public class AppURLInterceptor: NSObject {
-    public static func getSearchDirectories() -> [URL] {
-        var dirs: [URL] = []
-        if let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first {
-            dirs.append(docs)
-        }
-        if let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
-            dirs.append(appSupport)
-            dirs.append(appSupport.appendingPathComponent("Godot/app_userdata/Spiritbound"))
-            dirs.append(appSupport.appendingPathComponent("Spiritbound"))
-        }
-        return dirs
-    }
-
-    public static func saveResultToAll(_ dict: [String: Any], filename: String) {
-        guard let data = try? JSONSerialization.data(withJSONObject: dict, options: [.prettyPrinted]) else { return }
-        for dir in getSearchDirectories() {
-            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            let fileURL = dir.appendingPathComponent(filename)
-            try? data.write(to: fileURL)
-        }
-    }
-
-    @objc public static func setup() {
-        if let gdtDelegate = NSClassFromString("GDTApplicationDelegate") {
-            swizzleOpenURL(on: gdtDelegate)
-            swizzleSceneOpenURL(on: gdtDelegate)
-        }
-        if let appDelegate = UIApplication.shared.delegate {
-            swizzleOpenURL(on: type(of: appDelegate))
-        }
-        NotificationCenter.default.addObserver(forName: UIScene.willConnectNotification, object: nil, queue: .main) { notif in
-            guard let scene = notif.object as? UIScene, let delegate = scene.delegate else { return }
-            swizzleSceneOpenURL(on: type(of: delegate))
-        }
-    }
-
-    private static func swizzleOpenURL(on cls: AnyClass) {
-        let originalSelector = #selector(UIApplicationDelegate.application(_:open:options:))
-        let swizzledSelector = #selector(appDelegateSwizzled_application(_:open:options:))
-        if let swizzledMethod = class_getInstanceMethod(AppURLInterceptor.self, swizzledSelector) {
-            if let originalMethod = class_getInstanceMethod(cls, originalSelector) {
-                method_exchangeImplementations(originalMethod, swizzledMethod)
-            } else {
-                class_addMethod(cls, originalSelector, method_getImplementation(swizzledMethod), method_getTypeEncoding(swizzledMethod))
-            }
-        }
-    }
-
-    private static func swizzleSceneOpenURL(on cls: AnyClass) {
-        let originalSelector = #selector(UIWindowSceneDelegate.scene(_:openURLContexts:))
-        let swizzledSelector = #selector(sceneSwizzled_openURLContexts(_:openURLContexts:))
-        if let swizzledMethod = class_getInstanceMethod(AppURLInterceptor.self, swizzledSelector) {
-            if let originalMethod = class_getInstanceMethod(cls, originalSelector) {
-                method_exchangeImplementations(originalMethod, swizzledMethod)
-            } else {
-                class_addMethod(cls, originalSelector, method_getImplementation(swizzledMethod), method_getTypeEncoding(swizzledMethod))
-            }
-        }
-    }
-
-    @objc func appDelegateSwizzled_application(_ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
-        AppURLInterceptor.handleIncomingURL(url)
-        return true
-    }
-
-    @available(iOS 13.0, *)
-    @objc func sceneSwizzled_openURLContexts(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
-        for ctx in URLContexts {
-            AppURLInterceptor.handleIncomingURL(ctx.url)
-        }
-    }
-
-    static func handleIncomingURL(_ url: URL) {
-        let urlStr = url.absoluteString
-        if url.scheme == "spiritbound-internal" && url.host == "apple-signin" {
-            if #available(iOS 13.0, *) {
-                AppleAuthBridge.shared.startSignIn()
-            }
-            return
-        }
-        if url.scheme == "spiritbound" {
-            let dict: [String: Any] = ["url": urlStr]
-            saveResultToAll(dict, filename: "oauth_callback_result.json")
-        }
-    }
-}
-
-@_cdecl("StartAppleSignInWatcher")
-public func StartAppleSignInWatcher() {
-    AppURLInterceptor.setup()
-    DispatchQueue.global(qos: .userInteractive).async {
-        while true {
-            for dir in AppURLInterceptor.getSearchDirectories() {
-                let trigger = dir.appendingPathComponent("auth_apple_trigger.json")
-                if FileManager.default.fileExists(atPath: trigger.path) {
-                    try? FileManager.default.removeItem(at: trigger)
-                    DispatchQueue.main.async {
-                        if #available(iOS 13.0, *) {
-                            AppleAuthBridge.shared.startSignIn()
-                        }
-                    }
-                }
-
-                let hapticTrigger = dir.appendingPathComponent("haptic_trigger.json")
-                if FileManager.default.fileExists(atPath: hapticTrigger.path) {
-                    if let data = try? Data(contentsOf: hapticTrigger),
-                       let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                       let kind = json["kind"] as? String {
-                        TapticBridge.shared.trigger(kind)
-                    }
-                    try? FileManager.default.removeItem(at: hapticTrigger)
-                }
-
-                let gcTrigger = dir.appendingPathComponent("gamecenter_trigger.json")
-                if FileManager.default.fileExists(atPath: gcTrigger.path) {
-                    if let data = try? Data(contentsOf: gcTrigger),
-                       let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                       let action = json["action"] as? String {
-                        DispatchQueue.main.async {
-                            if action == "auth" {
-                                GameCenterBridge.shared.authenticateLocalPlayer()
-                            } else if action == "score", let lb = json["leaderboard_id"] as? String, let score = json["score"] as? Int {
-                                GameCenterBridge.shared.submitScore(leaderboardId: lb, score: score)
-                            } else if action == "achievement", let ach = json["achievement_id"] as? String {
-                                let pct = json["percent"] as? Double ?? 100.0
-                                GameCenterBridge.shared.reportAchievement(achievementId: ach, percentComplete: pct)
-                            }
-                        }
-                    }
-                    try? FileManager.default.removeItem(at: gcTrigger)
-                }
-
-                let icloudTrigger = dir.appendingPathComponent("icloud_trigger.json")
-                if FileManager.default.fileExists(atPath: icloudTrigger.path) {
-                    if let data = try? Data(contentsOf: icloudTrigger),
-                       let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                       let action = json["action"] as? String {
-                        if action == "save", let payload = json["payload"] as? String {
-                            ICloudSyncBridge.shared.saveProfileSnapshot(payload)
-                        } else if action == "load" {
-                            if let cloudStr = ICloudSyncBridge.shared.fetchProfileSnapshot() {
-                                let res: [String: Any] = ["status": "success", "data": cloudStr]
-                                AppURLInterceptor.saveResultToAll(res, filename: "icloud_result.json")
-                            }
-                        }
-                    }
-                    try? FileManager.default.removeItem(at: icloudTrigger)
-                }
-
-                let actTrigger = dir.appendingPathComponent("live_activity_trigger.json")
-                if FileManager.default.fileExists(atPath: actTrigger.path) {
-                    if let data = try? Data(contentsOf: actTrigger),
-                       let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-                        let st = json["stamina"] as? Int ?? 100
-                        let maxSt = json["max_stamina"] as? Int ?? 100
-                        let r = json["realm"] as? Int ?? 0
-                        let pag = json["highest_pagoda"] as? Int ?? 1
-                        LiveActivityBridge.shared.updateActivity(stamina: st, maxStamina: maxSt, realm: r, pagodaFloor: pag)
-                    }
-                    try? FileManager.default.removeItem(at: actTrigger)
-                }
-            }
-            Thread.sleep(forTimeInterval: 0.15)
-        }
-    }
-}
-EOF
-        echo "   ✓ Patched dummy.swift with native Sign in with Apple, GameCenter, Taptic & iCloud"
-    fi
+with open(dummy_path, "w", encoding="utf-8") as f:
+    f.write(out)
+PYEOF
+    echo "   ✓ Patched dummy.swift from scripts/ios_native_bridge.swift"
 fi
 
 # Patch Spiritbound.entitlements with Sign in with Apple capability
@@ -585,9 +285,8 @@ if [ "$DRY_RUN" = false ] && [ -f "$PLIST" ]; then
         /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0 dict" "$PLIST" 2>/dev/null || true
         /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" "$PLIST" 2>/dev/null || true
         /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string spiritbound" "$PLIST" 2>/dev/null || true
-        /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:1 string spiritbound-internal" "$PLIST" 2>/dev/null || true
         /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLName string com.jiacong.spiritbound" "$PLIST" 2>/dev/null || true
-        echo "   ✓ Added URL Schemes (spiritbound, spiritbound-internal) to Spiritbound-Info.plist"
+        echo "   ✓ Added URL Scheme (spiritbound) to Spiritbound-Info.plist"
     fi
 
     if plutil -extract ITSAppUsesNonExemptEncryption raw "$PLIST" >/dev/null 2>&1; then

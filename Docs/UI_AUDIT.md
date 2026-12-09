@@ -20,7 +20,31 @@ holding a phone. Nothing here would have failed a headless test — a 26-pixel-t
 Thresholds are borrowed, not invented: 44x44 pt is Apple's HIG minimum for a hit target; 4.5:1 and
 3.0:1 are WCAG 2.1 AA for normal and large text.
 
-## Measured state (Milestone #012 — 14 screens × 2 locales = 28 audits)
+## Measured state (Milestone #013 — 14 screens × 2 locales = 28 audits)
+
+Milestone #013 hardened the iOS native Sign in with Apple / OAuth bridge (canonical `scripts/ios_native_bridge.swift` with idempotent marker injection in `release_ios.sh` and `deploy_ios.sh`, deferred `didFinishLaunchingNotification` bootstrap, `AppleAuthBridge` controller retention + in-flight guard, per-selector `class_replaceMethod` URL swizzling, lifecycle-aware `DispatchSourceTimer` `TriggerWatcher`, single `auth_apple_trigger.json` IPC trigger path with zero `spiritbound-internal` references, and iPhoneOS SDK `swiftc -typecheck -warnings-as-errors` coverage) and completed Xianxia icon unity across Map (`LockBadge` + vector `LockIcon` on `QuestButton`, `CampButton`, locked dock tabs, and locked stage pins), Battle (`UltimateQiMeter` vector `QiBoltIcon` + emoji-free `"神通"`/`"Ult"` `UltimateQiLabel`, lethal `PassTurnLeakBadge` vector `LethalSkullIcon`, and 10pt `DangerWarningBadge` vector `DangerWarnIcon`), Deck (`InspectBtn_<id>` vector `search` icon), Camp Achievements (`ClaimAllAchievementsBtn`, `ClaimAchBtn_<id>`, and locked jade previews using `hud_jade.png`), Sanctuary Garden (`HarvestHerbsBtn` vector `leaf` icon), Leaderboard (`GhostDuelBtn_<i>` `draw_set_transform` `crossed_swords` + `DeckInspectBtn_<i>` `search`), Friends (`FriendsHeaderIcon`), Chronicles (`ChroniclesCopyBtn` `copy` icon), and Rewards (`_spawn_victory_coin_fountain` `hud_gold.png` `TextureRect` particles).
+
+| Screen | `zh-Hans` touch<44 | `en` touch<44 | cut off / overflow | low contrast | truncated | `≤ 8pt` nodes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 01 map | 0 | 0 | 0 | 0 | 0 | 0 |
+| 02 battle | 0 | 0 | 0 | 0 | 0 | 0 |
+| 03 rewards | 0 | 0 | 0 | 0 | 0 | 0 |
+| 04 shop | 0 | 0 | 0 | 0 | 0 | 0 |
+| 05 deck | 0 | 0 | 0 | 0 | 0 | 0 |
+| 06 camp | 0 | 0 | 0 | 0 | 0 | 0 |
+| 07 treasury | 0 | 0 | 0 | 0 | 0 | 0 |
+| 08 codex | 0 | 0 | 0 | 0 | 0 | 0 |
+| 09 challenges | 0 | 0 | 0 | 0 | 0 | 0 |
+| 10 title | 0 | 0 | 0 | 0 | 0 | 0 |
+| 11 account setup | 0 | 0 | 0 | 0 | 0 | 0 |
+| 12 settings modal | 0 | 0 | 0 | 0 | 0 | 0 |
+| 13 season pass | 0 | 0 | 0 | 0 | 0 | 0 |
+| 14 deck expanded | 0 | 0 | 0 | 0 | 0 | 0 |
+| **total (28 audits)** | **0** | **0** | **0** | **0** | **0** | **0** |
+
+Font-size distribution across all 28 audits: **0** nodes at ≤ 8pt, **22** nodes at 9pt (unchanged — only the 22 compact 5-card Battle fan card labels; 13 of 14 screens have zero 9pt nodes), **641** at 10pt, **296** at 11pt, **683** at 12pt+.
+
+## Historical measured state (Milestone #012 — 14 screens × 2 locales = 28 audits)
 
 Milestone #012 completed final pre-submission polish: cycle-free `SpiritContent.load_game_font()` and `SpiritContent.ui_text()` helpers, bilingual wrapped `InkTransition` with Cinzel+LXGW fallback and auto-shrinking long EN headings (`<= 342px`), `IntroCutscene` `UI_TEXT`-driven subtitles with Dynamic Island safe-area clearance (`>= max(safe_top + 8, 64)`) and emoji-free skip button, zero-leak `test_runner.gd` exit hygiene (0 CanvasItem/ObjectDB/audio leaks), native macOS `Darwin` support and strict CI Mesa baseline discipline in `run_tests.sh`, full 4-table Apple Guideline 5.1.1(v) server cleanup (`player_saves`, `leaderboards`, `entitlements`, `client_events`) in `supabase/functions/delete-account/index.ts`, painted currency icons and explicit Mastery/Season XP readouts in `SweepResultModal`, unified ZH `ui.deck_type_tactic` (`"战术"`) and normalized `"中 / EN"` language toggle, brightened locked `MapAutoPushBtn` icon with `GameIcon("lock")`, `PillCountBadgeBg` pill backing and `hud_stamina.png`/`LockIcon` `CombatQuickPouchBtn`, `"✦4x"` speed label, and vector `GameIcon("lock")` replacing raw `"🔒"` emojis across Battle, Camp, Codex, Challenges, and Season Pass.
 

@@ -2342,8 +2342,13 @@ func _deck_card_tile(card: Dictionary, owned: int) -> Control:
 	plus.disabled = in_deck >= owned or g.profile.deck.size() >= 25
 	controls.add_child(plus)
 
-	var inspect_btn := g._button("🔍", func(): _show_card_detail_modal(card), Color("172a30"), Vector2(44, 44))
+	var inspect_btn := g._button("", func(): _show_card_detail_modal(card), Color("172a30"), Vector2(44, 44))
 	inspect_btn.name = "InspectBtn_%s" % card.id
+	var inspect_center := CenterContainer.new()
+	inspect_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	inspect_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	inspect_center.add_child(g._vector_icon("search", 18.0, Color("c4e6ec"), "InspectIcon"))
+	inspect_btn.add_child(inspect_center)
 	controls.add_child(inspect_btn)
 
 	tile.gui_input.connect(func(event: InputEvent) -> void:

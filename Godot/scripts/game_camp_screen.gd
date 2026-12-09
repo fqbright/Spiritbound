@@ -399,10 +399,32 @@ func _build_compendium_achievements(list: VBoxContainer) -> void:
 	top_row.add_theme_constant_override("separation", 12)
 	top_row.add_child(g._label(g.tf("ui.compendium_progress", [unlocked_n, SpiritContent.ACHIEVEMENTS.size()]), 11, g.MUTED))
 	if unclaimed_count > 0:
-		var claim_all_btn := g._button("%s (+%d 💎)" % [g.t("ui.claim_all_achievements"), total_unclaimed_jade], func():
+		var claim_all_btn := g._button("", func():
 			_claim_all_achievements()
-		, g.GOLD, Vector2(140, 44))
+		, g.GOLD, Vector2(156, 44))
 		claim_all_btn.name = "ClaimAllAchievementsBtn"
+		for st in ["normal", "hover", "pressed", "disabled"]:
+			var ca_st := g._button_style(g.GOLD, 10, g.GOLD if st == "normal" else Color.TRANSPARENT, st)
+			ca_st.content_margin_left = 8
+			ca_st.content_margin_right = 8
+			claim_all_btn.add_theme_stylebox_override(st, ca_st)
+		var ca_center := CenterContainer.new()
+		ca_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		ca_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var ca_row := HBoxContainer.new()
+		ca_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		ca_row.add_theme_constant_override("separation", 4)
+		ca_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var ca_ink := g._ink_for(g.GOLD)
+		var ca_lbl := g._label(g.t("ui.claim_all_achievements"), 11, ca_ink)
+		ca_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ca_row.add_child(ca_lbl)
+		ca_row.add_child(g._currency_icon("jade", 14))
+		var ca_amt := g._label("+%d" % total_unclaimed_jade, 11, ca_ink)
+		ca_amt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ca_row.add_child(ca_amt)
+		ca_center.add_child(ca_row)
+		claim_all_btn.add_child(ca_center)
 		top_row.add_child(claim_all_btn)
 	list.add_child(top_row)
 
@@ -458,15 +480,45 @@ func _build_compendium_achievements(list: VBoxContainer) -> void:
 			if not claimed:
 				var captured_id: String = id
 				var captured_jade: int = reward_jade
-				var claim_btn := g._button("%s +%d💎" % [g.t("ui.claim_achievement"), captured_jade], func():
+				var claim_btn := g._button("", func():
 					_claim_single_achievement(captured_id, captured_jade)
-				, g.GOLD, Vector2(92, 44))
+				, g.GOLD, Vector2(104, 44))
 				claim_btn.name = "ClaimAchBtn_%s" % captured_id
+				for st in ["normal", "hover", "pressed", "disabled"]:
+					var cb_st := g._button_style(g.GOLD, 10, g.GOLD if st == "normal" else Color.TRANSPARENT, st)
+					cb_st.content_margin_left = 6
+					cb_st.content_margin_right = 6
+					claim_btn.add_theme_stylebox_override(st, cb_st)
+				var cb_center := CenterContainer.new()
+				cb_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+				cb_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				var cb_row := HBoxContainer.new()
+				cb_row.alignment = BoxContainer.ALIGNMENT_CENTER
+				cb_row.add_theme_constant_override("separation", 3)
+				cb_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				var cb_ink := g._ink_for(g.GOLD)
+				var cb_lbl := g._label(g.t("ui.claim_achievement"), 11, cb_ink)
+				cb_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				cb_row.add_child(cb_lbl)
+				cb_row.add_child(g._currency_icon("jade", 14))
+				var cb_amt := g._label("+%d" % captured_jade, 11, cb_ink)
+				cb_amt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				cb_row.add_child(cb_amt)
+				cb_center.add_child(cb_row)
+				claim_btn.add_child(cb_center)
 				title_row.add_child(claim_btn)
 			else:
 				title_row.add_child(g._label("✓ %s" % (g.t("ui.claimed") if g.content.UI_TEXT.has("ui.claimed") else "已领取"), 11, g.JADE))
 		else:
-			title_row.add_child(g._label("+%d 💎" % reward_jade, 11, g.MUTED))
+			var locked_rew_row := HBoxContainer.new()
+			locked_rew_row.add_theme_constant_override("separation", 3)
+			locked_rew_row.alignment = BoxContainer.ALIGNMENT_CENTER
+			locked_rew_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var locked_rew_lbl := g._label("+%d" % reward_jade, 11, g.MUTED)
+			locked_rew_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			locked_rew_row.add_child(locked_rew_lbl)
+			locked_rew_row.add_child(g._currency_icon("jade", 13))
+			title_row.add_child(locked_rew_row)
 
 		texts.add_child(g._label(g.content.ui(ach.descKey, g.lang), 10, g.JADE if unlocked else g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 		if not unlocked:
@@ -1622,9 +1674,22 @@ func _herb_garden_and_cauldron_section() -> Control:
 		g._toast("✦ " + g.t("ui.harvest_btn") + " " + h_str, g.JADE)
 		show_camp()
 
-	var harvest_btn := g._button("🧺 " + g.t("ui.harvest_btn"), on_harvest, Color("14382c"), Vector2(0, 44))
+	var harvest_btn := g._button("", on_harvest, Color("14382c"), Vector2(0, 44))
 	harvest_btn.name = "HarvestHerbsBtn"
 	harvest_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var hv_center := CenterContainer.new()
+	hv_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hv_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var hv_row := HBoxContainer.new()
+	hv_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	hv_row.add_theme_constant_override("separation", 6)
+	hv_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hv_row.add_child(g._vector_icon("leaf", 15.0, g.JADE, "HarvestLeafIcon"))
+	var hv_lbl := g._label(g.t("ui.harvest_btn"), 12, g.TEXT)
+	hv_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hv_row.add_child(hv_lbl)
+	hv_center.add_child(hv_row)
+	harvest_btn.add_child(hv_center)
 	vbox.add_child(harvest_btn)
 
 	var recipes_box := VBoxContainer.new()
@@ -4145,7 +4210,12 @@ func show_friends_modal() -> void:
 	header_row.add_theme_constant_override("separation", 6)
 	var title_box := VBoxContainer.new()
 	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title_box.add_child(g._label(g.t("ui.friends_modal_title") + " 👥", 15, g.JADE, HORIZONTAL_ALIGNMENT_LEFT))
+	var title_row := HBoxContainer.new()
+	title_row.add_theme_constant_override("separation", 6)
+	title_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_row.add_child(g._vector_icon("friends", 18.0, g.JADE, "FriendsHeaderIcon"))
+	title_row.add_child(g._label(g.t("ui.friends_modal_title"), 15, g.JADE, HORIZONTAL_ALIGNMENT_LEFT))
+	title_box.add_child(title_row)
 	header_row.add_child(title_box)
 	var close_btn := g._button("✕", func(): _close_friends_modal(), Color("223640"), Vector2(44, 44))
 	close_btn.name = "FriendsCloseBtn"
@@ -4472,15 +4542,25 @@ func show_leaderboard(default_category: String = "abyss") -> void:
 				row_h.add_child(mid_col)
 
 				# E4: duel this entry as a synthesized encounter (see content.ghost_arena_encounter()).
-				var duel_btn := g._button("⚔", _start_ghost_duel.bind(name_str, char_id, cat, score_num), Color("3a1c1c"), Vector2(44, 44))
+				var duel_btn := g._button("", _start_ghost_duel.bind(name_str, char_id, cat, score_num), Color("3a1c1c"), Vector2(44, 44))
 				duel_btn.name = "GhostDuelBtn_%d" % i
 				duel_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				var duel_center := CenterContainer.new()
+				duel_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+				duel_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				duel_center.add_child(g._vector_icon("crossed_swords", 18.0, Color("fca5a5"), "DuelIcon"))
+				duel_btn.add_child(duel_center)
 				row_h.add_child(duel_btn)
 
 				# P3: Inspect Top Deck and branch upgrades
-				var inspect_btn := g._button("🔍", _show_player_deck_inspector_modal.bind(name_str, char_id, cat, score_num), Color("17363e"), Vector2(44, 44))
+				var inspect_btn := g._button("", _show_player_deck_inspector_modal.bind(name_str, char_id, cat, score_num), Color("17363e"), Vector2(44, 44))
 				inspect_btn.name = "DeckInspectBtn_%d" % i
 				inspect_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+				var lb_inspect_center := CenterContainer.new()
+				lb_inspect_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+				lb_inspect_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				lb_inspect_center.add_child(g._vector_icon("search", 18.0, Color("c4e6ec"), "InspectIcon"))
+				inspect_btn.add_child(lb_inspect_center)
 				row_h.add_child(inspect_btn)
 
 				row.add_child(row_h)
@@ -5980,13 +6060,18 @@ func _show_run_history_modal() -> void:
 			var line2 := g._label(line2_txt, 10, g.MUTED)
 			details.add_child(line2)
 
-			var copy_btn := g._button("📋", func():
+			var copy_btn := g._button("", func():
 				var share_text := g.tf("ui.chronicles_share_fmt", [hero_name, result_str, stage_num, turn_cnt, cards_str])
 				DisplayServer.clipboard_set(share_text)
 				g._toast(g.t("ui.chronicles_copied"), g.GOLD)
 			, Color("1e293b"), Vector2(44, 44))
 			copy_btn.name = "ChroniclesCopyBtn"
 			copy_btn.tooltip_text = g.t("ui.chronicles_share")
+			var copy_center := CenterContainer.new()
+			copy_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			copy_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			copy_center.add_child(g._vector_icon("copy", 16.0, Color("cbd5e1"), "CopyIcon"))
+			copy_btn.add_child(copy_center)
 			row.add_child(copy_btn)
 
 			list.add_child(card_p)
