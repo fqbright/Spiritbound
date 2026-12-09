@@ -75,25 +75,25 @@ echo -e "\n${YELLOW}[1/6] Preflight${NC}"
 
 [ -d "/Applications/Xcode.app/Contents/Developer" ] && export DEVELOPER_DIR="/Applications/Xcode.app/Contents/Developer"
 
+# Preflight failures stop a real release, but must not stop --dry-run: reviewing the whole flow
+# before committing to it is the entire point of that flag, and it is most useful exactly when
+# the machine is not yet set up for a release (including Linux CI running release_version_test.sh).
+PREFLIGHT_FAILED=false
+fail_preflight() { echo -e "${RED}✗ $1${NC}"; PREFLIGHT_FAILED=true; }
+
 if ! command -v godot >/dev/null 2>&1; then
-    echo -e "${RED}✗ godot is not on PATH.${NC}"; exit 1
+    fail_preflight "godot is not on PATH."
 fi
 if ! command -v xcodebuild >/dev/null 2>&1; then
-    echo -e "${RED}✗ xcodebuild is not available.${NC}"; exit 1
+    fail_preflight "xcodebuild is not available."
 fi
 
-GODOT_VERSION="$(godot --version 2>/dev/null | sed -n '1p')"
+GODOT_VERSION="$(godot --version 2>/dev/null | sed -n '1p' || true)"
 # `godot --version` prints e.g. "4.7.2.stable.official.ed1daf0bf" while the export-templates
 # folder is named "4.7.2.stable" — the build hash and the "official" tag are not part of it, so
 # stripping only the last dot-segment lands on a path that never exists.
 TEMPLATE_VERSION="$(printf '%s' "$GODOT_VERSION" | sed -E 's/^([0-9]+\.[0-9]+\.[0-9]+\.(stable|beta|rc[0-9]*|dev[0-9]*)).*/\1/')"
 TEMPLATE_DIR="$HOME/Library/Application Support/Godot/export_templates/$TEMPLATE_VERSION"
-
-# Preflight failures stop a real release, but must not stop --dry-run: reviewing the whole flow
-# before committing to it is the entire point of that flag, and it is most useful exactly when
-# the machine is not yet set up for a release.
-PREFLIGHT_FAILED=false
-fail_preflight() { echo -e "${RED}✗ $1${NC}"; PREFLIGHT_FAILED=true; }
 
 # A missing template is the single most common reason a release export fails, and the error
 # Godot prints for it is easy to misread as a project problem. Check it here instead. The iOS
