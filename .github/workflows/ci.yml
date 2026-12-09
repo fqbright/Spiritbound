@@ -67,16 +67,5 @@ jobs:
             tail_lines="$(tail -n 12 /tmp/ci_all.log | tr '\n' ' | ')"
             echo "::error title=CI Failure Summary::${summary}"
             echo "::error title=CI Log Tail::${tail_lines}"
-            if [ -f Godot/tests/gut/results.xml ]; then
-              python3 - << 'GUTEOF'
-import xml.etree.ElementTree as ET
-root = ET.parse("Godot/tests/gut/results.xml").getroot()
-for tc in root.findall(".//testcase"):
-    for f in list(tc.findall("failure")) + list(tc.findall("error")):
-        msg = (f.attrib.get("message", "") + " " + (f.text or "")).strip().replace("
-", " | ")[:400]
-        print(f"::error title=GUT Failure {tc.attrib.get('classname','')}::{tc.attrib.get('name','')}::{msg}")
-GUTEOF
-            fi
           fi
           exit "$rc"
