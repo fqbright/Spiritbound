@@ -375,3 +375,33 @@ func test_title_screen_long_email_and_layout_bounds():
 	assert_not_null(acc_card, "Account status card found")
 
 	game.free()
+
+func test_five_card_covered_subtitle_fits_exposed_strip():
+	for lang in ["zh-Hans", "en"]:
+		var game := _create_game(lang)
+		game.font_cjk = game._load_game_font()
+		game.profile.one_handed_mode = "off"
+		game.begin_battle(0)
+		var hand: Array = game.combat.state.hand
+		hand.clear()
+		for i in range(5):
+			hand.append({"uid": 92000 + i, "card_id": "strike" if i % 2 == 0 else "ward"})
+		game.selected_card = -1
+		game.show_battle()
+
+		var tiles: Array[HandCard] = []
+		for child in game.hand_zone.get_children():
+			if child is HandCard:
+				tiles.append(child as HandCard)
+		assert_eq(tiles.size(), 5, "[%s] 5-card hand renders 5 tiles" % lang)
+		if tiles.size() == 5:
+			var step: float = tiles[1].home_pos.x - tiles[0].home_pos.x
+			var exposed_w: float = step - 13.0
+			for idx in range(4):
+				var kind_lbl: Label = tiles[idx].find_child("CardKindLabel", true, false) as Label
+				assert_not_null(kind_lbl, "[%s] Covered card %d has CardKindLabel" % [lang, idx])
+				if kind_lbl != null and game.font_cjk != null:
+					var w: float = game.font_cjk.get_string_size(kind_lbl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x
+					assert_true(w <= exposed_w,
+						"[%s] Covered card %d subtitle '%s' (%.2fpx) fits inside exposed strip (%.2fpx)" % [lang, idx, kind_lbl.text, w, exposed_w])
+		game.free()

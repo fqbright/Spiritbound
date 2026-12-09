@@ -909,11 +909,15 @@ func _reward_card_row(card: Dictionary) -> Control:
 		right.add_child(g._label(g.t("ui.card_synergy_badge"), 10, Color("6ee7b7")))
 
 	right.add_child(g._label(g.content.text(card.nameKey, g.lang), 14, Color("fff2b2") if is_cap else g.TEXT))
-	right.add_child(g._label("%s · %s · %s" % [g.t("kind.%s" % card.get("kind", "Skill")), g.t("element.%s" % card.get("element", "spirit")), g.t("rarity.%s" % str(card.get("rarity", "Common")))], 9, g.GOLD))
+	var rew_kind_lbl := g._label("%s · %s · %s" % [g.t("kind.%s" % card.get("kind", "Skill")), g.t("element.%s" % card.get("element", "spirit")), g.t("rarity.%s" % str(card.get("rarity", "Common")))], 10, g.GOLD, HORIZONTAL_ALIGNMENT_LEFT, true)
+	rew_kind_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.add_child(rew_kind_lbl)
 	var desc := g._label(g._card_description(card), 10, Color("cfe3e0"), HORIZONTAL_ALIGNMENT_LEFT, true)
 	desc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	right.add_child(desc)
-	right.add_child(g._label("%s · %s" % [g.tf("ui.reward_owned", owned), g.tf("ui.reward_in_deck", in_deck)], 9, g.MUTED))
+	var rew_owned_lbl := g._label("%s · %s" % [g.tf("ui.reward_owned", owned), g.tf("ui.reward_in_deck", in_deck)], 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true)
+	rew_owned_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	right.add_child(rew_owned_lbl)
 
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 6)

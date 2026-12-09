@@ -20,7 +20,31 @@ holding a phone. Nothing here would have failed a headless test — a 26-pixel-t
 Thresholds are borrowed, not invented: 44x44 pt is Apple's HIG minimum for a hit target; 4.5:1 and
 3.0:1 are WCAG 2.1 AA for normal and large text.
 
-## Measured state (Milestone #009 — 14 screens × 2 locales = 28 audits)
+## Measured state (Milestone #010 — 14 screens × 2 locales = 28 audits)
+
+Milestone #010 added compact 3-char EN / 1-char ZH covered-card subtitles (`ATK·STN` / `攻·岩`) across all 167+ cards and full element/kind localization keys in `UI_TEXT`, brightened `BattleStageLabel` (`#b6f7dc`) with single-space truncation-safe auto-shrink at 10pt+, enlarged the Title Screen `TitleScreenLogo` to `300×78` with leak-free tween teardown and a dark `TitleSubtitleScrim` pill (`11pt`), fixed Expanded Deck Tools Dominant Element rendering and painted `DeckArchetypeIcon` (replacing raw `"⬡"` glyphs), unified element pill terminology (`Water`, `Gale`, `Thunder`, `Stone`, `Poison`) with `HFlowContainer` wrapping, added Camp `CelestialTimeIcon` and active-highlighted `"▾ "` Challenges section-jump buttons, and uplifted 149 additional 9pt micro-typography nodes to 10pt+ (bringing 10 of 14 screens to zero 9pt labels).
+
+| Screen | `zh-Hans` touch<44 | `en` touch<44 | cut off / overflow | low contrast | truncated | `≤ 8pt` nodes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 01 map | 0 | 0 | 0 | 0 | 0 | 0 |
+| 02 battle | 0 | 0 | 0 | 0 | 0 | 0 |
+| 03 rewards | 0 | 0 | 0 | 0 | 0 | 0 |
+| 04 shop | 0 | 0 | 0 | 0 | 0 | 0 |
+| 05 deck | 0 | 0 | 0 | 0 | 0 | 0 |
+| 06 camp | 0 | 0 | 0 | 0 | 0 | 0 |
+| 07 treasury | 0 | 0 | 0 | 0 | 0 | 0 |
+| 08 codex | 0 | 0 | 0 | 0 | 0 | 0 |
+| 09 challenges | 0 | 0 | 0 | 0 | 0 | 0 |
+| 10 title | 0 | 0 | 0 | 0 | 0 | 0 |
+| 11 account setup | 0 | 0 | 0 | 0 | 0 | 0 |
+| 12 settings modal | 0 | 0 | 0 | 0 | 0 | 0 |
+| 13 season pass | 0 | 0 | 0 | 0 | 0 | 0 |
+| 14 deck expanded | 0 | 0 | 0 | 0 | 0 | 0 |
+| **total (28 audits)** | **0** | **0** | **0** | **0** | **0** | **0** |
+
+Font-size distribution across all 28 audits: **0** nodes at ≤ 8pt, **54** nodes at 9pt (down from 203 in Milestone #009 — 149 elevated; 10 of 14 screens now have zero 9pt nodes), **613** at 10pt (up from 464), **288** at 11pt (up from 278), **731** at 12pt+.
+
+## Historical measured state (Milestone #009 — 14 screens × 2 locales = 28 audits)
 
 Milestone #009 eliminated runtime and test teardown leaks (0 GUT orphans, 0 CanvasItem/AudioStreamPlaybackWAV/ObjectDB exit leaks), redesigned the Battle 5-card hand fan for uniform 58.5px card spacing and left-aligned compact covered-card text, elevated enemy & player HP bars to 20–21px / 11pt with crisp dark drop shadows, replaced raw OS color emojis across Rewards, Challenges, Camp, Shop, Deck, and Title with painted Xianxia assets, left-aligned the Daily Trial trend chart inside its dark scrim, added +8px clearance to `ChapterPlaque`, removed the redundant `TitleGuestBtn`, tightened EN copy & Guideline 2.1 OAuth fallback text, and uplifted 180 micro-typography body descriptions across the top 5 hotspots (`13_season_pass`, `06_camp_screen`, `04_shop_screen`, `09_challenges_screen`, `02_battle_screen`) and Deck energy curve from 9pt to 10–11pt.
 

@@ -1648,7 +1648,8 @@ func _show_locked_node_intel(index: int) -> void:
 		ib_vbox.add_theme_constant_override("separation", 4)
 		info_box.add_child(ib_vbox)
 
-		var el_name: String = g.t("element.%s" % enemy_el) if g.content.UI_TEXT.has("element.%s" % enemy_el) else enemy_el.capitalize()
+		var el_key := "element.%s" % enemy_el
+		var el_name: String = g.t(el_key) if g.t(el_key) != el_key else enemy_el.capitalize()
 		var enemy_line := "%s · %s [%s]" % [enemy_name, tier_name, el_name]
 		ib_vbox.add_child(g._label(enemy_line, 11, g.EMBER, HORIZONTAL_ALIGNMENT_CENTER))
 
@@ -1661,7 +1662,8 @@ func _show_locked_node_intel(index: int) -> void:
 			"void": weakness = "spirit"
 			"thunder", "gale", "wind": weakness = "stone"
 
-		var rec_el_name: String = g.t("element.%s" % weakness) if g.content.UI_TEXT.has("element.%s" % weakness) else weakness.capitalize()
+		var weak_key := "element.%s" % weakness
+		var rec_el_name: String = g.t(weak_key) if g.t(weak_key) != weak_key else weakness.capitalize()
 		var rec_line := "%s: %s" % [g.t("ui.map_intel_recommended"), rec_el_name]
 		ib_vbox.add_child(g._label(rec_line, 10, Color("5ffbe2"), HORIZONTAL_ALIGNMENT_CENTER))
 
