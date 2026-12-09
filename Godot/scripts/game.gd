@@ -884,7 +884,7 @@ func show_title_screen() -> void:
 	# Fox spirit crest
 	var crest := TextureRect.new()
 	crest.texture = _get_character_texture("fox")
-	crest.custom_minimum_size = Vector2(0, 46)
+	crest.custom_minimum_size = Vector2(0, 44)
 	crest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	crest.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	page.add_child(crest)
@@ -896,18 +896,32 @@ func show_title_screen() -> void:
 	logo.texture = logo_tex
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	logo.custom_minimum_size = Vector2(170, 36)
+	logo.custom_minimum_size = Vector2(300, 78)
 	logo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	logo.pivot_offset = Vector2(85, 18)
+	logo.pivot_offset = Vector2(150, 39)
 	var l_tw := logo.create_tween().set_loops()
 	l_tw.tween_property(logo, "scale", Vector2(1.02, 1.02), 1.8).set_trans(Tween.TRANS_SINE)
 	l_tw.tween_property(logo, "scale", Vector2(0.98, 0.98), 1.8).set_trans(Tween.TRANS_SINE)
+	logo.tree_exited.connect(l_tw.kill)
 	page.add_child(logo)
 
-	var sub_lbl := _label(t("ui.auth_start_subtitle"), 10, GOLD, HORIZONTAL_ALIGNMENT_CENTER, true)
+	var sub_scrim := PanelContainer.new()
+	sub_scrim.name = "TitleSubtitleScrim"
+	sub_scrim.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sub_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sub_style := _panel(Color(0.03, 0.08, 0.11, 0.78), 12, Color("c4923e", 0.45))
+	sub_style.content_margin_left = 12
+	sub_style.content_margin_right = 12
+	sub_style.content_margin_top = 4
+	sub_style.content_margin_bottom = 4
+	sub_scrim.add_theme_stylebox_override("panel", sub_style)
+	var sub_lbl := _label(t("ui.auth_start_subtitle"), 11, Color("ffe59e"), HORIZONTAL_ALIGNMENT_CENTER, true)
+	sub_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sub_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sub_lbl.add_theme_color_override("font_outline_color", Color(0.04, 0.08, 0.10, 0.95))
 	sub_lbl.add_theme_constant_override("outline_size", 2)
-	page.add_child(sub_lbl)
+	sub_scrim.add_child(sub_lbl)
+	page.add_child(sub_scrim)
 
 	# Account Status Capsule Badge
 	var is_linked := SpiritSave.is_cloud_linked(profile)
@@ -950,7 +964,7 @@ func show_title_screen() -> void:
 	acc_top_row.add_child(acc_name_lbl)
 
 	var status_text: String = t("ui.auth_cloud_synced") if is_linked else t("ui.auth_guest_local")
-	var status_tag := _label(status_text, 9, JADE if is_linked else Color("e09c48"))
+	var status_tag := _label(status_text, 10, JADE if is_linked else Color("e09c48"))
 	acc_top_row.add_child(status_tag)
 	acc_card.add_child(acc_top_row)
 
@@ -2931,7 +2945,7 @@ func _treasury_row(icon_name: String, title_str: String, balance: int, color: Co
 	var sp := Control.new(); sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL; tr.add_child(sp)
 	tr.add_child(_label("%d" % balance, 13, color))
 	v.add_child(tr)
-	v.add_child(_label(desc_str, 9, MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	v.add_child(_label(desc_str, 10, MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	return panel
 
 func show_treasury_inspector() -> void:
@@ -3306,7 +3320,9 @@ func show_settings() -> void:
 	var title_box := VBoxContainer.new()
 	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_box.add_child(_label(t("ui.settings_title"), 16, GOLD))
-	title_box.add_child(_label(t("ui.settings_sub"), 9, MUTED))
+	var settings_sub_lbl := _label(t("ui.settings_sub"), 10, MUTED, HORIZONTAL_ALIGNMENT_LEFT, true)
+	settings_sub_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_box.add_child(settings_sub_lbl)
 	head.add_child(title_box)
 
 	var close_btn := _button("✕", func(): _close_settings(), Color("1c333a"), Vector2(44, 44))
@@ -3337,7 +3353,7 @@ func show_settings() -> void:
 	var account_box := VBoxContainer.new()
 	account_box.add_theme_constant_override("separation", 6)
 	account_box.add_child(_label(t("ui.settings_account"), 12, GOLD))
-	account_box.add_child(_label(t("ui.settings_account_desc"), 9, MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	account_box.add_child(_label(t("ui.settings_account_desc"), 10, MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
 	var is_linked := SpiritSave.is_cloud_linked(profile)
 	var provider: String = SpiritSave.account_provider(profile)
@@ -3564,7 +3580,7 @@ func show_settings() -> void:
 	var haptic_box := VBoxContainer.new()
 	haptic_box.add_theme_constant_override("separation", 4)
 	haptic_box.add_child(_label(t("ui.settings_haptics"), 12, TEXT))
-	haptic_box.add_child(_label(t("ui.settings_haptics_desc"), 9, MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	haptic_box.add_child(_label(t("ui.settings_haptics_desc"), 10, MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	var haptic_active: bool = bool(profile.get("haptics_enabled", true))
 	var haptic_btn := _button(t("ui.settings_on") if haptic_active else t("ui.settings_off"), func(): _toggle_haptics(), JADE if haptic_active else Color("1c333a"), Vector2(0, 44))
 	haptic_btn.name = "HapticsToggleBtn"
@@ -3575,7 +3591,7 @@ func show_settings() -> void:
 	var motion_box := VBoxContainer.new()
 	motion_box.add_theme_constant_override("separation", 4)
 	motion_box.add_child(_label(t("ui.settings_reduce_motion"), 12, TEXT))
-	motion_box.add_child(_label(t("ui.settings_reduce_motion_desc"), 9, MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	motion_box.add_child(_label(t("ui.settings_reduce_motion_desc"), 10, MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	var motion_active: bool = bool(profile.get("reduce_motion", false))
 	var motion_btn := _button(t("ui.settings_on") if motion_active else t("ui.settings_off"), func(): _toggle_reduce_motion(), EMBER if motion_active else Color("1c333a"), Vector2(0, 44))
 	motion_btn.name = "ReduceMotionToggleBtn"
@@ -3586,7 +3602,7 @@ func show_settings() -> void:
 	var fast_combat_box := VBoxContainer.new()
 	fast_combat_box.add_theme_constant_override("separation", 4)
 	fast_combat_box.add_child(_label(t("ui.settings_fast_combat"), 12, TEXT))
-	fast_combat_box.add_child(_label(t("ui.settings_fast_combat_desc"), 9, MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	fast_combat_box.add_child(_label(t("ui.settings_fast_combat_desc"), 10, MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	var fast_combat_active: bool = bool(profile.get("fast_combat", false))
 	var fast_combat_btn := _button(t("ui.settings_on") if fast_combat_active else t("ui.settings_off"), func():
 		profile["fast_combat"] = not bool(profile.get("fast_combat", false))
@@ -3625,7 +3641,7 @@ func show_settings() -> void:
 	var fps_box := VBoxContainer.new()
 	fps_box.add_theme_constant_override("separation", 6)
 	fps_box.add_child(_label(t("ui.settings_fps"), 12, TEXT))
-	fps_box.add_child(_label(t("ui.settings_fps_desc"), 9, MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	fps_box.add_child(_label(t("ui.settings_fps_desc"), 10, MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	var fps_row := HBoxContainer.new()
 	fps_row.add_theme_constant_override("separation", 8)
 	var current_fps: int = int(profile.get("target_fps", 60))
@@ -4992,21 +5008,25 @@ func _build_victory_recap_card(stats: Dictionary) -> Control:
 	title_row.add_child(_label(rank_wrap_fmt % tf("ui.recap_rank", rank_str), 10, rank_col))
 	vstack.add_child(title_row)
 
-	var row1 := HBoxContainer.new()
-	row1.alignment = BoxContainer.ALIGNMENT_CENTER
-	row1.add_theme_constant_override("separation", 12)
+	var row1 := HFlowContainer.new()
+	row1.alignment = FlowContainer.ALIGNMENT_CENTER
+	row1.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row1.add_theme_constant_override("h_separation", 10)
+	row1.add_theme_constant_override("v_separation", 2)
 	var blocked_dmg: int = int(stats.get("shield_blocked", 0))
-	row1.add_child(_label(tf("ui.recap_direct_dmg", direct_dmg), 9, Color("ff8a8a")))
-	row1.add_child(_label(tf("ui.recap_dot_dmg", dot_dmg), 9, Color("ffa94d")))
-	row1.add_child(_label(tf("ui.recap_blocked", blocked_dmg), 9, Color("93c5fd")))
+	row1.add_child(_label(tf("ui.recap_direct_dmg", direct_dmg), 10, Color("ff8a8a")))
+	row1.add_child(_label(tf("ui.recap_dot_dmg", dot_dmg), 10, Color("ffa94d")))
+	row1.add_child(_label(tf("ui.recap_blocked", blocked_dmg), 10, Color("93c5fd")))
 	vstack.add_child(row1)
 
-	var row2 := HBoxContainer.new()
-	row2.alignment = BoxContainer.ALIGNMENT_CENTER
-	row2.add_theme_constant_override("separation", 14)
-	row2.add_child(_label(tf("ui.recap_damage", total_dmg), 9, Color("fca5a5")))
-	row2.add_child(_label(tf("ui.recap_cards", int(stats.get("cards_played", 0))), 9, Color("a8dcff")))
-	row2.add_child(_label(tf("ui.recap_shield", int(stats.get("shield_gained", 0))), 9, Color("9fd8ff")))
+	var row2 := HFlowContainer.new()
+	row2.alignment = FlowContainer.ALIGNMENT_CENTER
+	row2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row2.add_theme_constant_override("h_separation", 10)
+	row2.add_theme_constant_override("v_separation", 2)
+	row2.add_child(_label(tf("ui.recap_damage", total_dmg), 10, Color("fca5a5")))
+	row2.add_child(_label(tf("ui.recap_cards", int(stats.get("cards_played", 0))), 10, Color("a8dcff")))
+	row2.add_child(_label(tf("ui.recap_shield", int(stats.get("shield_gained", 0))), 10, Color("9fd8ff")))
 	vstack.add_child(row2)
 
 	var card_impacts: Dictionary = stats.get("card_impact", {})
@@ -5036,7 +5056,8 @@ func _build_victory_recap_card(stats: Dictionary) -> Control:
 			mvp_str = "✦ MVP: %s (+%d 战效) ✦" % [c_name, top_val] if lang != "en" else "✦ MVP: %s (+%d Impact) ✦" % [c_name, top_val]
 		else:
 			mvp_str = "✦ MVP: %s ×%d ✦" % [c_name, top_val]
-		var mvp_label := _label(mvp_str, 9, Color("ffd700"), HORIZONTAL_ALIGNMENT_CENTER)
+		var mvp_label := _label(mvp_str, 10, Color("ffd700"), HORIZONTAL_ALIGNMENT_CENTER, true)
+		mvp_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		vstack.add_child(mvp_label)
 
 	return panel
@@ -5081,6 +5102,9 @@ func _kind_element_line(card: Dictionary) -> String:
 	var base := "%s · %s" % [t("kind.%s" % card.get("kind", "Skill")), t("element.%s" % card.get("element", "spirit"))]
 	var tags := _card_synergy_tags(card)
 	return base if tags.is_empty() else "%s  %s" % [base, tags]
+
+func _kind_element_compact_line(card: Dictionary) -> String:
+	return "%s·%s" % [t("kind.short.%s" % card.get("kind", "Skill")), t("element.short.%s" % card.get("element", "spirit"))]
 
 func _rune_color(id: String, fallback: Color) -> Color:
 	var rune := content.rune(id); return fallback if rune.is_empty() else Color(rune.color)

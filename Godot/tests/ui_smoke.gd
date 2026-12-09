@@ -3121,6 +3121,9 @@ func _run() -> void:
 		deck_toggle_btn.pressed.emit()
 		await process_frame
 	check(game.root.find_child("DeckToolsDrawer", true, false) != null, "DeckToolsDrawer expands when DeckToolsToggleBtn is tapped")
+	check(game.root.find_child("DeckDominantElementLabel", true, false) != null, "DeckDominantElementLabel renders inside expanded DeckToolsDrawer")
+	var arch_icon_node: TextureRect = game.root.find_child("DeckArchetypeIcon", true, false) as TextureRect
+	check(arch_icon_node != null and arch_icon_node.texture != null, "DeckArchetypeIcon renders painted texture inside expanded DeckToolsDrawer")
 	check(game.root.find_child("DeckSearchInput", true, false) != null, "DeckSearchInput exists in expanded deck drawer")
 	check(game.root.find_child("DeckKindChips", true, false) != null, "DeckKindChips exists in expanded deck drawer")
 	check(game.root.find_child("DeckElementChips", true, false) != null, "DeckElementChips exists in expanded deck drawer")

@@ -1045,10 +1045,13 @@ func _shop_card_tile(card: Dictionary, price: int, on_sale := false) -> Control:
 
 	if on_sale:
 		var sale_badge := PanelContainer.new()
-		sale_badge.custom_minimum_size = Vector2(44, 18)
+		sale_badge.custom_minimum_size = Vector2(44, 20)
 		sale_badge.position = Vector2(8, 40)
-		sale_badge.add_theme_stylebox_override("panel", g._panel(Color("a83232"), 8, Color("e06060")))
-		var sale_lbl := g._label(g.t("ui.shop_sale"), 9, g.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+		var sale_style := g._panel(Color("a83232"), 8, Color("e06060"))
+		sale_style.content_margin_left = 6
+		sale_style.content_margin_right = 6
+		sale_badge.add_theme_stylebox_override("panel", sale_style)
+		var sale_lbl := g._label(g.t("ui.shop_sale"), 10, g.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 		sale_badge.add_child(sale_lbl)
 		btn.add_child(sale_badge)
 
@@ -1075,7 +1078,8 @@ func _shop_card_tile(card: Dictionary, price: int, on_sale := false) -> Control:
 	name_lbl.add_theme_constant_override("outline_size", 2)
 	stack.add_child(name_lbl)
 
-	var kind_lbl := g._label(g._kind_element_line(card), 9, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	var kind_lbl := g._label(g._kind_element_line(card), 10, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER, true)
+	kind_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	kind_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	kind_lbl.add_theme_constant_override("outline_size", 2)
 	stack.add_child(kind_lbl)
@@ -1162,7 +1166,7 @@ func _shop_card_tile(card: Dictionary, price: int, on_sale := false) -> Control:
 		var next_lbl := g._label(g.t("ui.shop_next_price"), 10, g.MUTED)
 		next_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		next_row.add_child(next_lbl)
-		next_row.add_child(g._currency_amount("gold", _shop_price(card, owned + 1), 11, g.MUTED, 9))
+		next_row.add_child(g._currency_amount("gold", _shop_price(card, owned + 1), 11, g.MUTED, 10))
 		price_row.add_child(next_row)
 
 	return btn
@@ -1320,7 +1324,7 @@ func _build_deck_analytics_box() -> PanelContainer:
 		col.alignment = BoxContainer.ALIGNMENT_END
 		col.add_theme_constant_override("separation", 2)
 		var c_val: int = int(cost_counts.get(i, 0))
-		var num_lbl := g._label(str(c_val), 9, g.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+		var num_lbl := g._label(str(c_val), 10, g.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 		col.add_child(num_lbl)
 
 		var bar := ColorRect.new()
@@ -1372,13 +1376,28 @@ func _build_deck_analytics_box() -> PanelContainer:
 	for e in elem_counts:
 		if int(elem_counts[e]) > dom_max:
 			dom_max = int(elem_counts[e])
+			dom_elem = str(e)
 	var arch_info := _evaluate_deck_archetype(g.profile.deck)
-	var arch_tag := g._label("★ %s: %s %s" % [g.t("ui.run_recap_archetype").replace(": %s", ""), arch_info.icon, arch_info.name], 10, Color("fef08a"), HORIZONTAL_ALIGNMENT_LEFT, true)
-	arch_tag.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	type_vbox.add_child(arch_tag)
+	var arch_row := HBoxContainer.new()
+	arch_row.name = "DeckArchetypeRow"
+	arch_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	arch_row.add_theme_constant_override("separation", 4)
+	var arch_icon := g._inline_icon(str(arch_info.icon_path), 14.0)
+	arch_icon.name = "DeckArchetypeIcon"
+	arch_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	arch_row.add_child(arch_icon)
+	var arch_lbl := g._label("%s: %s" % [g.t("ui.run_recap_archetype").replace(": %s", ""), arch_info.name], 10, Color("fef08a"), HORIZONTAL_ALIGNMENT_LEFT, true)
+	arch_lbl.name = "DeckArchetypeLabel"
+	arch_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	arch_row.add_child(arch_lbl)
+	type_vbox.add_child(arch_row)
 
 	if not dom_elem.is_empty():
-		var elem_tag := g._label("✦ %s: %s (%d)" % [g.t("ui.deck_dominant_element"), g.t("element." + dom_elem), dom_max], 10, g.JADE)
+		var dom_key := "element." + dom_elem
+		var dom_name: String = g.t(dom_key) if g.t(dom_key) != dom_key else dom_elem.capitalize()
+		var elem_tag := g._label("✦ %s: %s (%d)" % [g.t("ui.deck_dominant_element"), dom_name, dom_max], 10, g.JADE, HORIZONTAL_ALIGNMENT_LEFT, true)
+		elem_tag.name = "DeckDominantElementLabel"
+		elem_tag.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		type_vbox.add_child(elem_tag)
 
 	hbox.add_child(type_vbox)
@@ -1426,7 +1445,7 @@ func _evaluate_deck_archetype(p_deck: Array) -> Dictionary:
 				result.icon_path = "res://assets/icons/rune_siphon.png"
 			"stone":
 				result.name = g.t("ui.archetype_shield")
-				result.icon = "⬡"
+				result.icon = "◆"
 				result.icon_path = "res://assets/icons/shield.png"
 			"thunder":
 				result.name = g.t("ui.archetype_combo")
@@ -1624,11 +1643,16 @@ func _render_archetype_synergy_compass(parent: Control) -> Control:
 	b_style.content_margin_bottom = 6
 	box.add_theme_stylebox_override("panel", b_style)
 
+	var compass_stack := VBoxContainer.new()
+	compass_stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	compass_stack.add_theme_constant_override("separation", 5)
+	box.add_child(compass_stack)
+
 	var hbox := HBoxContainer.new()
 	hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hbox.alignment = BoxContainer.ALIGNMENT_CENTER
 	hbox.add_theme_constant_override("separation", 8)
-	box.add_child(hbox)
+	compass_stack.add_child(hbox)
 
 	hbox.add_child(g._icon_texture_badge(arch_icon_path, arch_color, 28, "★"))
 
@@ -1644,8 +1668,11 @@ func _render_archetype_synergy_compass(parent: Control) -> Control:
 	left_vbox.add_child(rank_lbl)
 
 	# Color-coded element breakdown pills (no raw OS color emojis)
-	var el_row := HBoxContainer.new()
-	el_row.add_theme_constant_override("separation", 4)
+	var el_row := HFlowContainer.new()
+	el_row.name = "DeckSynergyElementPills"
+	el_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	el_row.add_theme_constant_override("h_separation", 4)
+	el_row.add_theme_constant_override("v_separation", 3)
 	var add_el_pill := func(txt: String, col: Color):
 		var pill := PanelContainer.new()
 		var ps := g._panel(Color(col.r * 0.18, col.g * 0.18, col.b * 0.18, 0.92), 6, col * Color(1, 1, 1, 0.55))
@@ -1654,17 +1681,22 @@ func _render_archetype_synergy_compass(parent: Control) -> Control:
 		pill.add_theme_stylebox_override("panel", ps)
 		pill.add_child(g._label(txt, 10, col))
 		el_row.add_child(pill)
+	var gale_cnt: int = counts["gale"]
+	var thunder_cnt: int = counts["thunder"]
 	if fire_cnt > 0:
 		add_el_pill.call(g.tf("ui.elem_pill_fire", fire_cnt), Color("fdba74"))
 	if water_frost > 0:
 		add_el_pill.call(g.tf("ui.elem_pill_frost", water_frost), Color("7dd3fc"))
-	if thunder_gale > 0:
-		add_el_pill.call(g.tf("ui.elem_pill_thunder", thunder_gale), Color("e9d5ff"))
+	if gale_cnt > 0:
+		add_el_pill.call(g.tf("ui.elem_pill_gale", gale_cnt), Color("99f6e4"))
+	if thunder_cnt > 0:
+		add_el_pill.call(g.tf("ui.elem_pill_thunder", thunder_cnt), Color("e9d5ff"))
 	if stone_cnt > 0:
 		add_el_pill.call(g.tf("ui.elem_pill_stone", stone_cnt), Color("fde68a"))
 	if poison_cnt > 0:
 		add_el_pill.call(g.tf("ui.elem_pill_poison", poison_cnt), Color("86efac"))
-	hbox.add_child(el_row)
+	if el_row.get_child_count() > 0:
+		compass_stack.add_child(el_row)
 
 	parent.add_child(box)
 	return box
@@ -2241,7 +2273,8 @@ func _deck_card_tile(card: Dictionary, owned: int) -> Control:
 	name_lbl.add_theme_constant_override("outline_size", 2)
 	stack.add_child(name_lbl)
 
-	var kind_lbl := g._label(g._kind_element_line(card), 9, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	var kind_lbl := g._label(g._kind_element_line(card), 10, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER, true)
+	kind_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	kind_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	kind_lbl.add_theme_constant_override("outline_size", 2)
 	stack.add_child(kind_lbl)
@@ -2253,7 +2286,8 @@ func _deck_card_tile(card: Dictionary, owned: int) -> Control:
 	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	stack.add_child(desc)
 
-	var counts := g._label("%s %d · %s %d" % [g.t("ui.deck_in_deck"), in_deck, g.t("ui.deck_owned_short"), owned], 9, g.JADE if in_deck > 0 else g.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	var counts := g._label("%s %d · %s %d" % [g.t("ui.deck_in_deck"), in_deck, g.t("ui.deck_owned_short"), owned], 10, g.JADE if in_deck > 0 else g.MUTED, HORIZONTAL_ALIGNMENT_CENTER, true)
+	counts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stack.add_child(counts)
 
 	var controls := HBoxContainer.new()

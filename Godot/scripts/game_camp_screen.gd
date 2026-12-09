@@ -622,7 +622,9 @@ func _build_compendium_codex(list: VBoxContainer) -> void:
 	var h_txts := VBoxContainer.new()
 	h_txts.alignment = BoxContainer.ALIGNMENT_CENTER
 	h_txts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	h_txts.add_child(g._label(g.t("ui.codex_fav_hero"), 9, g.MUTED))
+	var fav_hero_lbl := g._label(g.t("ui.codex_fav_hero"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true)
+	fav_hero_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h_txts.add_child(fav_hero_lbl)
 	h_txts.add_child(g._label(hero_name, 11, g.GOLD))
 	hb_row.add_child(h_txts)
 
@@ -655,7 +657,9 @@ func _build_compendium_codex(list: VBoxContainer) -> void:
 	var c_txts := VBoxContainer.new()
 	c_txts.alignment = BoxContainer.ALIGNMENT_CENTER
 	c_txts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	c_txts.add_child(g._label(g.t("ui.codex_fav_card"), 9, g.MUTED))
+	var fav_card_lbl := g._label(g.t("ui.codex_fav_card"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true)
+	fav_card_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	c_txts.add_child(fav_card_lbl)
 	var c_label_str: String = ("%s (%d)" % [card_name_str, top_count]) if top_count > 0 else card_name_str
 	c_txts.add_child(g._label(c_label_str, 11, g.JADE if not top_card.is_empty() else g.MUTED))
 	cb_row.add_child(c_txts)
@@ -864,7 +868,9 @@ func _account_panel() -> Control:
 	var status_text := g.t("ui.auth_status_guest")
 	if is_linked:
 		status_text = g.tf("ui.auth_status_linked", "Apple" if provider == "apple" else "Google")
-	names.add_child(g._label(status_text, 9, g.JADE if is_linked else Color("e09c48")))
+	var acc_status_lbl := g._label(status_text, 10, g.JADE if is_linked else Color("e09c48"), HORIZONTAL_ALIGNMENT_LEFT, true)
+	acc_status_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	names.add_child(acc_status_lbl)
 	var rename_btn := g._button(g.t("ui.account_rename"), func(): g.show_account_setup(true), Color("17363e"), Vector2(56, 44))
 	rename_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(rename_btn)
@@ -1194,8 +1200,16 @@ func show_camp() -> void:
 	cel_style.content_margin_left = 10; cel_style.content_margin_right = 10
 	cel_style.content_margin_top = 4; cel_style.content_margin_bottom = 4
 	cel_badge.add_theme_stylebox_override("panel", cel_style)
+	var cel_row := HBoxContainer.new()
+	cel_row.name = "CelestialTimeRow"
+	cel_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	cel_row.add_theme_constant_override("separation", 5)
+	var cel_icon := g._inline_icon(str(cel.icon_path), 14.0)
+	cel_icon.name = "CelestialTimeIcon"
+	cel_row.add_child(cel_icon)
 	var cel_lbl := g._label(cel.name, 11, cel.color, HORIZONTAL_ALIGNMENT_CENTER)
-	cel_badge.add_child(cel_lbl)
+	cel_row.add_child(cel_lbl)
+	cel_badge.add_child(cel_row)
 	top_bar.add_child(cel_badge)
 
 	var chron_btn := g._button(g.t("ui.chronicles_btn"), _show_run_history_modal, Color("1f2937"), Vector2(0, 44))
@@ -1248,15 +1262,40 @@ func show_challenges() -> void:
 	dock_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	dock_row.add_theme_constant_override("h_separation", 6)
 	dock_row.add_theme_constant_override("v_separation", 6)
+	var active_band_state := {"id": "daily"}
+	var dock_btns: Dictionary = {}
+	var dock_accents: Dictionary = {}
+	var _style_dock := func(selected_id: String) -> void:
+		active_band_state["id"] = selected_id
+		for bid in dock_btns:
+			var b: Button = dock_btns[bid]
+			if not is_instance_valid(b): continue
+			var is_sel: bool = (str(bid) == selected_id)
+			var bg_col: Color = Color("214c57") if is_sel else Color("17363e")
+			var border_col: Color = Color(str(dock_accents.get(bid, "284c56"))) if is_sel else Color("284c56")
+			for st_name in ["normal", "hover", "pressed"]:
+				var sb := g._button_style(bg_col, 8, border_col, st_name)
+				if is_sel:
+					sb.set_border_width_all(2)
+				sb.content_margin_left = 6
+				sb.content_margin_right = 6
+				b.add_theme_stylebox_override(st_name, sb)
+			b.add_theme_color_override("font_color", g._ink_for(bg_col))
+			b.set_meta("active_band", is_sel)
 	for entry in CHALLENGE_BANDS:
 		var band_id: String = str(entry[0])
-		var band_btn := g._button(g.t(str(entry[1])), func():
+		dock_accents[band_id] = str(entry[2])
+		var band_btn := g._button("▾ " + g.t(str(entry[1])), func():
+			_style_dock.call(band_id)
 			var target: Node = list.get_node_or_null("ChallengeBand_%s" % band_id)
 			if target != null: scroll.ensure_control_visible(target)
 		, Color("17363e"), Vector2(0, 44))
 		band_btn.name = "ChallengeDock_%s" % band_id
+		band_btn.add_theme_font_size_override("font_size", 11)
 		band_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		dock_btns[band_id] = band_btn
 		dock_row.add_child(band_btn)
+	_style_dock.call(str(active_band_state["id"]))
 	page.add_child(dock_row)
 	page.add_child(scroll)
 
@@ -1397,9 +1436,13 @@ func _sanctuary_garden_section() -> Control:
 	stg_info.add_child(fox_avatar)
 	stg_info.add_child(g._label("【%s】" % stg_name, 11, Color("ffd700")))
 	if fam_stg < 3:
-		stg_info.add_child(g._label(g.tf("ui.familiar_affinity_fmt", fam_aff), 9, Color("a7f3d0")))
+		var aff_lbl := g._label(g.tf("ui.familiar_affinity_fmt", fam_aff), 10, Color("a7f3d0"), HORIZONTAL_ALIGNMENT_LEFT, true)
+		aff_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		stg_info.add_child(aff_lbl)
 	else:
-		stg_info.add_child(g._label(g.t("ui.familiar_max_stage"), 9, Color("ffd700")))
+		var max_lbl := g._label(g.t("ui.familiar_max_stage"), 10, Color("ffd700"), HORIZONTAL_ALIGNMENT_LEFT, true)
+		max_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		stg_info.add_child(max_lbl)
 	vbox.add_child(stg_info)
 
 	var perk_lbl := g._label(perk_desc, 10, Color("93c5fd"), HORIZONTAL_ALIGNMENT_LEFT, true)
@@ -1667,7 +1710,7 @@ func _astral_roots_section() -> Control:
 		rc_box.alignment = BoxContainer.ALIGNMENT_CENTER
 		rc_box.add_theme_constant_override("separation", 2)
 		root_card.add_child(rc_box)
-		var root_lbl := g._label(g.t("ui.astral_root_%s" % r_k), 9, r_col, HORIZONTAL_ALIGNMENT_CENTER, true)
+		var root_lbl := g._label(g.t("ui.astral_root_%s" % r_k), 10, r_col, HORIZONTAL_ALIGNMENT_CENTER, true)
 		root_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		rc_box.add_child(root_lbl)
 		rc_box.add_child(g._label("Lv.%d" % r_lvl, 10, Color("f3e8cf"), HORIZONTAL_ALIGNMENT_CENTER))
@@ -2121,7 +2164,9 @@ func _samsara_section() -> Control:
 			bonus_box.add_child(g._label(g.tf("ui.samsara_blessing_draw", active_bonuses.turn1_draw), 9, Color("ffd860")))
 		vbox.add_child(bonus_box)
 	else:
-		vbox.add_child(g._label(g.t("ui.samsara_none"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT))
+		var sam_none_lbl := g._label(g.t("ui.samsara_none"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true)
+		sam_none_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		vbox.add_child(sam_none_lbl)
 
 	var btn_row := HBoxContainer.new()
 	btn_row.add_theme_constant_override("separation", 8)
@@ -2130,7 +2175,7 @@ func _samsara_section() -> Control:
 		enter_btn.name = "SamsaraEnterBtn"
 		btn_row.add_child(enter_btn)
 	else:
-		vbox.add_child(g._label(g.tf("ui.samsara_locked_desc", required_tier), 9, Color("ff9868"), HORIZONTAL_ALIGNMENT_LEFT, true))
+		vbox.add_child(g._label(g.tf("ui.samsara_locked_desc", required_tier), 10, Color("ff9868"), HORIZONTAL_ALIGNMENT_LEFT, true))
 
 	var lb_btn := g._button(g.t("ui.leaderboard_open"), func(): show_leaderboard("samsara"), Color("1a3c48"), Vector2(100, 44))
 	lb_btn.name = "SamsaraLeaderboardBtn"
@@ -3186,10 +3231,12 @@ func _show_player_deck_inspector_modal(player_name: String, char_id: String, cat
 
 	vbox.add_child(g._label(g.tf("ui.deck_inspector_deck_size", archetype_cards.size()), 11, g.GOLD))
 
-	var elem_box := HBoxContainer.new()
-	elem_box.alignment = BoxContainer.ALIGNMENT_CENTER
-	elem_box.add_theme_constant_override("separation", 6)
-	var fire_c := 0; var water_c := 0; var storm_c := 0; var earth_c := 0; var toxin_c := 0
+	var elem_box := HFlowContainer.new()
+	elem_box.alignment = FlowContainer.ALIGNMENT_CENTER
+	elem_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	elem_box.add_theme_constant_override("h_separation", 6)
+	elem_box.add_theme_constant_override("v_separation", 4)
+	var fire_c := 0; var water_c := 0; var gale_c := 0; var storm_c := 0; var earth_c := 0; var toxin_c := 0
 	var total_c := 0; var num_c := 0
 	for cid in archetype_cards:
 		var c_info := g.content.card(str(cid))
@@ -3199,11 +3246,13 @@ func _show_player_deck_inspector_modal(player_name: String, char_id: String, cat
 		var el: String = str(c_info.get("element", "")).to_lower()
 		if el in ["fire", "flame"]: fire_c += 1
 		elif el in ["water", "frost", "ice"]: water_c += 1
+		elif el in ["gale", "wind"]: gale_c += 1
 		elif el in ["storm", "lightning", "thunder"]: storm_c += 1
 		elif el in ["earth", "stone"]: earth_c += 1
 		elif el in ["toxic", "poison", "miasma"]: toxin_c += 1
 	if fire_c > 0: elem_box.add_child(g._label(g.tf("ui.elem_pill_fire", fire_c), 10, Color("ff8a8a")))
 	if water_c > 0: elem_box.add_child(g._label(g.tf("ui.elem_pill_frost", water_c), 10, Color("67e8f9")))
+	if gale_c > 0: elem_box.add_child(g._label(g.tf("ui.elem_pill_gale", gale_c), 10, Color("99f6e4")))
 	if storm_c > 0: elem_box.add_child(g._label(g.tf("ui.elem_pill_thunder", storm_c), 10, Color("facc15")))
 	if earth_c > 0: elem_box.add_child(g._label(g.tf("ui.elem_pill_stone", earth_c), 10, Color("d97706")))
 	if toxin_c > 0: elem_box.add_child(g._label(g.tf("ui.elem_pill_poison", toxin_c), 10, Color("a3e635")))
@@ -3898,7 +3947,7 @@ func _leaderboard_entry_section() -> Control:
 	head.add_child(title)
 	col.add_child(head)
 
-	var sub := g._label(g.t("ui.leaderboard_sub"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true)
+	var sub := g._label(g.t("ui.leaderboard_sub"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true)
 	sub.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(sub)
 
@@ -3933,12 +3982,14 @@ func _friends_section() -> Control:
 	head.add_child(title)
 	col.add_child(head)
 
-	var sub := g._label(g.t("ui.friends_sub"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true)
+	var sub := g._label(g.t("ui.friends_sub"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true)
 	sub.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(sub)
 
 	var friend_list: Array = g.profile.get("friends", [])
-	col.add_child(g._label(g.tf("ui.friends_count", [friend_list.size(), SpiritContent.FRIEND_LIST_MAX]), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	var friends_cnt_lbl := g._label(g.tf("ui.friends_count", [friend_list.size(), SpiritContent.FRIEND_LIST_MAX]), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true)
+	friends_cnt_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.add_child(friends_cnt_lbl)
 
 	var open_btn := g._button(g.t("ui.friends_manage_btn"), func(): show_friends_modal(), Color("225046"), Vector2(0, 44))
 	open_btn.name = "FriendsManageBtn"
@@ -4895,7 +4946,7 @@ func _cultivation_realm_section() -> Control:
 	var realm_idx: int = clampi(int(g.profile.get("cultivation_realm", 0)), 0, 4)
 	var realm_name: String = g.t("ui.cultivation_realm_%d" % realm_idx)
 	vbox.add_child(g._label(g.tf("ui.cultivation_realm_header_fmt", realm_name), 15, Color("38bdf8"), HORIZONTAL_ALIGNMENT_LEFT))
-	vbox.add_child(g._label(g.t("ui.tribulation_desc"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	vbox.add_child(g._label(g.t("ui.tribulation_desc"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -5047,7 +5098,7 @@ func _lethal_puzzles_section() -> Control:
 	pad.add_child(vbox)
 
 	vbox.add_child(g._label(g.t("ui.lethal_puzzles_title"), 15, Color("e879f9"), HORIZONTAL_ALIGNMENT_LEFT))
-	vbox.add_child(g._label(g.t("ui.lethal_puzzles_sub"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	vbox.add_child(g._label(g.t("ui.lethal_puzzles_sub"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
 	var row := VBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
@@ -5175,7 +5226,7 @@ func _endless_pagoda_section() -> Control:
 	var pag_rec_lbl := g._label(floor_text, 11, g.GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 	pag_title_row.add_child(pag_rec_lbl)
 	vbox.add_child(pag_title_row)
-	vbox.add_child(g._label(g.t("ui.pagoda_sub"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	vbox.add_child(g._label(g.t("ui.pagoda_sub"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
 	var btn_row := HBoxContainer.new()
 	btn_row.add_theme_constant_override("separation", 8)
@@ -5325,7 +5376,7 @@ func _training_dummy_section() -> Control:
 	pad.add_child(vbox)
 
 	vbox.add_child(g._label(g.t("ui.training_dummy_title"), 15, Color("fde047"), HORIZONTAL_ALIGNMENT_LEFT))
-	vbox.add_child(g._label(g.t("ui.training_dummy_sub"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	vbox.add_child(g._label(g.t("ui.training_dummy_sub"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
 	var enter_btn := g._button(g.t("ui.training_dummy_enter"), begin_training_dummy_battle, Color("713f12"), Vector2(160, 44))
 	enter_btn.name = "TrainingDummyEnterBtn"
@@ -5349,7 +5400,7 @@ func _hero_skins_section() -> Control:
 	pad.add_child(vbox)
 
 	vbox.add_child(g._label(g.t("ui.skin_selector_title"), 14, Color("c084fc"), HORIZONTAL_ALIGNMENT_LEFT))
-	vbox.add_child(g._label(g.t("ui.skin_selector_sub"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	vbox.add_child(g._label(g.t("ui.skin_selector_sub"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
 	var hero_class: String = str(g.profile.get("hero_class", "fox_spirit"))
 	var raw_skins: Array = g.content.HERO_SKINS.get(hero_class, [])
@@ -5413,12 +5464,12 @@ func _hexagram_divination_section() -> Control:
 		var hex_lbl := g._label("%s: %s %s" % [hex_title, h_info.get("symbol", "☯"), h_name], 14, Color("facc15"), HORIZONTAL_ALIGNMENT_LEFT, true)
 		hex_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		vbox.add_child(hex_lbl)
-		vbox.add_child(g._label(h_desc, 9, Color("fef08a"), HORIZONTAL_ALIGNMENT_LEFT, true))
+		vbox.add_child(g._label(h_desc, 10, Color("fef08a"), HORIZONTAL_ALIGNMENT_LEFT, true))
 	else:
 		var hex_lbl := g._label(hex_title, 14, Color("facc15"), HORIZONTAL_ALIGNMENT_LEFT, true)
 		hex_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		vbox.add_child(hex_lbl)
-		vbox.add_child(g._label(g.t("ui.hexagram_sub"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+		vbox.add_child(g._label(g.t("ui.hexagram_sub"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
 	var cast_btn := g._button(g.t("ui.cast_hexagram"), func():
 		var all_hex: Array = g.content.HEXAGRAMS
@@ -5798,13 +5849,13 @@ func _get_celestial_info() -> Dictionary:
 	var dt := Time.get_datetime_dict_from_system()
 	var hour: int = int(dt.get("hour", 12))
 	if hour >= 5 and hour < 11:
-		return {"name": g.t("ui.celestial_dawn"), "color": Color("f59e0b"), "bg": Color("241708")}
+		return {"name": g.t("ui.celestial_dawn"), "color": Color("f59e0b"), "bg": Color("241708"), "icon_path": "res://assets/icons/rune_burning.png"}
 	elif hour >= 11 and hour < 17:
-		return {"name": g.t("ui.celestial_noon"), "color": Color("38bdf8"), "bg": Color("0b2333")}
+		return {"name": g.t("ui.celestial_noon"), "color": Color("38bdf8"), "bg": Color("0b2333"), "icon_path": "res://assets/icons/rune_burning.png"}
 	elif hour >= 17 and hour < 21:
-		return {"name": g.t("ui.celestial_dusk"), "color": Color("f43f5e"), "bg": Color("2e0d17")}
+		return {"name": g.t("ui.celestial_dusk"), "color": Color("f43f5e"), "bg": Color("2e0d17"), "icon_path": "res://assets/icons/campfire.png"}
 	else:
-		return {"name": g.t("ui.celestial_midnight"), "color": Color("d8b4fe"), "bg": Color("17112c")}
+		return {"name": g.t("ui.celestial_midnight"), "color": Color("d8b4fe"), "bg": Color("17112c"), "icon_path": "res://assets/icons/star.png"}
 
 func _show_run_history_modal() -> void:
 	var existing: Node = g.overlay.get_node_or_null("ChroniclesModal")

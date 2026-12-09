@@ -342,12 +342,13 @@ func show_battle() -> void:
 	top.add_theme_constant_override("separation", 4)
 	top_panel.add_child(top)
 
-	var stage_text: String = "%d-%d  %s" % [encounter.chapter, encounter.level, g._current_stage_label()]
+	var stage_text: String = "%d-%d %s" % [encounter.chapter, encounter.level, g._current_stage_label()]
 	var stage_fs: int = 12
 	if g.font_cjk:
-		while stage_fs > 9 and g.font_cjk.get_string_size(stage_text, HORIZONTAL_ALIGNMENT_LEFT, -1, stage_fs).x > 122.0:
+		while stage_fs > 9 and g.font_cjk.get_string_size(stage_text, HORIZONTAL_ALIGNMENT_LEFT, -1, stage_fs).x > 134.0:
 			stage_fs -= 1
-	var stage_lbl := g._label(stage_text, stage_fs, g.JADE)
+	var stage_lbl := g._label(stage_text, stage_fs, Color("b6f7dc"))
+	stage_lbl.name = "BattleStageLabel"
 	stage_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	stage_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	stage_lbl.clip_text = true
@@ -2945,7 +2946,7 @@ func _card_view(instance: Dictionary, index: int, count: int) -> HandCard:
 	info_style.border_width_top = 2; info_style.border_color = border_col
 	# Clear the ornate card_frame_*.png border (~11.4 px on each side at 116 px card width)
 	# so left-aligned 5-card hand titles/kind labels never clip underneath the gold filigree.
-	info_style.content_margin_left = 14; info_style.content_margin_right = 14
+	info_style.content_margin_left = 13; info_style.content_margin_right = 13
 	info_style.content_margin_top = 2; info_style.content_margin_bottom = 2
 	info_box.add_theme_stylebox_override("panel", info_style)
 	card_clip.add_child(info_box)
@@ -2986,7 +2987,8 @@ func _card_view(instance: Dictionary, index: int, count: int) -> HandCard:
 	name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info_stack.add_child(name_lbl)
 
-	var kind_lbl := g._label(g._kind_element_line(card), 9, g.GOLD, title_align)
+	var kind_text: String = g._kind_element_compact_line(card) if use_compact_fan else g._kind_element_line(card)
+	var kind_lbl := g._label(kind_text, 9, g.GOLD, title_align)
 	kind_lbl.name = "CardKindLabel"
 	kind_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	kind_lbl.add_theme_constant_override("outline_size", 2)
