@@ -20,7 +20,31 @@ holding a phone. Nothing here would have failed a headless test — a 26-pixel-t
 Thresholds are borrowed, not invented: 44x44 pt is Apple's HIG minimum for a hit target; 4.5:1 and
 3.0:1 are WCAG 2.1 AA for normal and large text.
 
-## Measured state (Milestone #016 — 14 screens × 2 locales = 28 audits)
+## Measured state (Milestone #017 — 14 screens × 2 locales = 28 audits)
+
+Milestone #017 closed every remaining code-solvable P0, P1, and P2 gameplay, deck-invariant, combat-wiring, sprite-resolution, progression, and localization defect across both `zh-Hans` and `en`: enforced the 25-card deck & ownership invariants across Card Fusion (60 Gold + 20 Spirit Dust cost gating, recursive `fused_*` skip + eligible-count check, canonical primary element, vacating `idx2` prior to collection backfill, and active-preset sync), Seven-Day Journey (`_grant_event_card()` direct grant without double-counting or Camp navigation), and Shop Card Exchange recycling (owned un-decked backfill with zero phantom `"strike"` copies); normalized special-mode enemy `art_key` resolution and bilingual labels across Daily Trial, Weekly Challenge, Lethal Puzzles, Endless Abyss, Ghost Arena, and Demon Pagoda; rebuilt all 3 Lethal Tactical Puzzles with engine-supported `starting_shield`/`starting_poison`, post-intent lethal guard, mathematically verified Turn-1 solutions & failing decoys, and visible objective descriptions in Challenges and Battle; fixed `_is_defense_card()` (gating `ten_thousand_swords`), canonical camelCase `AWAKENED_CARDS` (`spiritSurge`, `samadhiFire`, `shieldSlam`), Demon Pagoda Floor 2 (`shield_per_turn`) & Floor 3 (`poison_on_hit` + player poison tick & cleanse), `goldenAbacus` (-25% card upgrade gold costs with live discounted UI), and `hex_dui` (+20% Gold & Spirit Dust battle spoils across all modes); added earning sources for `astral_sparks` (Boss/Great Boss, Abyss & Pagoda every 5th floor) and `spiritual_root_points` (Realm Breakthrough +2, Samsara +3); rendered equipped `hero_skins` tint across Battle (fox rig + non-fox heroes), Camp, and Map (preserving `a = 0.0` in chapter transitions); exposed the 44pt 3-way `OneHandedBtn_*` toggle in Settings, wrapped `MeridianModal` branch tabs cleanly for 390×844 portrait screens, localized Deck Inspector categories & branch tags (`branch.flow_name`/`branch.surge_name`, uplifted 9pt labels to 10pt), migrated remaining inline ternaries to `UI_TEXT`, and replaced all remaining raw color emojis in `RELIC_RESONANCES` and `DESTINY_BOONS` with monochrome Xianxia glyphs.
+
+| Screen | `zh-Hans` touch<44 | `en` touch<44 | cut off / overflow | low contrast | truncated | `≤ 8pt` nodes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 01 map | 0 | 0 | 0 | 0 | 0 | 0 |
+| 02 battle | 0 | 0 | 0 | 0 | 0 | 0 |
+| 03 rewards | 0 | 0 | 0 | 0 | 0 | 0 |
+| 04 shop | 0 | 0 | 0 | 0 | 0 | 0 |
+| 05 deck | 0 | 0 | 0 | 0 | 0 | 0 |
+| 06 camp | 0 | 0 | 0 | 0 | 0 | 0 |
+| 07 treasury | 0 | 0 | 0 | 0 | 0 | 0 |
+| 08 codex | 0 | 0 | 0 | 0 | 0 | 0 |
+| 09 challenges | 0 | 0 | 0 | 0 | 0 | 0 |
+| 10 title | 0 | 0 | 0 | 0 | 0 | 0 |
+| 11 account setup | 0 | 0 | 0 | 0 | 0 | 0 |
+| 12 settings modal | 0 | 0 | 0 | 0 | 0 | 0 |
+| 13 season pass | 0 | 0 | 0 | 0 | 0 | 0 |
+| 14 deck expanded | 0 | 0 | 0 | 0 | 0 | 0 |
+| **total (28 audits)** | **0** | **0** | **0** | **0** | **0** | **0** |
+
+Font-size distribution across all 28 audits: **0** nodes at ≤ 8pt, **22** nodes at 9pt (unchanged — only the 22 compact 5-card Battle fan card labels; 13 of 14 screens have zero 9pt nodes), **653** at 10pt, **297** at 11pt, **692** at 12pt+.
+
+## Historical measured state (Milestone #016 — 14 screens × 2 locales = 28 audits)
 
 Milestone #016 resolved all remaining P0 crashes, progression softlocks, unwired combat progression systems, economy/deck-invariant exploits, out-of-combat HP/consumable mismatches, and remaining emoji/localization rough edges across both `zh-Hans` and `en`: fixed Training Dummy launch crash + defensive `SpiritCombat.create()` encounter reads + clean `player_health == _computed_max_hp()` + zero-stakes elixir preservation; completed `SpiritSave.defaults()` and guarded fresh-profile Lethal Puzzle completion; wired Demon Pagoda victory progression (`pagoda_highest_floor`, Gold/Dust/Quest/Mastery/Season XP rewards), safe `active_modifier` teardown in both `_advance_to_reward()` and `_leave_battle()`, dedicated `_current_stage_label()` labels for all sandbox-flagged modes, and Tribulation boss `"art_key": "m_s004"`; forwarded all 5 previously unwired progression systems (`spiritual_roots`, `card_inscriptions`, `card_affixes`, `active_hexagram`, `awakened_cards`) into `SpiritCombat`; gated `DeckPurgeAltarBtn` at 50 Gold and preserved the 25-card deck & ≥25 collection invariant in `show_deck_purge()` with Starter transmutation / distinct high-score backfill and paid-only Spirit Dust; unified Vitality Gourd (`vitality_gourd_hp`), Cultivation Realm (`+10 Max HP`, `+5 Starting Shield`), and `elixir_vitality` (`+15 Max HP`, `+12 Starting Shield` in next real battle) while preserving the `profile.health == 60` battle-end contract; upgraded `_show_card_inscribe_modal()` with a horizontally scrollable 44pt card picker and 56pt wrapped rune cards; migrated remaining inline ternaries to `UI_TEXT`, stripped all remaining raw color emojis from `UI_TEXT`, `RELICS` (including `mysticScroll`), and Run Recap badges, and populated `cards_tally` in `visual_snapshots.gd` so Codex displays the localized Signature Card.
 

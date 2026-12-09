@@ -350,7 +350,7 @@ func _grant_stage_rewards() -> void:
 		var wins: int = int(arena.get("wins_today", 0)) + 1
 		arena.wins_today = wins
 		g.profile.phantom_arena = arena
-		var gold_gain: int = 50 + int(g.profile.unlocked) * 4
+		var gold_gain: int = g._apply_hex_dui_spoils(50 + int(g.profile.unlocked) * 4)
 		g.profile.gold += gold_gain
 		g._add_season_xp(50)
 		g.profile.health = 60
@@ -361,7 +361,7 @@ func _grant_stage_rewards() -> void:
 	if g.in_ghost_arena:
 		g.in_ghost_arena = false
 		var ghost_level: int = int(g.ghost_arena_target.get("level", 1))
-		var ghost_gold_gain: int = 40 + ghost_level * 3
+		var ghost_gold_gain: int = g._apply_hex_dui_spoils(40 + ghost_level * 3)
 		g.profile.gold += ghost_gold_gain
 		g._add_season_xp(30)
 		g.profile.health = 60
@@ -374,7 +374,7 @@ func _grant_stage_rewards() -> void:
 		var draft: Dictionary = g.profile.get("draft_arena", {})
 		var wins: int = int(draft.get("wins", 0)) + 1
 		draft.wins = wins
-		var gold_gain: int = 60 + wins * 30
+		var gold_gain: int = g._apply_hex_dui_spoils(60 + wins * 30)
 		g.profile.gold += gold_gain
 		g._add_season_xp(75)
 		g.profile.health = 60
@@ -391,7 +391,7 @@ func _grant_stage_rewards() -> void:
 	if g.in_boss_rush:
 		g.in_boss_rush = false
 		var br_floor: int = int(g.profile.get("boss_rush_floor", 1))
-		var br_gold: int = int(round(float(g.content.encounters[g.current_stage].reward) * 1.5))
+		var br_gold: int = g._apply_hex_dui_spoils(int(round(float(g.content.encounters[g.current_stage].reward) * 1.5)))
 		g.profile.gold += br_gold
 		g.profile.boss_rush_floor = br_floor + 1
 		g.profile.boss_rush_record = maxi(int(g.profile.get("boss_rush_record", 0)), br_floor)
@@ -416,7 +416,7 @@ func _grant_stage_rewards() -> void:
 		var floor_num: int = int(floors.get(selected, 1))
 		# Barren Harvest is the one mutator that touches reward-granting rather than combat.gd.
 		var reward_mult: float = float(m.get("reward_mult", 1.0))
-		var gold_gain: int = int(round((25 + floor_num * 5) * reward_mult))
+		var gold_gain: int = g._apply_hex_dui_spoils(int(round((25 + floor_num * 5) * reward_mult)))
 		g.profile.gold += gold_gain
 		floors[selected] = floor_num + 1
 		records[selected] = maxi(int(records.get(selected, 0)), floor_num)
@@ -444,7 +444,7 @@ func _grant_stage_rewards() -> void:
 		g._ensure_world_event_current()
 		var period: int = int(g.profile.world_event_record.get("period", 0))
 		var ev: Dictionary = g.content.world_event_for_period(period)
-		var we_gold: int = 40 + int(g.profile.unlocked) * 5
+		var we_gold: int = g._apply_hex_dui_spoils(40 + int(g.profile.unlocked) * 5)
 		g.profile.gold += we_gold
 		# First win of this 4-week period grants a permanent cosmetic badge for that event —
 		# same "did you ever do this" spirit as Curse Run's badge (Phase 8), not score-ranked.
@@ -467,7 +467,7 @@ func _grant_stage_rewards() -> void:
 		g.in_abyss = false
 		var floor_num: int = int(g.profile.get("abyss_floor", 1))
 		var bonus_mult: float = 1.5 if g.profile.get("abyss_boons", []).has("boon_golden_fortune") else 1.0
-		var gold_gain: int = int(round((25 + floor_num * 5) * bonus_mult))
+		var gold_gain: int = g._apply_hex_dui_spoils(int(round((25 + floor_num * 5) * bonus_mult)))
 		g.profile.gold += gold_gain
 		g.profile.abyss_floor = floor_num + 1
 		g.profile.abyss_record = maxi(int(g.profile.get("abyss_record", 0)), floor_num)
@@ -480,6 +480,9 @@ func _grant_stage_rewards() -> void:
 		_grant_mastery_xp(20)
 		g._add_season_xp(50)
 		if floor_num % 5 == 0:
+			g.profile.astral_sparks = int(g.profile.get("astral_sparks", 0)) + 1
+			SpiritSave.write(g.profile)
+			g._toast(g.tf("ui.astral_spark_earned_toast", 1), Color("c084fc"))
 			g.pending_boon_draft = true
 			# Phase 10: Abyss milestones are recap-worthy too, per the plan's own literal spec
 			# ("after Great Boss defeats and Abyss milestones") — same recap_encounter shape
@@ -495,7 +498,7 @@ func _grant_stage_rewards() -> void:
 	if g.in_daily_trial:
 		g.in_daily_trial = false
 		var stage_num: int = int(g.profile.daily_trial_record.stage) + 1
-		var gold_gain: int = int(g.content.daily_trial_encounter(stage_num).reward)
+		var gold_gain: int = g._apply_hex_dui_spoils(int(g.content.daily_trial_encounter(stage_num).reward))
 		g.profile.gold += gold_gain
 		g.profile.daily_trial_record.stage = stage_num
 		g.profile.daily_trial_record.best_stage = maxi(int(g.profile.daily_trial_record.get("best_stage", 0)), stage_num)
@@ -525,7 +528,7 @@ func _grant_stage_rewards() -> void:
 		g.in_weekly_challenge = false
 		var w_stage_num: int = int(g.profile.weekly_challenge_record.stage) + 1
 		var reward_mult: float = float(g.active_modifier.get("reward_mult", 1.0))
-		var w_gold_gain: int = int(round(g.content.weekly_challenge_encounter(w_stage_num).reward * reward_mult))
+		var w_gold_gain: int = g._apply_hex_dui_spoils(int(round(g.content.weekly_challenge_encounter(w_stage_num).reward * reward_mult)))
 		g.profile.gold += w_gold_gain
 		g.profile.weekly_challenge_record.stage = w_stage_num
 		g.profile.weekly_challenge_record.best_stage = maxi(int(g.profile.weekly_challenge_record.get("best_stage", 0)), w_stage_num)
@@ -550,10 +553,11 @@ func _grant_stage_rewards() -> void:
 	if int(inscr_rewards.get("gold", 0)) > 0:
 		multiplier *= (1.0 + float(inscr_rewards.gold) / 100.0)
 	if int(inscr_rewards.get("dust", 0)) > 0:
-		g.profile.spirit_dust = int(g.profile.get("spirit_dust", 0)) + int(inscr_rewards.dust)
+		g.profile.spirit_dust = int(g.profile.get("spirit_dust", 0)) + g._apply_hex_dui_spoils(int(inscr_rewards.dust))
 	var m_bonuses: Dictionary = g.content.meridian_bonuses(g.profile.get("meridians", {}))
 	if float(m_bonuses.get("gold_mult", 1.0)) > 1.0: multiplier *= float(m_bonuses.gold_mult)
 	if g.profile.get("relics", []).has("gamblerCoin"): multiplier *= 1.3
+	if str(g.profile.get("active_hexagram", "")) == "hex_dui": multiplier *= 1.2
 	var streak: int = int(g.profile.get("win_streak", 0))
 	var streak_mult: float = 1.0 + minf(float(streak) * 0.05, 0.25) if streak >= 2 else 1.0
 	multiplier *= streak_mult
@@ -615,6 +619,9 @@ func _grant_stage_rewards() -> void:
 			g._toast(g.tf("ui.ascension_unlocked", max_asc + 1), Color("ffd700"))
 		var boss_jade: int = 20 if kind == "greatboss" else 10
 		g.profile.spirit_jade = int(g.profile.get("spirit_jade", 0)) + boss_jade
+		var boss_sparks: int = 2 if kind == "greatboss" else 1
+		g.profile.astral_sparks = int(g.profile.get("astral_sparks", 0)) + boss_sparks
+		g._toast(g.tf("ui.astral_spark_earned_toast", boss_sparks), Color("c084fc"))
 		var order := ["emberBlade","jadePlate","soulPendant","moonStaff","thornArmor","tideCharm","stoneSpear","mistCloak","fortuneSeal","stormBow","phoenixMail","focusCharm"]
 		var id: String = order[(g.current_stage / 5 + int(g.profile.difficulty) * 2) % order.size()]
 		if not g.profile.equipment_owned.has(id): g.profile.equipment_owned.append(id)
@@ -782,7 +789,7 @@ func show_reward_details() -> void:
 		var r_tw := c_row.create_tween()
 		r_tw.tween_interval(float(i) * 0.06)
 		r_tw.tween_property(c_row, "modulate:a", 1.0, 0.22).set_trans(Tween.TRANS_QUAD)
-	var dust_gain := 15
+	var dust_gain := g._apply_hex_dui_spoils(15)
 	var skip_btn := g._button(g.tf("ui.reward_skip_dust", dust_gain), func():
 		g.profile.spirit_dust = int(g.profile.get("spirit_dust", 0)) + dust_gain
 		SpiritSave.write(g.profile)
@@ -1140,6 +1147,11 @@ func show_event(index: int, kind: String) -> void:
 		for choice in story_ev.get("choices", []):
 			var ch_label: String = str(choice.get("label_zh" if g.lang == "zh-Hans" else "label_en", "选择"))
 			var ch_type: String = str(choice.get("type", "leave"))
+			if ch_type == "upgrade_two":
+				var base_cost_disp: int = int(choice.get("gold_cost", 40))
+				var discounted_disp: int = g._card_upgrade_gold_cost(base_cost_disp)
+				if discounted_disp != base_cost_disp:
+					ch_label = ch_label.replace(str(base_cost_disp), str(discounted_disp))
 			var btn := g._button(ch_label, func():
 				match ch_type:
 					"heal":
@@ -1275,7 +1287,8 @@ func show_event(index: int, kind: String) -> void:
 						SpiritSave.write(g.profile)
 						g.begin_battle(index)
 					"upgrade_two":
-						var g_cost: int = int(choice.get("gold_cost", 40))
+						var base_cost: int = int(choice.get("gold_cost", 40))
+						var g_cost: int = g._card_upgrade_gold_cost(base_cost)
 						if int(g.profile.get("gold", 0)) < g_cost:
 							g._toast(g.t("ui.shop_need_gold"), g.EMBER)
 							return

@@ -853,6 +853,8 @@ func _shop_specialties_shelf() -> Control:
 		texts.add_child(g._label(item_desc, 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
 		var p_gold: int = int(item.get("price_gold", 0))
+		if str(item.get("id", "")) == "upgrade_stone" and p_gold > 0:
+			p_gold = g._card_upgrade_gold_cost(p_gold)
 		var p_jade: int = int(item.get("price_jade", 0))
 		var can_buy: bool = _can_pay(p_gold, p_jade)
 
@@ -1000,7 +1002,30 @@ func _build_shop_exchange(page: VBoxContainer) -> void:
 						if g.profile.deck.count(card_id) > int(g.profile.collection[card_id]):
 							var idx: int = g.profile.deck.find(card_id)
 							if idx >= 0:
-								g.profile.deck[idx] = "strike"
+								g.profile.deck[idx] = ""
+								var best_id: String = ""
+								var best_score: float = -INF
+								for raw_cid in g.profile.collection.keys():
+									var cand_id: String = str(raw_cid)
+									if int(g.profile.collection.get(cand_id, 0)) <= g.profile.deck.count(cand_id):
+										continue
+									var cand_card: Dictionary = g.content.card(cand_id)
+									if cand_card.is_empty() or str(cand_card.get("rarity", "")) == "Curse":
+										continue
+									var sc: float = g._card_build_score(cand_card)
+									if cand_id == card_id:
+										sc -= 1000.0
+									if sc > best_score:
+										best_score = sc
+										best_id = cand_id
+								if not best_id.is_empty():
+									g.profile.deck[idx] = best_id
+								else:
+									g.profile.collection["strike"] = int(g.profile.collection.get("strike", 0)) + 1
+									g.profile.deck[idx] = "strike"
+						if g.profile.get("deck_presets") is Dictionary:
+							g.profile.deck_presets[str(g.profile.get("active_deck_preset", 1))] = g.profile.deck.duplicate()
+						g._deck_entry_snapshot = g.profile.deck.duplicate()
 						SpiritSave.write(g.profile)
 						g._haptic("tap")
 						g._toast(g.tf("ui.recycle_success_toast", dust_val), g.JADE)

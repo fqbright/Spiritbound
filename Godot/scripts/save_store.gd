@@ -339,6 +339,7 @@ static func advance_cultivation_realm(profile: Dictionary) -> bool:
 	profile.cultivation_exp = 0
 	# Award realm breakthrough bonus
 	profile.health = clampi(int(profile.get("health", 60)) + 10, 1, 100)
+	profile.spiritual_root_points = int(profile.get("spiritual_root_points", 0)) + 2
 	write(profile)
 	return true
 

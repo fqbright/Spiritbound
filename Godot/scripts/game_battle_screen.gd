@@ -1506,6 +1506,7 @@ func _build_player_stage() -> Control:
 	var sprite := Sprite2D.new()
 	sprite.name = "PlayerSprite"
 	var spr_size := Vector2(108.0, 108.0)
+	var skin_tint: Color = g._active_hero_skin_tint()
 
 	if use_fox_rig:
 		# 1. Ground Aura (soft jade qi formation under feet)
@@ -1533,6 +1534,7 @@ func _build_player_stage() -> Control:
 		tail.scale = tail_scale
 		tail.position = Vector2(player_x, 44.0)
 		tail.z_index = -1
+		tail.modulate = skin_tint
 		tail.set_meta("base_scale", tail_scale)
 		stage.add_child(tail)
 		sprite.set_meta("rig_tail", tail)
@@ -1562,6 +1564,7 @@ func _build_player_stage() -> Control:
 		sprite.set_meta("base_scale", scale_factor)
 		sprite.position = Vector2(player_x, 52.0)
 		sprite.set_meta("base_pos_y", 52.0)
+		sprite.modulate = skin_tint
 		_install_hero_volumetric_shader(sprite, hero_sprite_key)
 		stage.add_child(sprite)
 
@@ -1616,6 +1619,7 @@ func _build_player_stage() -> Control:
 		sprite.set_meta("base_scale", scale_factor)
 		sprite.position = Vector2(player_x, 52.0)
 		sprite.set_meta("base_pos_y", 52.0)
+		sprite.modulate = skin_tint
 		_install_hero_volumetric_shader(sprite, hero_sprite_key)
 		stage.add_child(sprite)
 
@@ -2984,7 +2988,7 @@ func _card_view(instance: Dictionary, index: int, count: int) -> HandCard:
 		b_style.border_width_top = 1; b_style.border_width_bottom = 1
 		cap_badge.add_theme_stylebox_override("panel", b_style)
 		cap_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var b_lbl := g._label("CORE" if g.lang == "en" else "核心", 9, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+		var b_lbl := g._label(g.t("ui.card_capstone_badge"), 9, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 		b_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		b_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		b_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3011,7 +3015,7 @@ func _card_view(instance: Dictionary, index: int, count: int) -> HandCard:
 			var p_n: String = g.combat._canonical_element(prev_el) if g.combat.has_method("_canonical_element") else ""
 			var c_n: String = g.combat._canonical_element(card_el) if g.combat.has_method("_canonical_element") else ""
 			if (p_n == "wood" and c_n == "fire") or (p_n == "fire" and c_n == "earth") or (p_n == "earth" and c_n == "metal") or (p_n == "metal" and c_n == "water") or (p_n == "water" and c_n == "wood"):
-				badge_txt = "☯ 相生" if g.lang != "en" else "☯ RESONANCE"
+				badge_txt = g.t("ui.card_resonance_badge")
 
 		var c_lbl := g._label(badge_txt, 9, Color("5ffbe2"), HORIZONTAL_ALIGNMENT_CENTER)
 		c_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -4088,10 +4092,10 @@ func _resolve_play(hand_index: int, before: Array, player_shield_before: int = 0
 	var focus_gained: int = int(g.combat.state.player.get("focus", 0)) - player_focus_before
 	var strength_gained: int = int(g.combat.state.player.get("strength", 0)) - player_strength_before
 	if focus_gained > 0:
-		var focus_text: String = "+%d %s" % [focus_gained, g.t("desc.focus") if g.lang == "zh-Hans" else "Focus"]
+		var focus_text: String = "+%d %s" % [focus_gained, g.t("status.focus.name")]
 		await _animate_player_buff(focus_text)
 	elif strength_gained > 0:
-		var str_text: String = "+%d %s" % [strength_gained, g.t("desc.strength") if g.lang == "zh-Hans" else "Strength"]
+		var str_text: String = "+%d %s" % [strength_gained, g.t("status.strength.name")]
 		await _animate_player_buff(str_text)
 
 	# 4. Attack Slashes & Hits on Enemies (Curved Blade Arc / Beast Claws)
@@ -4878,23 +4882,28 @@ func _advance_to_reward() -> void:
 		var mod: Dictionary = g.active_modifier.duplicate()
 		g.active_modifier = {}
 		if bool(mod.get("is_tribulation", false)):
-			SpiritSave.advance_cultivation_realm(g.profile)
-			g._toast(g.t("ui.tribulation_victory_toast"), g.GOLD)
+			var realm_advanced: bool = SpiritSave.advance_cultivation_realm(g.profile)
 			g.show_camp()
+			g._toast(g.t("ui.tribulation_victory_toast"), g.GOLD)
+			if realm_advanced:
+				g._toast(g.tf("ui.spiritual_root_point_earned_toast", 2), g.JADE)
 			if g._camp_screen and g._camp_screen.has_method("_show_realm_breakthrough_ceremony"):
 				g._camp_screen._show_realm_breakthrough_ceremony(int(g.profile.get("cultivation_realm", 0)))
 			return
 		elif bool(mod.get("is_pagoda", false)):
 			var cleared_floor: int = maxi(1, int(mod.get("pagoda_floor", int(g.profile.get("pagoda_highest_floor", 1)))))
 			var next_floor: int = cleared_floor + 1
-			var gold_gain: int = 20 + cleared_floor * 5
-			var dust_gain: int = 8 + cleared_floor * 2
+			var gold_gain: int = g._apply_hex_dui_spoils(20 + cleared_floor * 5)
+			var dust_gain: int = g._apply_hex_dui_spoils(8 + cleared_floor * 2)
 			g.profile.gold = int(g.profile.get("gold", 0)) + gold_gain
 			g.profile.spirit_dust = int(g.profile.get("spirit_dust", 0)) + dust_gain
 			g._advance_quest("win_battles", 1)
 			g._advance_quest("earn_gold", gold_gain)
 			g._rewards_screen._grant_mastery_xp(12 + mini(cleared_floor, 20))
 			g._add_season_xp(30)
+			if cleared_floor % 5 == 0:
+				g.profile.astral_sparks = int(g.profile.get("astral_sparks", 0)) + 1
+				g._toast(g.tf("ui.astral_spark_earned_toast", 1), Color("c084fc"))
 			SpiritSave.record_pagoda_progress(g.profile, next_floor)
 			g._toast(g.tf("ui.pagoda_victory_toast_fmt", [cleared_floor, gold_gain, dust_gain]), g.GOLD)
 			g.show_challenges()

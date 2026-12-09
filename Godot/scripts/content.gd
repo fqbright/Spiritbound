@@ -663,7 +663,7 @@ const RELIC_RESONANCES = [
 	},
 	{
 		"id": "res_nether_pact",
-		"icon": "🕮",
+		"icon": "❖",
 		"color": "ff5577",
 		"relics": ["cursedTome", "bloodJade"],
 		"zh": "冥渊血契",
@@ -673,7 +673,7 @@ const RELIC_RESONANCES = [
 	},
 	{
 		"id": "res_chaos_titan",
-		"icon": "💎",
+		"icon": "◆",
 		"color": "b359ff",
 		"relics": ["titanBell", "chaosPrism"],
 		"zh": "太虚混沌",
@@ -713,7 +713,7 @@ const RELIC_RESONANCES = [
 	},
 	{
 		"id": "res_bastion_unbreakable",
-		"icon": "🛡️",
+		"icon": "⬡",
 		"color": "ffd700",
 		"relics": ["spiritArmor", "obsidianIdol"],
 		"zh": "金刚不坏",
@@ -1850,6 +1850,7 @@ func daily_trial_encounter(stage: int) -> Dictionary:
 		"damage": 6 + int(stage * 1.8),
 		"reward": 20 + stage * 6,
 		"name": enemy.name, "name_en": enemy.get("name_en", enemy.name), "art": enemy.art,
+		"art_key": str(enemy.get("art_key", str(enemy.art).get_file().get_basename())),
 		"mechanics": {"shield_per_turn": 4, "critical_every": 3, "enrage": 1} if stage >= DAILY_TRIAL_STAGES else ({"shield_per_turn": 3} if stage >= 8 else {}),
 		"adds": 1 if stage % 4 == 0 else 0,
 		"background": (stage - 1) % 5
@@ -1864,33 +1865,33 @@ const LETHAL_PUZZLES: Array[Dictionary] = [
 		"title_zh": "残卷一 · 烈火焚天",
 		"title_en": "Riddle I · Raging Flames",
 		"desc_zh": "敌方拥有 18 点生命与 8 点护盾，仅凭当前手牌与 3 点灵力，于本回合达成破甲斩杀！",
-		"desc_en": "Enemy has 18 HP and 8 Shield. Achieve lethal with 3 energy using exact status combos!",
+		"desc_en": "Enemy has 18 HP and 8 Shield. Achieve Turn-1 lethal with 3 Energy using exact Burn combos!",
 		"energy": 3,
-		"player_hp": 30,
-		"deck": ["foxfire", "cinder_slash", "strike"],
+		"player_hp": 20,
+		"deck": ["blaze_tempest", "samadhiFire", "cinder_slash"],
 		"enemy": {"name": "赤焰傀儡", "name_en": "Flame Golem", "health": 18, "shield": 8, "damage": 20, "art": "m_s003.png"}
 	},
 	{
 		"id": "puzzle_02",
 		"title_zh": "残卷二 · 幽冥绝灭",
 		"title_en": "Riddle II · Abyssal Lethal",
-		"desc_zh": "深渊尸王尚有 24 点生机，巧妙借由毒素叠积与毒爆催化于一瞬灭杀！",
-		"desc_en": "Enemy has 24 HP. Leverage poison stacking and catalyst to execute in one turn!",
-		"energy": 3,
+		"desc_zh": "尸煞鬼王拥有 28 点生命与 4 层剧毒，凭 4 点灵力把握出牌顺序，以剧毒催化达成绝杀！",
+		"desc_en": "Corpse King has 28 HP and 4 Poison. Spend 4 Energy in the exact order to stack and double Poison for lethal!",
+		"energy": 4,
 		"player_hp": 25,
 		"deck": ["venom_fang", "catalyst", "strike"],
-		"enemy": {"name": "尸煞鬼王", "name_en": "Corpse King", "health": 24, "shield": 0, "poison": 4, "damage": 25, "art": "m_s002.png"}
+		"enemy": {"name": "尸煞鬼王", "name_en": "Corpse King", "health": 28, "shield": 0, "poison": 4, "damage": 18, "art": "m_s002.png"}
 	},
 	{
 		"id": "puzzle_03",
 		"title_zh": "残卷三 · 磐石破军",
 		"title_en": "Riddle III · Bastion Rebound",
-		"desc_zh": "不动如山，借盾化刃。将重甲尽数化作破阵重击，一击决胜！",
-		"desc_en": "Convert towering stone shields into a crushing strike for instant victory!",
-		"energy": 3,
+		"desc_zh": "崩山巨猿拥有 28 点生命，凭 5 点灵力触发石系共鸣叠满护盾，再借盾化刃一击决胜！",
+		"desc_en": "Mountain Ape has 28 HP. With 5 Energy, trigger Stone Resonance to stack Shield and shatter it in one turn!",
+		"energy": 5,
 		"player_hp": 40,
-		"deck": ["ward", "bastionForm", "shieldSlam"],
-		"enemy": {"name": "崩山巨猿", "name_en": "Mountain Ape", "health": 20, "shield": 0, "damage": 30, "art": "m_s005.png"}
+		"deck": ["ironHide", "ward", "bastionForm", "shieldSlam"],
+		"enemy": {"name": "崩山巨猿", "name_en": "Mountain Ape", "health": 28, "shield": 0, "damage": 30, "art": "m_s005.png"}
 	}
 ]
 
@@ -1906,10 +1907,13 @@ func lethal_puzzle_encounter(p: Dictionary) -> Dictionary:
 		"chapter": 999, "level": 1,
 		"health": int(e_dict.get("health", 20)),
 		"damage": int(e_dict.get("damage", 10)),
+		"starting_shield": int(e_dict.get("shield", 0)),
+		"starting_poison": int(e_dict.get("poison", 0)),
 		"reward": 50,
 		"name": str(e_dict.get("name", "残局守卫")),
 		"name_en": str(e_dict.get("name_en", "Puzzle Guard")),
 		"art": str(e_dict.get("art", "m_s001.png")),
+		"art_key": str(e_dict.get("art_key", str(e_dict.get("art", "m_s001.png")).get_file().get_basename())),
 		"mechanics": {},
 		"adds": 0,
 		"background": 2
@@ -1960,19 +1964,24 @@ func pagoda_encounter(floor: int) -> Dictionary:
 	var affix_type: int = floor % 4
 	var mechanics: Dictionary = {}
 	var affix_name: String = ""
+	var affix_name_en: String = ""
 	match affix_type:
 		0:
 			mechanics["thorns"] = 2 + int(floor / 5)
 			affix_name = "【荆棘反震】"
+			affix_name_en = "[Thorns]"
 		1:
 			mechanics["enrage"] = 2
 			affix_name = "【狂暴嗜血】"
+			affix_name_en = "[Enrage]"
 		2:
-			mechanics["shield"] = 8 + int(floor / 4) * 4
+			mechanics["shield_per_turn"] = 8 + int(floor / 4) * 4
 			affix_name = "【金石玄甲】"
+			affix_name_en = "[Aegis]"
 		3:
-			mechanics["poison"] = 2
+			mechanics["poison_on_hit"] = 2
 			affix_name = "【万毒攻心】"
+			affix_name_en = "[Venom]"
 	return {
 		"chapter": 777,
 		"level": floor,
@@ -1980,7 +1989,7 @@ func pagoda_encounter(floor: int) -> Dictionary:
 		"damage": base_dmg,
 		"reward": 20 + floor * 5,
 		"name": "锁妖塔恶煞 · 第%d层 %s" % [floor, affix_name],
-		"name_en": "Demon Pagoda Fiend · Floor %d" % floor,
+		"name_en": "Demon Pagoda Fiend · Floor %d %s" % [floor, affix_name_en],
 		"art": "m_s00%d.png" % ((floor % 5) + 1),
 		"art_key": "m_s%03d" % ((floor % 5) + 1),
 		"tier": 3,
@@ -2033,6 +2042,7 @@ func weekly_challenge_encounter(stage: int) -> Dictionary:
 		"damage": 8 + int(stage * 2.4),
 		"reward": 30 + stage * 10,
 		"name": enemy.name, "name_en": enemy.get("name_en", enemy.name), "art": enemy.art,
+		"art_key": str(enemy.get("art_key", str(enemy.art).get_file().get_basename())),
 		"mechanics": {"shield_per_turn": 4, "critical_every": 3, "enrage": 1} if stage >= WEEKLY_CHALLENGE_STAGES else ({"shield_per_turn": 3} if stage >= 5 else {}),
 		"adds": 1 if stage % 3 == 0 else 0,
 		"background": (stage - 1) % 5
@@ -2397,6 +2407,7 @@ func abyss_encounter(floor: int) -> Dictionary:
 	var dmg: int = 7 + int(floor * 1.5)
 	var adds: int = 1 if floor % 3 == 0 else (2 if floor % 7 == 0 else 0)
 	var bgs: int = floor % 5
+	var enemy: Dictionary = ENEMIES[(maxi(1, floor) - 1) % ENEMIES.size()]
 	return {
 		"chapter": 99,
 		"level": floor,
@@ -2404,7 +2415,9 @@ func abyss_encounter(floor: int) -> Dictionary:
 		"damage": dmg,
 		"reward": 25 + floor * 5,
 		"name": "深渊守卫 · 层%d" % floor,
-		"art": "sentinel-v1.jpg",
+		"name_en": "Abyss Guardian · Floor %d" % floor,
+		"art": str(enemy.get("art", "res://assets/characters/monsters/m_s001.png")),
+		"art_key": str(enemy.get("art_key", "m_s001")),
 		"mechanics": {"shield_per_turn": 3} if floor > 5 else {},
 		"adds": adds,
 		"background": bgs
@@ -2431,6 +2444,7 @@ func ghost_arena_encounter(ghost_name: String, ghost_char_id: String, category: 
 	enc.name = ghost_name
 	enc.name_en = ghost_name
 	enc.art = ghost_char_id
+	enc["art_key"] = ghost_char_id
 	enc["is_ghost"] = true
 	return enc
 
@@ -3537,9 +3551,9 @@ const UI_TEXT = {
 	"ui.battle_chronicle_title": {"zh-Hans":"天道演武战报", "en":"Battle Chronicle"},
 	"ui.boss_phase_2_banner": {"zh-Hans":"【妖王法相 · 狂暴显圣】", "en":"【BOSS AVATAR: ENRAGE AWAKENING】"},
 	"ui.one_handed_title": {"zh-Hans":"单手沉浸模式", "en":"One-Handed Mode"},
-	"ui.one_handed_off": {"zh-Hans":"单手模式: 关闭", "en":"One-Handed: Off"},
-	"ui.one_handed_left": {"zh-Hans":"单手模式: 左手偏置", "en":"One-Handed: Left Hand"},
-	"ui.one_handed_right": {"zh-Hans":"单手模式: 右手偏置", "en":"One-Handed: Right Hand"},
+	"ui.one_handed_off": {"zh-Hans":"关闭", "en":"Off"},
+	"ui.one_handed_left": {"zh-Hans":"左手", "en":"Left"},
+	"ui.one_handed_right": {"zh-Hans":"右手", "en":"Right"},
 	"ui.fate_encounter_title": {"zh-Hans":"天机仙缘 · 仙道叩问", "en":"Daoist Fate Encounter"},
 	"ui.tribulation_title": {"zh-Hans":"九天紫霄雷劫", "en":"Nine Heavens Tribulation"},
 	"ui.tribulation_desc": {"zh-Hans":"天道威严，每 3 回合降下紫霄天罚，抵御雷劫突破桎梏！", "en":"Heavenly tribulation strikes every 3 turns. Endure the lightning to break through!"},
@@ -4353,8 +4367,22 @@ const UI_TEXT = {
 	"ui.season_pass_rune_chain": {"zh-Hans":"符文·连锁", "en":"Rune · Chain"},
 	"ui.season_pass_rune_vampiric": {"zh-Hans":"符文·吸血", "en":"Rune · Vampiric"},
 	"ui.card_fusion_need_two": {"zh-Hans":"牌组卡牌不足（需至少2张）", "en":"Need at least 2 cards in deck to fuse."},
+	"ui.card_fusion_cost_fmt": {"zh-Hans":"熔炼消耗：%d 金币 + %d 灵尘", "en":"Fusion Cost: %d Gold + %d Spirit Dust"},
+	"ui.card_fusion_need_cost": {"zh-Hans":"资源不足！需要 %d 金币与 %d 灵尘。", "en":"Insufficient funds! Need %d Gold and %d Spirit Dust."},
+	"ui.card_fusion_no_eligible": {"zh-Hans":"牌组中可融合的非融合卡牌不足（至少需要 2 张）", "en":"Need at least 2 non-fused cards in deck to fuse."},
 	"ui.card_fusion_opt_fmt": {"zh-Hans":"%s (灵气 %d)", "en":"%s (Cost %d)"},
 	"ui.card_fusion_preview_fmt": {"zh-Hans":"【%s】\n灵气: %d | 伤害: %d | 护盾: %d", "en":"[%s]\nCost: %d | DMG: %d | Shield: %d"},
+	"branch.flow_name": {"zh-Hans":"灵流", "en":"Flow"},
+	"branch.surge_name": {"zh-Hans":"激涌", "en":"Surge"},
+	"ui.card_capstone_badge": {"zh-Hans":"核心", "en":"CORE"},
+	"ui.card_resonance_badge": {"zh-Hans":"☯ 相生", "en":"☯ RESONANCE"},
+	"ui.fps_eco": {"zh-Hans":"省电", "en":"Eco"},
+	"ui.fps_std": {"zh-Hans":"流畅", "en":"Std"},
+	"ui.fps_max": {"zh-Hans":"极速", "en":"Max"},
+	"ui.settings_one_handed": {"zh-Hans":"单手操作模式", "en":"One-Handed Mode"},
+	"ui.settings_one_handed_desc": {"zh-Hans":"调整战斗手牌区偏置方向，方便单手拇指操作", "en":"Shift combat hand layout for comfortable thumb reach"},
+	"ui.astral_spark_earned_toast": {"zh-Hans":"获得星魄 +%d ✦", "en":"Earned +%d Astral Spark ✦"},
+	"ui.spiritual_root_point_earned_toast": {"zh-Hans":"获得灵根造化点 +%d", "en":"Earned +%d Spiritual Root Pts"},
 	"ui.chronicles_share_fmt": {"zh-Hans":"【灵界之契·修真战报】\n道号: %s\n结局: %s · 结算第 %d 关\n耗时: %d 回合 · 牌库: %s\n灵界之契 (Spiritbound) 欢迎道友切磋论道！", "en":"[Spiritbound · Battle Chronicle]\nCultivator: %s\nResult: %s · Stage %d\nTurns: %d · Deck: %s\nJoin the realm in Spiritbound!"},
 	"ui.foil_btn_short": {"zh-Hans":"镀", "en":"☆"},
 	"ui.upgrade_diff_cost_fmt": {"zh-Hans":"灵气: %d", "en":"Cost: %d"},
@@ -4866,22 +4894,22 @@ const AWAKENED_CARDS = {
 		"desc_zh": "获得额外 3 点护甲，并在回合结束保留 3 点护甲",
 		"desc_en": "Gain +3 bonus Shield, and retain 3 Shield at end of turn."
 	},
-	"spirit_surge": {
-		"id": "spirit_surge",
+	"spiritSurge": {
+		"id": "spiritSurge",
 		"name_zh": "九霄聚灵", "name_en": "Celestial Surge",
 		"bonus_energy": 1,
 		"desc_zh": "额外获得 1 点灵力与 1 点专注",
 		"desc_en": "Gain +1 extra Energy and +1 Focus."
 	},
-	"samadhi_fire": {
-		"id": "samadhi_fire",
+	"samadhiFire": {
+		"id": "samadhiFire",
 		"name_zh": "红莲业火", "name_en": "Crimson Lotus Flame",
 		"bonus_burn": 3,
 		"desc_zh": "额外施加 3 层焚身烈焰，伤害对全体敌人生效",
 		"desc_en": "Inflict 3 extra Burn to all enemies."
 	},
-	"shield_slam": {
-		"id": "shield_slam",
+	"shieldSlam": {
+		"id": "shieldSlam",
 		"name_zh": "撼地崩岳", "name_en": "Earthshaker Slam",
 		"bonus_ratio": 0.5,
 		"desc_zh": "基于护甲的伤害提升 50%，并眩晕目标 1 回合",
@@ -5009,14 +5037,14 @@ const DESTINY_BOONS = {
 	"heavenly_roots": {
 		"id": "heavenly_roots",
 		"name_zh": "天灵根", "name_en": "Heavenly Roots",
-		"icon": "🌱",
+		"icon": "❦",
 		"desc_zh": "五行亲和圆满：五行相生触发时额外获得 1 点灵力（每回合限 1 次）",
 		"desc_en": "Elemental perfection: Gain +1 Energy upon triggering Elemental Resonance (once per turn)"
 	},
 	"sword_heart": {
 		"id": "sword_heart",
 		"name_zh": "剑心通明", "name_en": "Sword Heart Clarity",
-		"icon": "⚔️",
+		"icon": "✕",
 		"desc_zh": "剑意自生：每回合打出的第一张攻击卡伤害提升 50%",
 		"desc_en": "Sharp intent: The first Attack card played each turn deals +50% damage"
 	},
@@ -5079,14 +5107,14 @@ const DESTINY_BOONS = {
 	"avatar_of_thunder": {
 		"id": "avatar_of_thunder",
 		"name_zh": "雷霆化身", "name_en": "Avatar of Thunder",
-		"icon": "⚡",
+		"icon": "ϟ",
 		"desc_zh": "天怒神罚：每回合打出第 3 张卡牌时，降下天雷对随机敌人造成 5 点伤害",
 		"desc_en": "Heaven's wrath: On playing your 3rd card each turn, call lightning dealing 5 damage"
 	},
 	"convergence_of_all": {
 		"id": "convergence_of_all",
 		"name_zh": "万象归一", "name_en": "Convergence of All",
-		"icon": "🌀",
+		"icon": "◈",
 		"desc_zh": "万象合流：牌组中每拥有 1 种不同元素的卡牌，全卡牌伤害与护甲 +1",
 		"desc_en": "Cosmic convergence: Gain +1 Damage and Shield for each unique element in deck"
 	}
