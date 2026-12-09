@@ -15,6 +15,7 @@ const TABLE_CLIENT_EVENTS: String = "client_events"
 
 static var _current_session: Dictionary = {}
 static var _session_loaded: bool = false
+static var force_offline_for_test: bool = false
 
 # ------------------------------------------------------------------------------
 # Session Storage & Token Management
@@ -97,6 +98,8 @@ static func get_display_name(language: String = "") -> String:
 # ------------------------------------------------------------------------------
 
 static func _http_request(url: String, method: int, extra_headers: PackedStringArray = PackedStringArray(), body_json: Variant = null, node: Node = null) -> Dictionary:
+	if force_offline_for_test:
+		return {"ok": false, "code": 0, "error": "Offline (test)", "data": null}
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
 	if tree == null:
 		return {"ok": false, "code": 0, "error": "Engine SceneTree unavailable", "data": null}

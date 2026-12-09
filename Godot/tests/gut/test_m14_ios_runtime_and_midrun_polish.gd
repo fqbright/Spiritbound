@@ -50,6 +50,7 @@ func after_all() -> void:
 		LogService.clear_session_marker()
 
 func after_each() -> void:
+	SupabaseClient.force_offline_for_test = false
 	Engine.time_scale = 1.0
 	SpiritAuth.simulate_mode = false
 	SpiritAuth._reset_apple_signin_in_flight()
@@ -473,7 +474,8 @@ func test_leaderboard_rank_badges_sample_notice_and_deck_polish():
 		_assert_no_forbidden_emojis([g.t("ui.leaderboard_sample_notice"), g.t("ui.leaderboard_submit_toast")],
 			"[%s] Leaderboard UI_TEXT" % lang_code)
 
-		# Open Leaderboard modal (headless offline fallback populates sample notice + top 3 rank badges)
+		# Force deterministic offline fallback so this unit test never races live Supabase HTTP latency in CI
+		SupabaseClient.force_offline_for_test = true
 		g.show_leaderboard()
 		await _settle_frames(4)
 		var lb_modal: Node = g.overlay.get_node_or_null("LeaderboardModal")
@@ -492,6 +494,8 @@ func test_leaderboard_rank_badges_sample_notice_and_deck_polish():
 			var lb_texts: Array[String] = []
 			_collect_texts(lb_modal, lb_texts)
 			_assert_no_forbidden_emojis(lb_texts, "[%s] LeaderboardModal" % lang_code)
+
+		SupabaseClient.force_offline_for_test = false
 
 		# Deck screen: DeckInscribeBtn centered icon + label, disabled + button contrast, Deck Coach advice emoji-free
 		g.show_deck()
