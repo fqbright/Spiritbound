@@ -205,7 +205,7 @@ func _add_map_right_rail(parent: Control) -> void:
 	ap_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	ap_icon.custom_minimum_size = Vector2(24, 24)
 	ap_icon.size = ap_icon.custom_minimum_size
-	ap_icon.position = Vector2(11, 8)
+	ap_icon.position = Vector2(11, 5)
 	ap_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if not auto_unlocked:
 		ap_icon.modulate = Color(0.4, 0.4, 0.4, 0.5)
@@ -216,7 +216,7 @@ func _add_map_right_rail(parent: Control) -> void:
 		auto_push_btn.add_child(lock_badge)
 	auto_push_btn.add_child(ap_icon)
 	var ap_lbl := g._label(g.t("ui.auto_battle"), 9, g.MUTED if not auto_unlocked else (g.GOLD if g.auto_battle_active else g.TEXT), HORIZONTAL_ALIGNMENT_CENTER)
-	ap_lbl.position = Vector2(0, 30)
+	ap_lbl.position = Vector2(0, 26)
 	ap_lbl.size = Vector2(46, 14)
 	ap_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	auto_push_btn.add_child(ap_lbl)
@@ -870,7 +870,7 @@ func _add_map_chapter(chapter: int) -> void:
 	# Chapter name floats over the painted art. Tapping opens Chapter Quick-Jump modal.
 	var plaque := Control.new()
 	plaque.name = "ChapterPlaque"
-	plaque.position = Vector2(g.MAP_WIDTH / 2.0 - 130.0, 114.0)
+	plaque.position = Vector2(g.MAP_WIDTH / 2.0 - 130.0, 126.0)
 	plaque.size = Vector2(260, 52)
 	plaque.mouse_filter = Control.MOUSE_FILTER_STOP if not locked else Control.MOUSE_FILTER_IGNORE
 	if not locked:
@@ -888,12 +888,16 @@ func _add_map_chapter(chapter: int) -> void:
 	plaque.add_child(plaque_stack)
 
 	var plaque_eyebrow := g._label(g.tf("ui.chapter_title", chapter + 1), 11, tint if not locked else g.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	plaque_eyebrow.add_theme_color_override("font_outline_color", Color(0.03, 0.06, 0.08, 0.95))
+	plaque_eyebrow.add_theme_constant_override("outline_size", 4)
 	plaque_eyebrow.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.95))
 	plaque_eyebrow.add_theme_constant_override("shadow_offset_y", 1)
 	plaque_stack.add_child(plaque_eyebrow)
 
 	var plaque_title_text := g.content.chapter_name(chapter, g.lang) + (" ▾" if not locked else "")
 	var plaque_name := g._label(plaque_title_text, 15, g.TEXT if not locked else g.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	plaque_name.add_theme_color_override("font_outline_color", Color(0.03, 0.06, 0.08, 0.95))
+	plaque_name.add_theme_constant_override("outline_size", 4)
 	plaque_name.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.95))
 	plaque_name.add_theme_constant_override("shadow_offset_y", 1)
 	plaque_stack.add_child(plaque_name)
@@ -902,9 +906,9 @@ func _add_map_chapter(chapter: int) -> void:
 		var back_curr_btn := g._button(g.t("ui.map_back_to_current"), func():
 			g.current_map_chapter = int(g.profile.position) / 5
 			show_map()
-		, Color("1d4a40"), Vector2(100, 24))
+		, Color("1d4a40"), Vector2(120, 44))
 		back_curr_btn.name = "MapBackToCurrentBtn"
-		back_curr_btn.position = Vector2((g.MAP_WIDTH - 100.0) / 2.0, 172.0)
+		back_curr_btn.position = Vector2((g.MAP_WIDTH - 120.0) / 2.0, 184.0)
 		band.add_child(back_curr_btn)
 
 # Replaces the old ChapterPrevBtn/ChapterNextBtn pair: a left/right swipe anywhere on the map
@@ -1447,7 +1451,7 @@ func _show_chapter_jump_modal() -> void:
 		if is_instance_valid(modal):
 			if modal.get_parent(): modal.get_parent().remove_child(modal)
 			modal.queue_free()
-	, Color("17363e"), Vector2(30, 30))
+	, Color("17363e"), Vector2(44, 44))
 	close_btn.name = "ChapterJumpCloseBtn"
 	close_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 	head.add_child(close_btn)
@@ -1480,7 +1484,7 @@ func _show_chapter_jump_modal() -> void:
 				modal.queue_free()
 			show_map()
 			g._haptic("light")
-		, btn_color, Vector2(0, 34))
+		, btn_color, Vector2(0, 44))
 		ch_btn.name = "ChapterJumpBtn_%d" % ch_idx
 		ch_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		ch_vbox.add_child(ch_btn)
@@ -1512,7 +1516,7 @@ func _show_ascension_modal() -> void:
 
 	var head := HBoxContainer.new()
 	head.add_child(g._label(g.t("ui.ascension_title"), 16, Color("e9d5ff")))
-	var close_btn := g._button("✕", func(): modal.queue_free(), Color("2e1065"), Vector2(30, 30))
+	var close_btn := g._button("✕", func(): modal.queue_free(), Color("2e1065"), Vector2(44, 44))
 	close_btn.name = "AscensionCloseBtn"
 	close_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 	head.add_child(close_btn)
@@ -1556,7 +1560,7 @@ func _show_ascension_modal() -> void:
 		if cur_val[0] > 0:
 			cur_val[0] -= 1
 			update_view.call()
-	, Color("3b1848"), Vector2(36, 32))
+	, Color("3b1848"), Vector2(44, 44))
 	dec_btn.name = "AscensionDecBtn"
 	level_row.add_child(dec_btn)
 
@@ -1566,7 +1570,7 @@ func _show_ascension_modal() -> void:
 		if cur_val[0] < highest:
 			cur_val[0] += 1
 			update_view.call()
-	, Color("3b1848"), Vector2(36, 32))
+	, Color("3b1848"), Vector2(44, 44))
 	inc_btn.name = "AscensionIncBtn"
 	level_row.add_child(inc_btn)
 
@@ -1578,7 +1582,7 @@ func _show_ascension_modal() -> void:
 		SpiritSave.write(g.profile)
 		modal.queue_free()
 		show_map()
-	, Color("581c87"), Vector2(160, 36))
+	, Color("581c87"), Vector2(160, 44))
 	save_btn.name = "AscensionConfirmBtn"
 	save_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	list.add_child(save_btn)
@@ -1611,7 +1615,7 @@ func _show_locked_node_intel(index: int) -> void:
 
 	var head := HBoxContainer.new()
 	head.add_child(g._label(g.t("ui.map_intel_preview"), 14, g.GOLD))
-	var close_btn := g._button("✕", func(): modal.queue_free(), Color("1c333a"), Vector2(30, 30))
+	var close_btn := g._button("✕", func(): modal.queue_free(), Color("1c333a"), Vector2(44, 44))
 	close_btn.name = "MapIntelCloseBtn"
 	close_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 	head.add_child(close_btn)
@@ -1669,7 +1673,7 @@ func _show_locked_node_intel(index: int) -> void:
 	var locked_hint := g._label(g.t("ui.map_intel_locked"), 9, Color("e09252"), HORIZONTAL_ALIGNMENT_CENTER, true)
 	list.add_child(locked_hint)
 
-	var ok_btn := g._button(g.t("ui.confirm") if g.content.UI_TEXT.has("ui.confirm") else "OK", func(): modal.queue_free(), Color("1b3d45"), Vector2(0, 36))
+	var ok_btn := g._button(g.t("ui.confirm") if g.content.UI_TEXT.has("ui.confirm") else "OK", func(): modal.queue_free(), Color("1b3d45"), Vector2(0, 44))
 	ok_btn.name = "MapIntelOkBtn"
 	list.add_child(ok_btn)
 
@@ -2063,16 +2067,16 @@ func show_chapter_transition(cleared_ch: int, next_ch: int, on_complete := Calla
 	transition_layer.move_child(screen_btn, 0)
 
 	# Skip button at top right
-	var skip_btn := g._button(g.t("ui.transition_skip"), finish_cb, Color(0.15, 0.2, 0.25, 0.8), Vector2(80, 32))
+	var skip_btn := g._button(g.t("ui.transition_skip"), finish_cb, Color(0.15, 0.2, 0.25, 0.8), Vector2(84, 44))
 	skip_btn.name = "ChapterTransitionSkipBtn"
 	skip_btn.anchor_left = 1.0
 	skip_btn.anchor_right = 1.0
 	skip_btn.anchor_top = 0.0
 	skip_btn.anchor_bottom = 0.0
-	skip_btn.offset_left = -96.0
+	skip_btn.offset_left = -100.0
 	skip_btn.offset_right = -16.0
 	skip_btn.offset_top = float(g._safe_top()) + 16.0
-	skip_btn.offset_bottom = float(g._safe_top()) + 48.0
+	skip_btn.offset_bottom = float(g._safe_top()) + 60.0
 	transition_layer.add_child(skip_btn)
 
 	# Animate the cutscene sequence!

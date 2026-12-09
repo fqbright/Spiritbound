@@ -1302,7 +1302,7 @@ func show_event(index: int, kind: String) -> void:
 	var auto_btn := g._button(auto_label, func():
 		g.toggle_auto_battle()
 		show_event(index, kind)
-	, Color("205944") if g.auto_battle_active else Color("1a3a42"), Vector2(90, 42))
+	, Color("205944") if g.auto_battle_active else Color("1a3a42"), Vector2(96, 44))
 	auto_btn.name = "EventAutoBattleToggle"
 	btn_row.add_child(auto_btn)
 	page.add_child(btn_row)
@@ -1422,7 +1422,7 @@ func _show_victory_card_modal() -> void:
 
 	var encounter: Dictionary = g._current_encounter()
 	var enc_name: String = str(encounter.get("name_en", encounter.name)) if g.lang == "en" else str(encounter.get("name", ""))
-	var title_key: String = str(g.profile.get("prestige_title", "ui.title_master"))
+	var title_key: String = str(g.profile.get("prestige_title", "ui.title_initiate"))
 	var title_str: String = g.t(title_key)
 	var turns_val: int = int(g.battle_telemetry.get("turns", 1))
 	var dmg_val: int = int(g.battle_telemetry.get("dmg_dealt", 0))
@@ -1468,7 +1468,7 @@ func _show_victory_card_modal() -> void:
 		])
 		g._clipboard_set(share_text)
 		g._toast(g.t("ui.victory_card_copied"), g.GOLD)
-	, g.GOLD, Vector2(0, 36))
+	, g.GOLD, Vector2(0, 44))
 	copy_btn.name = "VictoryCardCopyBtn"
 	vbox.add_child(copy_btn)
 
@@ -1641,7 +1641,7 @@ func show_run_recap() -> void:
 		]
 		DisplayServer.clipboard_set(seed_str)
 		g._toast(g.t("ui.run_recap_seed_copied"), g.JADE)
-	, Color("1e3d34"), Vector2(200, 36))
+	, Color("1e3d34"), Vector2(200, 44))
 	copy_seed_btn.name = "RunRecapCopySeedBtn"
 	copy_seed_btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	stack.add_child(copy_seed_btn)
@@ -1898,7 +1898,7 @@ func _show_victory_scroll_modal() -> void:
 		var share_text := g.tf("ui.victory_scroll_share_fmt", [stage_name, turns, dmg, blk, mvp_card_name])
 		DisplayServer.clipboard_set(share_text)
 		g._toast(g.t("ui.victory_scroll_copied"), g.GOLD)
-	, Color("8c2d19"), Vector2(0, 32))
+	, Color("8c2d19"), Vector2(0, 44))
 	copy_btn.name = "CopyScrollBtn"
 	vbox.add_child(copy_btn)
 

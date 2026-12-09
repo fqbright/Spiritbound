@@ -916,8 +916,7 @@ func end_turn() -> void:
 			var fire_r: int = int(state.get("spiritual_roots", {}).get("fire", 1))
 			if fire_r > 1:
 				burn_damage = int(round(burn_damage * (1.0 + float(fire_r - 1) * 0.1)))
-			_damage_enemy(enemy_index,burn_damage,false)
-			if state.has("stats"): state.stats.dot_damage = int(state.stats.get("dot_damage", 0)) + burn_damage
+			_damage_enemy(enemy_index, burn_damage, false, true)
 			enemy.burn = maxi(0,enemy.burn - 1)
 		# Poison is Burn's non-decaying counterpart — Miasma Witch's whole identity is that it
 		# keeps ticking every turn until the target is healed or dies, not worn down by 1 each
@@ -925,8 +924,7 @@ func end_turn() -> void:
 		if int(enemy.get("poison", 0)) > 0 and enemy.health > 0:
 			var poison_mult: float = 1.2 if str(state.get("deck_archetype", "")) == "archetype_poison" else 1.0
 			var p_dmg: int = int(round(float(enemy.poison) * poison_mult))
-			_damage_enemy(enemy_index, p_dmg, false)
-			if state.has("stats"): state.stats.dot_damage = int(state.stats.get("dot_damage", 0)) + p_dmg
+			_damage_enemy(enemy_index, p_dmg, false, true)
 		if int(enemy.get("vulnerable",0)) > 0: enemy.vulnerable = maxi(0, int(enemy.vulnerable) - 1)
 		if int(enemy.get("weak",0)) > 0: enemy.weak = maxi(0, int(enemy.weak) - 1)
 		if state.phase != "player": return
@@ -1043,7 +1041,7 @@ func end_turn() -> void:
 			var ven_e: Dictionary = state.enemies[vi]
 			if ven_e.health > 0 and int(ven_e.get("poison", 0)) > 0:
 				var v_dmg := maxi(1, int(round(float(ven_e.poison) * 0.5)))
-				_damage_enemy(vi, v_dmg, true)
+				_damage_enemy(vi, v_dmg, true, true)
 	if _has_resonance("res_blood_seed"):
 		var target_hp: int = state.player.health + 4
 		if target_hp > state.player.max_health:
@@ -1198,7 +1196,7 @@ func _resolve_effects(card: Dictionary, target_index: int, bonus: int, scale: fl
 							state.enemies[target_index].shield = maxi(0, int(state.enemies[target_index].get("shield", 0)) - 2)
 	return dealt
 
-func _damage_enemy(index: int, amount: int, pierce: bool) -> int:
+func _damage_enemy(index: int, amount: int, pierce: bool, is_dot: bool = false) -> int:
 	if index < 0 or index >= state.enemies.size(): return 0
 	var enemy: Dictionary = state.enemies[index]
 	if enemy.health <= 0: return 0
@@ -1231,17 +1229,22 @@ func _damage_enemy(index: int, amount: int, pierce: bool) -> int:
 		"damage": dealt,
 		"absorbed": absorbed,
 		"pierce": pierce,
+		"is_dot": is_dot,
 		"vulnerable": int(enemy.get("vulnerable", 0)) > 0,
 		"lethal": enemy.health <= 0,
 		"heavy": dealt >= 25 or amount >= 25
 	})
 	if state.has("stats"):
-		state.stats.damage_dealt = int(state.stats.get("damage_dealt", 0)) + (dealt + absorbed)
-		state.stats.direct_damage = int(state.stats.get("direct_damage", 0)) + (dealt + absorbed)
-		if str(state.get("current_card_id", "")) != "":
+		var hit_total: int = dealt + absorbed
+		state.stats.damage_dealt = int(state.stats.get("damage_dealt", 0)) + hit_total
+		if is_dot:
+			state.stats.dot_damage = int(state.stats.get("dot_damage", 0)) + hit_total
+		else:
+			state.stats.direct_damage = int(state.stats.get("direct_damage", 0)) + hit_total
+		if not is_dot and str(state.get("current_card_id", "")) != "":
 			var cid: String = str(state.current_card_id)
 			if not state.stats.has("card_damage_tally"): state.stats.card_damage_tally = {}
-			var new_dmg: int = int(state.stats.card_damage_tally.get(cid, 0)) + (dealt + absorbed)
+			var new_dmg: int = int(state.stats.card_damage_tally.get(cid, 0)) + hit_total
 			state.stats.card_damage_tally[cid] = new_dmg
 			if new_dmg > int(state.stats.get("mvp_card_damage", 0)):
 				state.stats.mvp_card = cid

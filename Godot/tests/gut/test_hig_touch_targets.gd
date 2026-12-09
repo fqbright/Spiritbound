@@ -15,6 +15,7 @@ func before_all() -> void:
 func _create_mounted_game(lang_code: String) -> SpiritGame:
 	var scene: PackedScene = load("res://Main.tscn")
 	var game: SpiritGame = scene.instantiate() as SpiritGame
+	game.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	game.custom_minimum_size = VIEWPORT_SIZE
 	game.size = VIEWPORT_SIZE
 	add_child_autofree(game)
@@ -340,3 +341,236 @@ func test_settings_and_leaderboard_modals_touch_targets_zh_and_en() -> void:
 			if insp0 != null:
 				assert_true(insp0.size.x >= TOUCH_MIN and insp0.size.y >= TOUCH_MIN,
 					"[%s] DeckInspectBtn_0 >= 44x44" % lang_code)
+
+func test_m6_title_account_auth_modal_touch_targets_zh_and_en() -> void:
+	for lang_code: String in ["zh-Hans", "en"]:
+		var game := _create_mounted_game(lang_code)
+		await _settle_frames(2)
+
+		# TitleScreen (guest)
+		game.show_title_screen()
+		await _settle_frames(3)
+		var n_title_guest := _assert_all_enabled_buttons_hig(game.root, "TitleGuest/%s" % lang_code)
+		assert_gt(n_title_guest, 5, "[%s] TitleScreen guest rendered interactive buttons" % lang_code)
+
+		# TitleScreen (linked)
+		SpiritSave.link_account(game.profile, "apple", "apple_m6_title", "m6@test.com", "M6Tester")
+		game.show_title_screen()
+		await _settle_frames(3)
+		var n_title_linked := _assert_all_enabled_buttons_hig(game.root, "TitleLinked/%s" % lang_code)
+		assert_gt(n_title_linked, 3, "[%s] TitleScreen linked rendered interactive buttons" % lang_code)
+
+		# AccountSetup
+		game.show_account_setup()
+		await _settle_frames(3)
+		var n_acc := _assert_all_enabled_buttons_hig(game.root, "AccountSetup/%s" % lang_code)
+		assert_gt(n_acc, 4, "[%s] AccountSetup rendered interactive buttons" % lang_code)
+
+		# AuthModal (login + signup + signed-in) + bounded viewport height via AuthModalScroll
+		game.show_map()
+		await _settle_frames(2)
+		game.show_auth_modal()
+		await _settle_frames(3)
+		var auth_modal: Node = game.overlay.find_child("AuthModal", true, false)
+		assert_not_null(auth_modal, "[%s] AuthModal opened" % lang_code)
+		if auth_modal != null:
+			var auth_scroll: ScrollContainer = auth_modal.find_child("AuthModalScroll", true, false) as ScrollContainer
+			assert_not_null(auth_scroll, "[%s] AuthModal uses bounded AuthModalScroll" % lang_code)
+			_assert_all_enabled_buttons_hig(auth_modal, "AuthModalLogin/%s" % lang_code)
+			# Switch to signup mode while signed-in (AuthNameInput + AuthSignOutBtn both visible)
+			var tab_signup: Button = auth_modal.find_child("AuthTabSignup", true, false) as Button
+			assert_not_null(tab_signup, "[%s] AuthTabSignup exists" % lang_code)
+			if tab_signup != null:
+				tab_signup.pressed.emit()
+				await _settle_frames(3)
+				_assert_all_enabled_buttons_hig(auth_modal, "AuthModalSignupSignedIn/%s" % lang_code)
+			var auth_panel: PanelContainer = auth_scroll.get_parent() as PanelContainer
+			assert_not_null(auth_panel, "[%s] AuthModal panel exists" % lang_code)
+			if auth_panel != null:
+				assert_true(auth_panel.size.y <= VIEWPORT_SIZE.y,
+					"[%s] AuthModal panel height (%.1f) fits within 844px viewport" % [lang_code, auth_panel.size.y])
+				assert_true(auth_panel.size.x <= VIEWPORT_SIZE.x,
+					"[%s] AuthModal panel width (%.1f) fits within 390px viewport" % [lang_code, auth_panel.size.x])
+		game._close_auth_modal()
+
+func test_m6_season_pass_friends_meridian_fusion_sweep_touch_targets_zh_and_en() -> void:
+	for lang_code: String in ["zh-Hans", "en"]:
+		var game := _create_mounted_game(lang_code)
+		await _settle_frames(2)
+		game.profile.unlocked = 25
+		game.profile.season_pass = {"xp": 450, "claimed_free": [], "claimed_premium": [], "is_premium": false}
+
+		# SeasonPass free without billing provider
+		PurchaseService.clear_provider()
+		game.show_season_pass()
+		await _settle_frames(3)
+		_assert_all_enabled_buttons_hig(game.root, "SeasonPassFreeNoProv/%s" % lang_code)
+
+		# SeasonPass free with billing provider
+		PurchaseService.set_provider(BillingProviderStub.new())
+		game.show_season_pass()
+		await _settle_frames(3)
+		_assert_all_enabled_buttons_hig(game.root, "SeasonPassFreeWithProv/%s" % lang_code)
+		PurchaseService.clear_provider()
+
+		# SeasonPass premium
+		game.profile.season_pass.is_premium = true
+		game.show_season_pass()
+		await _settle_frames(3)
+		_assert_all_enabled_buttons_hig(game.root, "SeasonPassPremium/%s" % lang_code)
+
+		# FriendsModal (guest & linked with a friend entry)
+		game.show_map()
+		await _settle_frames(2)
+		game.profile.friends = [{"user_id": "friend_m6_1", "name": "AllyFox"}]
+		game._camp_screen.show_friends_modal()
+		await _settle_frames(3)
+		var fr_guest: Node = game.overlay.find_child("FriendsModal", true, false)
+		assert_not_null(fr_guest, "[%s] FriendsModal opened (guest)" % lang_code)
+		if fr_guest != null:
+			_assert_all_enabled_buttons_hig(fr_guest, "FriendsGuest/%s" % lang_code)
+		SpiritSave.link_account(game.profile, "apple", "apple_fr_m6", "fr@test.com", "FrTester")
+		game._camp_screen.show_friends_modal()
+		await _settle_frames(3)
+		var fr_linked: Node = game.overlay.find_child("FriendsModal", true, false)
+		if fr_linked != null:
+			_assert_all_enabled_buttons_hig(fr_linked, "FriendsLinked/%s" % lang_code)
+		game._camp_screen._close_friends_modal()
+
+		# MeridianModal
+		game.show_meridian_modal()
+		await _settle_frames(3)
+		var mer_modal: Node = game.overlay.find_child("MeridianModal", true, false)
+		assert_not_null(mer_modal, "[%s] MeridianModal opened" % lang_code)
+		if mer_modal != null:
+			_assert_all_enabled_buttons_hig(mer_modal, "Meridian/%s" % lang_code)
+		game._camp_screen._close_meridian_modal()
+
+		# CardFusionModal
+		game._camp_screen.show_card_fusion_modal()
+		await _settle_frames(3)
+		var cf_modal: Node = game.overlay.find_child("CardFusionModal", true, false)
+		assert_not_null(cf_modal, "[%s] CardFusionModal opened" % lang_code)
+		if cf_modal != null:
+			_assert_all_enabled_buttons_hig(cf_modal, "CardFusion/%s" % lang_code)
+			cf_modal.queue_free()
+			await _settle_frames(2)
+
+		# SweepResultModal
+		game._show_sweep_result_modal(0, 45, 5)
+		await _settle_frames(3)
+		var sw_modal: Node = game.overlay.find_child("SweepResultModal", true, false)
+		assert_not_null(sw_modal, "[%s] SweepResultModal opened" % lang_code)
+		if sw_modal != null:
+			_assert_all_enabled_buttons_hig(sw_modal, "SweepResult/%s" % lang_code)
+			sw_modal.queue_free()
+			await _settle_frames(2)
+
+func test_m6_secondary_modals_and_deck_presets_overflow_zh_and_en() -> void:
+	for lang_code: String in ["zh-Hans", "en"]:
+		var game := _create_mounted_game(lang_code)
+		await _settle_frames(2)
+		game.profile.unlocked = 25
+		game.profile.highest_ascension = 5
+		game.show_map()
+		await _settle_frames(2)
+
+		# DeleteAccountModal
+		game.show_delete_account_modal()
+		await _settle_frames(3)
+		var del_m: Node = game.overlay.find_child("DeleteAccountModal", true, false)
+		assert_not_null(del_m, "[%s] DeleteAccountModal opened" % lang_code)
+		if del_m != null:
+			_assert_all_enabled_buttons_hig(del_m, "DeleteAccount/%s" % lang_code)
+			del_m.queue_free()
+			await _settle_frames(1)
+
+		# SamsaraModal
+		game.show_samsara_modal()
+		await _settle_frames(3)
+		var sam_m: Node = game.overlay.find_child("SamsaraModal", true, false)
+		assert_not_null(sam_m, "[%s] SamsaraModal opened" % lang_code)
+		if sam_m != null:
+			_assert_all_enabled_buttons_hig(sam_m, "Samsara/%s" % lang_code)
+			sam_m.queue_free()
+			await _settle_frames(1)
+
+		# IdleHarvestModal
+		game.show_idle_harvest_modal()
+		await _settle_frames(3)
+		var idle_m: Node = game.overlay.find_child("IdleHarvestModal", true, false)
+		assert_not_null(idle_m, "[%s] IdleHarvestModal opened" % lang_code)
+		if idle_m != null:
+			_assert_all_enabled_buttons_hig(idle_m, "IdleHarvest/%s" % lang_code)
+			idle_m.queue_free()
+			await _settle_frames(1)
+
+		# StaminaModal
+		game.show_stamina_modal()
+		await _settle_frames(3)
+		var stam_m: Node = game.overlay.find_child("StaminaModal", true, false)
+		assert_not_null(stam_m, "[%s] StaminaModal opened" % lang_code)
+		if stam_m != null:
+			_assert_all_enabled_buttons_hig(stam_m, "Stamina/%s" % lang_code)
+			stam_m.queue_free()
+			await _settle_frames(1)
+
+		# MapNodeIntelModal
+		game._show_locked_node_intel(30)
+		await _settle_frames(3)
+		var intel_m: Node = game.overlay.find_child("MapNodeIntelModal", true, false)
+		assert_not_null(intel_m, "[%s] MapNodeIntelModal opened" % lang_code)
+		if intel_m != null:
+			_assert_all_enabled_buttons_hig(intel_m, "MapNodeIntel/%s" % lang_code)
+			intel_m.queue_free()
+			await _settle_frames(1)
+
+		# AscensionModal
+		game._map_screen._show_ascension_modal()
+		await _settle_frames(3)
+		var asc_m: Node = game.overlay.find_child("AscensionModal", true, false)
+		assert_not_null(asc_m, "[%s] AscensionModal opened" % lang_code)
+		if asc_m != null:
+			_assert_all_enabled_buttons_hig(asc_m, "Ascension/%s" % lang_code)
+			asc_m.queue_free()
+			await _settle_frames(1)
+
+		# ChapterJumpModal
+		game._map_screen._show_chapter_jump_modal()
+		await _settle_frames(3)
+		var cj_m: Node = game.overlay.find_child("ChapterJumpModal", true, false)
+		assert_not_null(cj_m, "[%s] ChapterJumpModal opened" % lang_code)
+		if cj_m != null:
+			_assert_all_enabled_buttons_hig(cj_m, "ChapterJump/%s" % lang_code)
+			cj_m.queue_free()
+			await _settle_frames(1)
+
+		# Expanded DeckToolsDrawer with 16-char custom preset names
+		game.profile["deck_preset_names"] = {
+			"1": "WWWWWWWWWWWWWWWW",
+			"2": "MMMMMMMMMMMMMMMM",
+			"3": "ThunderFlameDeck"
+		}
+		game.show_deck()
+		game.deck_tools_expanded = true
+		game.show_deck()
+		await _settle_frames(3)
+		_assert_all_enabled_buttons_hig(game.root, "DeckExpandedLongPresets/%s" % lang_code)
+		var preset_row: Control = game.root.find_child("DeckPresetRow", true, false) as Control
+		assert_not_null(preset_row, "[%s] DeckPresetRow exists" % lang_code)
+		if preset_row != null:
+			assert_true(preset_row.get_combined_minimum_size().x <= 362.0,
+				"[%s] DeckPresetRow min width (%.1f) <= 362px" % [
+					lang_code, preset_row.get_combined_minimum_size().x
+				])
+			assert_true(preset_row.global_position.x + preset_row.size.x <= VIEWPORT_SIZE.x + 1.0,
+				"[%s] DeckPresetRow does not overflow 390px viewport (end=%.1f)" % [
+					lang_code, preset_row.global_position.x + preset_row.size.x
+				])
+			for idx: int in [1, 2, 3]:
+				var pbtn: Button = preset_row.find_child("PresetBtn_%d" % idx, true, false) as Button
+				assert_not_null(pbtn, "[%s] PresetBtn_%d exists" % [lang_code, idx])
+				if pbtn != null:
+					assert_true(pbtn.clip_text, "[%s] PresetBtn_%d enables clip_text" % [lang_code, idx])
+					assert_eq(pbtn.text_overrun_behavior, TextServer.OVERRUN_TRIM_ELLIPSIS,
+						"[%s] PresetBtn_%d trims with ellipsis" % [lang_code, idx])

@@ -74,7 +74,14 @@ static func get_email() -> String:
 		return str(user["email"])
 	return str(sess.get("email", ""))
 
-static func get_display_name() -> String:
+static func _default_player_name(language: String = "") -> String:
+	var lang_code: String = language
+	if lang_code.is_empty():
+		lang_code = "zh-Hans" if OS.get_locale_language().begins_with("zh") else "en"
+	var entry: Dictionary = SpiritContent.UI_TEXT.get("ui.default_player_name", {})
+	return str(entry.get(lang_code, entry.get("en", "Spirit Explorer")))
+
+static func get_display_name(language: String = "") -> String:
 	var sess := load_session()
 	var user: Dictionary = sess.get("user", {})
 	var meta: Dictionary = user.get("user_metadata", {})
@@ -83,7 +90,7 @@ static func get_display_name() -> String:
 	var email_str := get_email()
 	if not email_str.is_empty():
 		return email_str.split("@")[0]
-	return "驭灵者"
+	return _default_player_name(language)
 
 # ------------------------------------------------------------------------------
 # Internal HTTP Dispatcher
@@ -637,10 +644,14 @@ static func submit_score(category: String, score: int, player_name: String, char
 	if not token.is_empty():
 		headers.append("Authorization: Bearer " + token)
 
+	var resolved_name: String = player_name
+	if resolved_name.is_empty():
+		var lang_code: String = str(node.get("lang")) if (node != null and "lang" in node) else ""
+		resolved_name = _default_player_name(lang_code)
 	var body := {
 		"category": category,
 		"score": score,
-		"player_name": player_name if not player_name.is_empty() else "驭灵者",
+		"player_name": resolved_name,
 		"character_id": character_id if not character_id.is_empty() else "fox",
 		"user_id": uid,
 		"extra": extra,

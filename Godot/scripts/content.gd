@@ -3024,7 +3024,7 @@ const UI_TEXT = {
 	"ui.rest_heal_choice": {"zh-Hans":"灵火调息 · 获得 ◆35 灵石", "en":"Spirit Rest · Gain ◆35 Gold"},
 	"ui.rest_purify_choice": {"zh-Hans":"遗忘祭坛 · 净化并替换一张卡牌", "en":"Purify Altar · Banish & replace a card"},
 	"ui.rest_smith_choice": {"zh-Hans":"灵火淬炼 · 强化一张卡牌 (+1)", "en":"Spirit Smith · Upgrade a card (+1)"},
-	"ui.shop_purge_service": {"zh-Hans":"遗忘仪式 · 移除一张卡牌", "en":"Oblivion Ritual · Purge a card"},
+	"ui.shop_purge_service": {"zh-Hans":"遗忘仪式 · 移除卡牌", "en":"Oblivion · Purge Card"},
 	"ui.purge_title": {"zh-Hans":"遗忘祭坛", "en":"Altar of Oblivion"},
 	"ui.purge_sub": {"zh-Hans":"选择一张卡牌永久从牌组中放逐，获得灵火祝福", "en":"Select a card to banish from deck & gain a spirit blessing"},
 	"ui.purge_confirm": {"zh-Hans":"放逐", "en":"Banish"},
@@ -3523,6 +3523,7 @@ const UI_TEXT = {
 	"ui.victory_card_title": {"zh-Hans":"封神试炼 · 道印画卷", "en":"Spirit Trial · Victory Scroll"},
 	"ui.victory_card_copied": {"zh-Hans":"道印战报文本已复制，可分享至同道！", "en":"Victory recap copied to clipboard!"},
 	"ui.title_label": {"zh-Hans":"修仙尊号", "en":"Prestige Title"},
+	"ui.title_initiate": {"zh-Hans":"初入灵途", "en":"Spirit Initiate"},
 	"ui.title_frost": {"zh-Hans":"踏雪寻仙", "en":"Frost Pathfinder"},
 	"ui.title_flame": {"zh-Hans":"踏火焚天", "en":"Flame Dominator"},
 	"ui.title_thunder": {"zh-Hans":"九天劫雷尊", "en":"Thunder Sovereign"},
@@ -3615,6 +3616,10 @@ const UI_TEXT = {
 	"ui.auth_apple": {"zh-Hans":"通过 Apple 登录", "en":"Sign in with Apple"},
 	"ui.auth_google": {"zh-Hans":"通过 Google 登录", "en":"Sign in with Google"},
 	"ui.auth_guest": {"zh-Hans":"游客账号", "en":"Guest Account"},
+	"ui.auth_guest_short": {"zh-Hans":"游客账号", "en":"Guest"},
+	"ui.auth_guest_local": {"zh-Hans":"游客 (本地)", "en":"Guest (Local)"},
+	"ui.auth_cloud_account": {"zh-Hans":"云端账号", "en":"Cloud Account"},
+	"ui.default_player_name": {"zh-Hans":"灵界探险家", "en":"Spirit Explorer"},
 	"ui.auth_status_guest": {"zh-Hans":"当前为游客账号 (未绑定云端)", "en":"Currently Guest Account (Unlinked)"},
 	"ui.auth_status_linked": {"zh-Hans":"已绑定 %s 账号", "en":"Linked with %s"},
 	"ui.auth_linked_apple": {"zh-Hans":"已绑定 Apple 账号: %s", "en":"Linked Apple Account: %s"},
@@ -4326,7 +4331,8 @@ const UI_TEXT = {
 	"ui.combat_effects_player": {"zh-Hans":"我方状态", "en":"Player Statuses"},
 	"ui.combat_effects_gear": {"zh-Hans":"法宝、灵物与共鸣", "en":"Gear, Relics & Resonances"},
 	"ui.combat_effects_enemies": {"zh-Hans":"敌方状态", "en":"Enemy Statuses"},
-	"ui.combat_effects_empty": {"zh-Hans":"当前战局暂无激活状态或词条。", "en":"No active statuses or modifiers right now."}
+	"ui.combat_effects_empty": {"zh-Hans":"当前战局暂无激活状态或词条。", "en":"No active statuses or modifiers right now."},
+	"ui.deck_reverted_toast": {"zh-Hans":"牌组未满 25 张，已还原为进入前的牌组", "en":"Deck incomplete (<25 cards) — reverted to previous deck"}
 }
 
 func ui(key: String, language := "zh-Hans") -> String:

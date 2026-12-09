@@ -248,7 +248,7 @@ func show_deck_upgrade(return_callback: Callable, on_done := Callable()) -> void
 				g._toast(g.tf("ui.upgrade_branch_chosen", [card_name, g.t("ui.upgrade_branch_flow")]), g.JADE)
 				if on_done.is_valid(): on_done.call()
 				else: return_callback.call()
-			, Color("1e4a42"), Vector2(80, 38))
+			, Color("1e4a42"), Vector2(84, 44))
 			flow_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			hbox.add_child(flow_btn)
 
@@ -262,7 +262,7 @@ func show_deck_upgrade(return_callback: Callable, on_done := Callable()) -> void
 				g._toast(g.tf("ui.upgrade_branch_chosen", [card_name, g.t("ui.upgrade_branch_surge")]), g.GOLD)
 				if on_done.is_valid(): on_done.call()
 				else: return_callback.call()
-			, g.EMBER if up_lvl > 0 else g.GOLD, Vector2(80, 38))
+			, g.EMBER if up_lvl > 0 else g.GOLD, Vector2(84, 44))
 			surge_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			hbox.add_child(surge_btn)
 		else:
@@ -524,13 +524,14 @@ func _build_shop_curated(page: VBoxContainer) -> void:
 	page.add_child(timer_row)
 
 	var svc_row := HBoxContainer.new()
-	svc_row.custom_minimum_size.y = 56
+	svc_row.custom_minimum_size.y = 64
 	svc_row.add_theme_constant_override("separation", 8)
 	page.add_child(svc_row)
 
 	var purge_svc := Button.new()
 	purge_svc.name = "ShopPurgeBtn"
-	purge_svc.custom_minimum_size.y = 56
+	purge_svc.custom_minimum_size.y = 64
+	purge_svc.clip_contents = true
 	purge_svc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	purge_svc.focus_mode = Control.FOCUS_NONE
 	var can_purge: bool = int(g.profile.gold) >= 50
@@ -542,7 +543,11 @@ func _build_shop_curated(page: VBoxContainer) -> void:
 
 	var purge_row := HBoxContainer.new()
 	purge_row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	purge_row.add_theme_constant_override("separation", 8)
+	purge_row.offset_left = 8.0
+	purge_row.offset_right = -8.0
+	purge_row.offset_top = 4.0
+	purge_row.offset_bottom = -4.0
+	purge_row.add_theme_constant_override("separation", 6)
 	purge_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	purge_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	purge_svc.add_child(purge_row)
@@ -551,16 +556,21 @@ func _build_shop_curated(page: VBoxContainer) -> void:
 	purge_badge.add_child(g._icon_badge("✦", Color("c79bff"), 32, 16))
 	purge_row.add_child(purge_badge)
 	var purge_texts := VBoxContainer.new()
+	purge_texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	purge_texts.alignment = BoxContainer.ALIGNMENT_CENTER
 	purge_texts.add_theme_constant_override("separation", 1)
 	purge_texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	purge_row.add_child(purge_texts)
-	purge_texts.add_child(g._label(g.t("ui.shop_purge_service"), 11, g.TEXT))
+	var purge_lbl := g._label(g.t("ui.shop_purge_service"), 11, g.TEXT)
+	purge_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	purge_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	purge_texts.add_child(purge_lbl)
 	purge_texts.add_child(g._currency_amount("gold", 50, 14, g.GOLD, 10))
 
 	var pack_btn := Button.new()
 	pack_btn.name = "ShopPackBtn"
-	pack_btn.custom_minimum_size.y = 56
+	pack_btn.custom_minimum_size.y = 64
+	pack_btn.clip_contents = true
 	pack_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pack_btn.focus_mode = Control.FOCUS_NONE
 	var pack_cost_gold := 120
@@ -578,7 +588,11 @@ func _build_shop_curated(page: VBoxContainer) -> void:
 
 	var pack_row := HBoxContainer.new()
 	pack_row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	pack_row.add_theme_constant_override("separation", 8)
+	pack_row.offset_left = 8.0
+	pack_row.offset_right = -8.0
+	pack_row.offset_top = 4.0
+	pack_row.offset_bottom = -4.0
+	pack_row.add_theme_constant_override("separation", 6)
 	pack_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	pack_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pack_btn.add_child(pack_row)
@@ -587,11 +601,15 @@ func _build_shop_curated(page: VBoxContainer) -> void:
 	pack_badge.add_child(g._icon_badge("🎴", Color("78e9ff"), 32, 16))
 	pack_row.add_child(pack_badge)
 	var pack_texts := VBoxContainer.new()
+	pack_texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pack_texts.alignment = BoxContainer.ALIGNMENT_CENTER
 	pack_texts.add_theme_constant_override("separation", 1)
 	pack_texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pack_row.add_child(pack_texts)
-	pack_texts.add_child(g._label(g.t("ui.shop_pack_title"), 11, g.TEXT))
+	var pack_lbl := g._label(g.t("ui.shop_pack_title"), 11, g.TEXT)
+	pack_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pack_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	pack_texts.add_child(pack_lbl)
 	pack_texts.add_child(g._currency_costs([["gold", pack_cost_gold], ["jade", pack_cost_jade]], 14, Color("78e9ff"), 10))
 
 	var scroll := TouchScrollContainer.new()
@@ -1600,7 +1618,7 @@ func _render_archetype_synergy_compass(parent: Control) -> Control:
 
 func show_deck() -> void:
 	g._clear(); g._play_music(false)
-	g._back_action = g.show_map
+	g._back_action = _exit_deck
 	var page := g._create_page(6)
 
 	var active_filter_count := 0
@@ -1610,13 +1628,29 @@ func show_deck() -> void:
 	var toggle_label: String = g.t("ui.deck_tools_collapse") if g.deck_tools_expanded else g.t("ui.deck_tools_expand")
 	if active_filter_count > 0:
 		toggle_label += " (%d)" % active_filter_count
+
+	var top_bar := HBoxContainer.new()
+	top_bar.name = "DeckTopBar"
+	top_bar.add_theme_constant_override("separation", 8)
+	top_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+	var back_btn := g._button("‹", _exit_deck, Color("17363e"), Vector2(44, 44))
+	back_btn.name = "DeckBackBtn"
+	back_btn.add_theme_font_size_override("font_size", 20)
+	back_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	top_bar.add_child(back_btn)
+
 	var tools_toggle_btn := g._button(toggle_label, func():
 		g.deck_tools_expanded = not g.deck_tools_expanded
 		show_deck()
 	, Color("1a343d") if g.deck_tools_expanded else Color("13262e"), Vector2(0, 44))
 	tools_toggle_btn.name = "DeckToolsToggleBtn"
 	tools_toggle_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	page.add_child(tools_toggle_btn)
+	tools_toggle_btn.add_theme_font_size_override("font_size", 11)
+	tools_toggle_btn.clip_text = true
+	tools_toggle_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	top_bar.add_child(tools_toggle_btn)
+	page.add_child(top_bar)
 
 	var scroll := TouchScrollContainer.new()
 	scroll.allow_vertical = true
@@ -1658,6 +1692,8 @@ func show_deck() -> void:
 					var loaded_deck: Array = g.profile.deck_presets[str(target_slot)]
 					if loaded_deck.size() >= 12:
 						g.profile.deck = loaded_deck.duplicate()
+				if g.profile.deck.size() == 25:
+					g._deck_entry_snapshot = g.profile.deck.duplicate()
 				SpiritSave.write(g.profile)
 				g._toast("%s" % btn_label, g.GOLD)
 				show_deck()
@@ -1665,6 +1701,8 @@ func show_deck() -> void:
 			p_btn.name = "PresetBtn_%d" % slot_idx
 			p_btn.add_theme_font_size_override("font_size", 11)
 			p_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			p_btn.clip_text = true
+			p_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 			for st_name in ["normal", "hover", "pressed", "disabled"]:
 				var sb: StyleBox = p_btn.get_theme_stylebox(st_name)
 				if sb is StyleBoxFlat:
@@ -2042,6 +2080,7 @@ func _show_import_deck_dialog() -> void:
 			if int(counts[card_id]) > int(g.profile.collection.get(card_id, 0)):
 				g.profile.collection[card_id] = int(counts[card_id])
 		g.profile.deck = imported_cards
+		g._deck_entry_snapshot = g.profile.deck.duplicate()
 		SpiritSave.write(g.profile)
 		modal.queue_free()
 		g._toast(g.t("ui.deck_imported_toast"), g.GOLD)
@@ -2356,8 +2395,39 @@ func _confirm_deck() -> void:
 	if g.profile.deck.size() != 25:
 		g._toast(g.tf("ui.deck_sub", g.profile.deck.size()))
 		return
+	g._deck_entry_snapshot = g.profile.deck.duplicate()
 	SpiritSave.write(g.profile)
 	g.show_map()
+
+func _is_valid_deck_snapshot(snapshot: Array) -> bool:
+	if snapshot.size() != 25:
+		return false
+	var counts: Dictionary = {}
+	for cid in snapshot:
+		var card_id: String = str(cid)
+		if g.content.card(card_id).is_empty():
+			return false
+		counts[card_id] = int(counts.get(card_id, 0)) + 1
+		if int(counts[card_id]) > int(g.profile.collection.get(card_id, 0)):
+			return false
+	return true
+
+func _exit_deck() -> void:
+	if g.profile.deck.size() == 25:
+		g._deck_entry_snapshot = g.profile.deck.duplicate()
+		SpiritSave.write(g.profile)
+		g.show_map()
+		return
+	if _is_valid_deck_snapshot(g._deck_entry_snapshot):
+		g.profile.deck = g._deck_entry_snapshot.duplicate()
+	else:
+		var rebuilt: Array = _compute_auto_build_deck()
+		if rebuilt.size() == 25:
+			g.profile.deck = rebuilt
+	g._deck_entry_snapshot = g.profile.deck.duplicate()
+	SpiritSave.write(g.profile)
+	g.show_map()
+	g._toast(g.t("ui.deck_reverted_toast"), g.GOLD)
 
 func _deck_change(id: String, amount: int) -> void:
 	if amount > 0:
@@ -2412,13 +2482,12 @@ func _card_build_score(card: Dictionary) -> float:
 	if not str(g.profile.card_runes.get(card.id, "")).is_empty(): score += 8.0
 	return score
 
-func _auto_build_deck() -> void:
+func _compute_auto_build_deck() -> Array:
 	var pool: Array = []
 	for card in g.content.cards:
 		for i in int(g.profile.collection.get(card.id, 0)): pool.append(card)
 	if pool.size() < 25:
-		g._toast(g.t("ui.deck_need_cards"))
-		return
+		return []
 	pool.sort_custom(func(a, b): return _card_build_score(a) > _card_build_score(b))
 
 	# Aim for a playable curve rather than just the highest-rarity cards. Each pool entry is one
@@ -2441,8 +2510,15 @@ func _auto_build_deck() -> void:
 		if picked.size() >= 25: break
 		if used.has(i): continue
 		picked.append(pool[i].id)
+	return picked
 
+func _auto_build_deck() -> void:
+	var picked: Array = _compute_auto_build_deck()
+	if picked.size() < 25:
+		g._toast(g.t("ui.deck_need_cards"))
+		return
 	g.profile.deck = picked
+	g._deck_entry_snapshot = g.profile.deck.duplicate()
 	SpiritSave.write(g.profile)
 	show_deck()
 	g._toast(g.t("ui.deck_auto_done"), g.JADE)
@@ -2898,7 +2974,7 @@ func show_reforge_modal(item_id: String) -> void:
 				g._toast(g.tf("ui.reforge_toast_success", [g._equip_name(item), next_tier_str]), g.GOLD)
 				if g.sfx != null: g.sfx.play("victory")
 				refresh_modal_ui[0].call()
-			, Color("1d4f40") if can_upgrade else Color("223035"), Vector2(0, 34))
+			, Color("1d4f40") if can_upgrade else Color("223035"), Vector2(0, 44))
 			up_btn.name = "ReforgeUpgradeBtn"
 			up_btn.disabled = not can_upgrade
 			reforge_col.add_child(up_btn)
@@ -2967,7 +3043,7 @@ func show_reforge_modal(item_id: String) -> void:
 			g._toast(g.t("ui.inscribe_toast_success"), Color("78e9ff"))
 			if g.sfx != null: g.sfx.play("rune")
 			refresh_modal_ui[0].call()
-		, Color("1a404a") if can_inscribe else Color("223035"), Vector2(0, 34))
+		, Color("1a404a") if can_inscribe else Color("223035"), Vector2(0, 44))
 		inscribe_btn.name = "InscribeRollBtn"
 		inscribe_btn.disabled = not can_inscribe
 		inscribe_col.add_child(inscribe_btn)

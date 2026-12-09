@@ -1676,12 +1676,23 @@ func _build_player_stage() -> Control:
 	inspect_btn.add_theme_stylebox_override("focus", empty_inspect_sb)
 	inspect_btn.pressed.connect(_show_combat_effects_modal)
 	if has_inspectable_effects:
-		var hint_badge := g._label("ⓘ", 11, Color("94b8bd"), HORIZONTAL_ALIGNMENT_CENTER)
+		var hint_badge := PanelContainer.new()
 		hint_badge.name = "CombatEffectsHintBadge"
-		hint_badge.position = Vector2(158.0, 0.0)
-		hint_badge.custom_minimum_size = Vector2(16.0, 16.0)
-		hint_badge.size = Vector2(16.0, 16.0)
+		hint_badge.position = Vector2(154.0, 0.0)
+		hint_badge.custom_minimum_size = Vector2(20.0, 20.0)
+		hint_badge.size = Vector2(20.0, 20.0)
+		var hint_sb := g._panel(Color("0c1a1f", 0.90), 10, Color("67e8f9", 0.80))
+		hint_sb.set_border_width_all(1)
+		hint_sb.content_margin_left = 2
+		hint_sb.content_margin_right = 2
+		hint_sb.content_margin_top = 0
+		hint_sb.content_margin_bottom = 0
+		hint_badge.add_theme_stylebox_override("panel", hint_sb)
 		hint_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var hint_lbl := g._label("ⓘ", 11, Color("e0f7fa"), HORIZONTAL_ALIGNMENT_CENTER)
+		hint_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		hint_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		hint_badge.add_child(hint_lbl)
 		inspect_btn.add_child(hint_badge)
 	stage.add_child(inspect_btn)
 
@@ -5128,7 +5139,7 @@ func _show_epiphany_dialog() -> void:
 			modal.queue_free()
 			g._toast(g.t("ui.epiphany_toast"), g.GOLD)
 			show_battle()
-		, opt.color, Vector2(0, 38))
+		, opt.color, Vector2(0, 44))
 		btn.name = "EpiphanyOpt_" + opt.id
 		list.add_child(btn)
 
@@ -5277,10 +5288,11 @@ func _combat_event(kind: String, payload: Dictionary) -> void:
 		var dmg: int = int(payload.get("damage", 0))
 		var abs_amt: int = int(payload.get("absorbed", 0))
 		var is_vuln: bool = bool(payload.get("vulnerable", false))
+		var is_dot: bool = bool(payload.get("is_dot", false))
 		g.battle_telemetry.dmg_dealt = int(g.battle_telemetry.get("dmg_dealt", 0)) + dmg
 		if abs_amt > 0:
 			g.battle_telemetry.dmg_blocked = int(g.battle_telemetry.get("dmg_blocked", 0)) + abs_amt
-		if not g.last_played_card_id.is_empty():
+		if not is_dot and not g.last_played_card_id.is_empty():
 			g.battle_telemetry.card_impact[g.last_played_card_id] = int(g.battle_telemetry.card_impact.get(g.last_played_card_id, 0)) + dmg
 		if dmg == 0 and abs_amt > 0:
 			_spawn_enemy_floating_text(e_idx, g.t("ui.combat_blocked"), Color("67e8f9"), 20)

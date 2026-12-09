@@ -55,17 +55,24 @@ func _rect_of(c: Control) -> Rect2:
 
 const VIEWPORT_SIZE := Vector2(390.0, 844.0)
 
+func _is_floating_badge_name(node_name: String) -> bool:
+	return node_name.ends_with("Badge") or node_name.ends_with("LockBadge") or node_name.ends_with("HintBadge")
+
 ## A control that hangs past a non-clipping parent still draws, and several deliberate layouts
 ## rely on that (an energy badge centred on a card's corner is *supposed* to sit half outside its
-## tile). So this reports only the cases that are unambiguously cut off:
-##   1. an ancestor with clip_contents cuts it, or
-##   2. the control leaves the 390x844 viewport **without** any ScrollContainer between it and the
+## tile). So this reports cases that are cut off or clearly spill outside their own container:
+##   1. an ancestor with clip_contents cuts it,
+##   2. a text-bearing control (Label / RichTextLabel / LineEdit) spills >2px outside an enclosing
+##      Button or PanelContainer (even when clip_contents is false, skipping floating badge nodes), or
+##   3. the control leaves the 390x844 viewport **without** any ScrollContainer between it and the
 ##      root -- content scrolled below the fold of a list is doing exactly what it should.
 ## Returns {} when nothing actually clips.
 func _containment_breach(c: Control) -> Dictionary:
 	var r: Rect2 = _rect_of(c)
 	var screen := Rect2(Vector2.ZERO, VIEWPORT_SIZE)
 	var scrollable := false
+	var is_text_ctrl: bool = c is Label or c is RichTextLabel or c is LineEdit
+	var in_floating_badge: bool = _is_floating_badge_name(String(c.name))
 
 	var p: Node = c.get_parent()
 	while p != null and p != root:
@@ -88,7 +95,11 @@ func _containment_breach(c: Control) -> Dictionary:
 			break
 		if p is Control:
 			var pc: Control = p
-			if pc.visible and pc.size.x > 1.0 and pc.size.y > 1.0 and pc.clip_contents:
+			var check_clip: bool = pc.visible and pc.size.x > 1.0 and pc.size.y > 1.0 and pc.clip_contents
+			var check_parent_overflow: bool = (not check_clip) and is_text_ctrl and (not in_floating_badge) \
+				and pc.visible and pc.size.x > 1.0 and pc.size.y > 1.0 \
+				and (pc is Button or pc is PanelContainer)
+			if check_clip or check_parent_overflow:
 				# Transform c's 4 local corners into pc's local coordinate space so a shared
 				# rotation (such as fanned HandCards in battle) does not produce an expanded
 				# world-space AABB false positive against pc's unrotated rect.
@@ -110,13 +121,22 @@ func _containment_breach(c: Control) -> Dictionary:
 					max_y = maxf(max_y, pt.y)
 				var cx: float = maxf(maxf(-min_x, max_x - pc.size.x), 0.0)
 				var cy: float = maxf(maxf(-min_y, max_y - pc.size.y), 0.0)
-				if cx > 1.0 or cy > 1.0:
+				if check_clip and (cx > 1.0 or cy > 1.0):
 					return {
 						"kind": "clipped",
 						"ancestor": String(pc.name),
 						"over_x": cx,
 						"over_y": cy,
 					}
+				if check_parent_overflow and (cx > 2.0 or cy > 2.0):
+					return {
+						"kind": "parent_overflow",
+						"ancestor": String(pc.name),
+						"over_x": cx,
+						"over_y": cy,
+					}
+			if _is_floating_badge_name(String(pc.name)):
+				in_floating_badge = true
 		p = p.get_parent()
 
 	if scrollable:
@@ -176,6 +196,22 @@ func _truncates_text(c: Control) -> bool:
 		var sb: StyleBox = (c as Button).get_theme_stylebox("normal")
 		if sb != null:
 			avail_w = maxf(0.0, avail_w - maxf(0.0, sb.get_margin(SIDE_LEFT)) - maxf(0.0, sb.get_margin(SIDE_RIGHT)))
+	elif c is Label and not _is_floating_badge_name(String(c.name)):
+		var anc: Node = c.get_parent()
+		while anc != null and anc != root and not (anc is ScrollContainer):
+			if anc is Control and _is_floating_badge_name(String(anc.name)):
+				break
+			if anc is Button or anc is PanelContainer:
+				var anc_c: Control = anc as Control
+				if anc_c.size.x > 1.0:
+					var inner_w: float = anc_c.size.x
+					var sb_name: String = "normal" if anc is Button else "panel"
+					var anc_sb: StyleBox = anc_c.get_theme_stylebox(sb_name)
+					if anc_sb != null:
+						inner_w = maxf(0.0, inner_w - maxf(0.0, anc_sb.get_margin(SIDE_LEFT)) - maxf(0.0, anc_sb.get_margin(SIDE_RIGHT)))
+					avail_w = minf(avail_w, inner_w)
+				break
+			anc = anc.get_parent()
 	var need: float = 0.0
 	for line: String in txt.split("\n"):
 		need = maxf(need, f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
@@ -547,6 +583,10 @@ func _run() -> void:
 		game.profile.language = lang_code
 		game.camp_tab = "character"
 		game.shop_tab = "curated"
+		game.deck_tools_expanded = false
+		game.deck_filter_kind = "all"
+		game.deck_filter_element = "all"
+		game.deck_search_query = ""
 		game.test_day_override = 20000
 		await process_frame
 
@@ -567,6 +607,14 @@ func _run() -> void:
 		game.show_battle()
 		await _audit_screen(game, "02_battle_screen", lang_code)
 
+		if game.combat and game.combat.state and game.combat.state.has("stats"):
+			game.combat.state.stats.turns_taken = 3
+			game.combat.state.stats.damage_dealt = 54
+			game.combat.state.stats.direct_damage = 48
+			game.combat.state.stats.dot_damage = 6
+			game.combat.state.stats.shield_blocked = 12
+			game.combat.state.stats.shield_gained = 14
+			game.combat.state.stats.cards_played = 6
 		game._grant_stage_rewards()
 		game.show_reward_details()
 		await _audit_screen(game, "03_rewards_screen", lang_code)
@@ -595,5 +643,27 @@ func _run() -> void:
 		game.camp_tab = "challenges"
 		game.show_challenges()
 		await _audit_screen(game, "09_challenges_screen", lang_code)
+
+		game.show_title_screen()
+		await _audit_screen(game, "10_title_screen", lang_code)
+
+		game.show_account_setup()
+		await _audit_screen(game, "11_account_setup", lang_code)
+
+		game.show_map()
+		await process_frame
+		game._close_settings()
+		game.show_settings()
+		await _audit_screen(game, "12_settings_modal", lang_code)
+
+		game.show_season_pass()
+		await _audit_screen(game, "13_season_pass", lang_code)
+
+		game.show_map()
+		await process_frame
+		game.show_deck()
+		game.deck_tools_expanded = true
+		game.show_deck()
+		await _audit_screen(game, "14_deck_expanded", lang_code)
 
 	_report_and_quit(0)
