@@ -225,9 +225,11 @@ func test_title_login_screen_buttons_and_labels_no_overflow():
 				"[%s] TitleStartBtn width <= 366.0" % lang)
 
 		var dev_btn: Control = g.root.find_child("TitleDeviceAuthBtn", true, false)
+		assert_null(dev_btn, "[%s] Redundant TitleDeviceAuthBtn moved inside AuthModal" % lang)
 		var auth_btn: Control = g.root.find_child("TitleAuthBtn", true, false)
-		if dev_btn and auth_btn:
-			var auth_row: HBoxContainer = dev_btn.get_parent() as HBoxContainer
+		assert_not_null(auth_btn, "[%s] TitleAuthBtn exists" % lang)
+		if auth_btn:
+			var auth_row: HBoxContainer = auth_btn.get_parent() as HBoxContainer
 			assert_not_null(auth_row, "[%s] auth_row exists" % lang)
 			if auth_row:
 				var auth_w: float = auth_row.get_combined_minimum_size().x

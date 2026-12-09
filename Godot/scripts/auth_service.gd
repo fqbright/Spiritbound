@@ -84,7 +84,7 @@ static func sign_up_with_supabase(game: SpiritGame, email: String, password: Str
 
 static func sign_in_with_device(game: SpiritGame, on_done: Callable = Callable()) -> void:
 	game._toast(game.t("ui.auth_syncing"), game.MUTED)
-	var res = await SupabaseClient.sign_in_with_device(game)
+	var res = await SupabaseClient.sign_in_with_device(game, game.lang)
 	if res.get("ok", false):
 		var uid := SupabaseClient.get_user_id()
 		var uemail := SupabaseClient.get_email()
@@ -396,13 +396,10 @@ static func sync_cloud_save(game: SpiritGame, on_done: Callable = Callable()) ->
 				on_done.call(false)
 			return
 
-	# Offline / Guest local timestamp bump
-	if game.profile.get("account") is Dictionary:
-		game.profile.account.cloud_synced_at = int(Time.get_unix_time_from_system())
-	SpiritSave.write(game.profile)
-	game._toast(game.t("ui.auth_cloud_success"), game.GOLD)
+	# Offline / unauthenticated session: fail honestly instead of faking a cloud sync.
+	game._toast(game.t("ui.auth_sync_offline_error"), Color("ff9868"))
 	if on_done.is_valid():
-		on_done.call(true)
+		on_done.call(false)
 
 static func sign_out(game: SpiritGame, on_done: Callable = Callable()) -> void:
 	var was_linked := SpiritSave.is_cloud_linked(game.profile)

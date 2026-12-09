@@ -323,7 +323,7 @@ static func refresh_session(node: Node = null) -> Dictionary:
 			return {"ok": true, "session": sess, "error": ""}
 	return {"ok": false, "error": str(res.get("error", "Session refresh failed"))}
 
-static func get_device_credentials() -> Dictionary:
+static func get_device_credentials(lang: String = "zh-Hans") -> Dictionary:
 	var dev_uuid := OS.get_unique_id().strip_edges()
 	if dev_uuid.is_empty():
 		var sess := load_session()
@@ -336,15 +336,18 @@ static func get_device_credentials() -> Dictionary:
 	var safe_id := dev_uuid.sha256_text().substr(0, 20)
 	var email := "device_%s@guest.spiritbound.game" % safe_id
 	var password := "DevPass_%s_SpBound" % safe_id
+	var fmt_entry: Dictionary = SpiritContent.UI_TEXT.get("ui.auth_device_default_name_fmt", {})
+	var lang_key: String = lang if not lang.is_empty() else "zh-Hans"
+	var name_fmt: String = str(fmt_entry.get(lang_key, fmt_entry.get("en", "SpiritTamer_%s")))
 	return {
 		"email": email,
 		"password": password,
 		"device_id": dev_uuid,
-		"display_name": "驭灵仙友_%s" % safe_id.substr(0, 6)
+		"display_name": name_fmt % safe_id.substr(0, 6)
 	}
 
-static func sign_in_with_device(node: Node = null) -> Dictionary:
-	var creds := get_device_credentials()
+static func sign_in_with_device(node: Node = null, lang: String = "zh-Hans") -> Dictionary:
+	var creds := get_device_credentials(lang)
 	var res := await sign_in(creds.email, creds.password, node)
 	if res.get("ok", false):
 		return res

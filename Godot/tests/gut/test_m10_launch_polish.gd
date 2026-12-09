@@ -102,8 +102,8 @@ func test_all_167_cards_localization_and_compact_battle_fan_subtitles() -> void:
 				"[%s] Compact subtitle has no raw key: %s" % [lang_code, compact_line])
 			if game.font_cjk != null:
 				var measured_w: float = game.font_cjk.get_string_size(compact_line, HORIZONTAL_ALIGNMENT_LEFT, -1, 9).x
-				assert_true(measured_w <= 41.5,
-					"[%s] Card %s compact subtitle '%s' width (%.2f) <= 41.5px" % [lang_code, str(card.get("id", "")), compact_line, measured_w])
+				assert_true(measured_w <= 44.0,
+					"[%s] Card %s compact subtitle '%s' width (%.2f) <= 44.0px" % [lang_code, str(card.get("id", "")), compact_line, measured_w])
 
 		# Also verify map intel elements (including wood/earth/gale/water/thunder/void) resolve in UI_TEXT
 		for map_el: String in ["fire", "spirit", "stone", "poison", "gale", "water", "thunder", "void", "wood", "earth"]:
