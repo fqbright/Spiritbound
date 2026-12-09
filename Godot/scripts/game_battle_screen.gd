@@ -486,13 +486,21 @@ func show_battle() -> void:
 	top_sub.add_theme_constant_override("separation", 6)
 	var streak: int = int(g.profile.get("win_streak", 0))
 	if streak >= 2:
-		var streak_pill := g._label("🔥 " + g.tf("ui.win_streak_badge", streak), 11, Color("ffa94d"))
+		var streak_pill := HBoxContainer.new()
 		streak_pill.name = "BattleWinStreakBadge"
+		streak_pill.add_theme_constant_override("separation", 3)
+		streak_pill.alignment = BoxContainer.ALIGNMENT_CENTER
+		streak_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		streak_pill.add_child(g._vector_icon("flame", 12.0, Color("ffa94d"), "StreakFlameIcon"))
+		var streak_lbl := g._label(g.tf("ui.win_streak_badge", streak), 11, Color("ffa94d"))
+		streak_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		streak_pill.add_child(streak_lbl)
 		top_sub.add_child(streak_pill)
 	var w_affix: String = str(g.combat.state.get("weather_affix", "")) if g.combat and g.combat.state else ""
 	if w_affix != "":
 		var w_info: Dictionary = _weather_badge_info(w_affix)
 		var w_name: String = str(w_info.name)
+		var w_icon: String = str(w_info.get("icon", "flame"))
 		var w_col: Color = w_info.color
 		var w_badge := PanelContainer.new()
 		w_badge.name = "BattleWeatherBadge"
@@ -501,9 +509,15 @@ func show_battle() -> void:
 		w_style.content_margin_left = 6; w_style.content_margin_right = 6
 		w_style.content_margin_top = 2; w_style.content_margin_bottom = 2
 		w_badge.add_theme_stylebox_override("panel", w_style)
+		var w_row := HBoxContainer.new()
+		w_row.add_theme_constant_override("separation", 4)
+		w_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		w_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		w_row.add_child(g._vector_icon(w_icon, 11.0, w_col, "WeatherIcon"))
 		var w_lbl := g._label(w_name, 10, w_col, HORIZONTAL_ALIGNMENT_CENTER)
 		w_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		w_badge.add_child(w_lbl)
+		w_row.add_child(w_lbl)
+		w_badge.add_child(w_row)
 		top_sub.add_child(w_badge)
 	var combo_cnt: int = int(g.combat.state.get("turn_combo_count", 0)) if g.combat and g.combat.state else 0
 	if combo_cnt >= 2:
@@ -735,7 +749,7 @@ func _show_enemy_intent_popup(enemy: Dictionary) -> void:
 			lines.append(g.tf("ui.intent_calc_shield_absorb", absorbed))
 		lines.append(g.tf("ui.intent_calc_hp_loss", pen_dmg))
 		if pen_dmg >= p_hp:
-			lines.append("⚠ " + g.t("ui.intent_calc_lethal"))
+			lines.append(g.t("ui.intent_calc_lethal"))
 	elif kind == "defend":
 		lines.append(g.tf("ui.intent_calc_shield_gain", amt))
 	elif kind == "empower":
@@ -743,7 +757,7 @@ func _show_enemy_intent_popup(enemy: Dictionary) -> void:
 	else:
 		lines.append(g.tf("ui.intent_calc_curse", amt))
 	var det: String = "\n".join(lines)
-	_show_info_popup(g._icon_badge("👁", Color("67e8f9"), 50, 24), title, det, Color("67e8f9"))
+	_show_info_popup(g._vector_icon_badge("eye", Color("67e8f9"), 50, 24.0, "IntentEyeIcon"), title, det, Color("67e8f9"))
 
 func _get_hit_flash_shader() -> Shader:
 	if g._hit_flash_shader == null: g._hit_flash_shader = load("res://assets/shaders/hit_flash.gdshader")
@@ -1063,34 +1077,23 @@ func _enemy_view(index: int, depth_t := 0.0) -> Control:
 	sprite.position = Vector2(center_x, 26.0 + spr_size.y / 2.0)
 	_install_enemy_volumetric_shader(sprite, enemy)
 
-	# Tier visual hierarchy: Floating boss crests
+	# Tier visual hierarchy: Floating boss crests (vector GameIcon crowns)
 	if tier == 3:
-		var crown := Label.new()
-		crown.name = "BossCrownHalo"
-		crown.text = "👑"
-		crown.add_theme_font_size_override("font_size", 13)
-		crown.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		crown.position = Vector2(center_x - 14.0, 10.0)
-		crown.size = Vector2(28.0, 18.0)
-		crown.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var crown := g._vector_icon("crown", 18.0, Color("ffd700"), "BossCrownHalo")
+		crown.position = Vector2(center_x - 9.0, 9.0)
 		unit.add_child(crown)
 		var c_tween := crown.create_tween().set_loops()
-		c_tween.tween_property(crown, "position:y", 6.0, 1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		c_tween.tween_property(crown, "position:y", 10.0, 1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		crown.tree_exited.connect(c_tween.kill)
+		c_tween.tween_property(crown, "position:y", 5.0, 1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		c_tween.tween_property(crown, "position:y", 9.0, 1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	elif tier == 4:
-		var crown := Label.new()
-		crown.name = "BossCrownHalo"
-		crown.text = "✦ 👑 ✦"
-		crown.add_theme_font_size_override("font_size", 12)
-		crown.add_theme_color_override("font_color", Color("ffe066"))
-		crown.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		crown.position = Vector2(center_x - 30.0, 8.0)
-		crown.size = Vector2(60.0, 18.0)
-		crown.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var crown := g._vector_icon("grand_crown", 22.0, Color("ffe066"), "BossCrownHalo")
+		crown.position = Vector2(center_x - 11.0, 6.0)
 		unit.add_child(crown)
 		var c_tween := crown.create_tween().set_loops()
-		c_tween.tween_property(crown, "position:y", 4.0, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		c_tween.tween_property(crown, "position:y", 8.0, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		crown.tree_exited.connect(c_tween.kill)
+		c_tween.tween_property(crown, "position:y", 2.0, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		c_tween.tween_property(crown, "position:y", 6.0, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 	unit.add_child(sprite)
 
@@ -1847,7 +1850,7 @@ func _add_hand(page: VBoxContainer) -> void:
 
 	# Resource row sits on its own line; previously these floated over the fanned cards.
 	var status := HBoxContainer.new()
-	status.custom_minimum_size.y = 46
+	status.custom_minimum_size.y = 50
 	status.alignment = BoxContainer.ALIGNMENT_CENTER
 	status.add_theme_constant_override("separation", 2)
 	page.add_child(status)
@@ -1860,10 +1863,10 @@ func _add_hand(page: VBoxContainer) -> void:
 	# orb (not a row of used-up pips) is the one number that actually matters each turn.
 	var orb := Panel.new()
 	orb.name = "EnergyOrb"
-	orb.custom_minimum_size = Vector2(46, 46)
-	orb.pivot_offset = Vector2(23, 23)
+	orb.custom_minimum_size = Vector2(50, 50)
+	orb.pivot_offset = Vector2(25, 25)
 	orb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var orb_style := g._panel(Color("0d3a4a"), 23, Color("6fd8ff"))
+	var orb_style := g._panel(Color("0d3a4a"), 25, Color("6fd8ff"))
 	orb_style.border_width_left = 2; orb_style.border_width_right = 2; orb_style.border_width_top = 2; orb_style.border_width_bottom = 2
 	orb_style.shadow_color = Color(0, 0, 0, 0.45)
 	orb_style.shadow_size = 4
@@ -1878,9 +1881,9 @@ func _add_hand(page: VBoxContainer) -> void:
 			orb_tw.tween_property(orb, "scale", Vector2(1.0, 1.0), 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			var ripple := Panel.new()
 			ripple.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			ripple.custom_minimum_size = Vector2(46, 46)
-			ripple.pivot_offset = Vector2(23, 23)
-			var rip_style := g._panel(Color(0.2, 0.7, 1.0, 0.4), 23, Color("6fd8ff", 0.7))
+			ripple.custom_minimum_size = Vector2(50, 50)
+			ripple.pivot_offset = Vector2(25, 25)
+			var rip_style := g._panel(Color(0.2, 0.7, 1.0, 0.4), 25, Color("6fd8ff", 0.7))
 			rip_style.border_width_left = 2; rip_style.border_width_right = 2; rip_style.border_width_top = 2; rip_style.border_width_bottom = 2
 			ripple.add_theme_stylebox_override("panel", rip_style)
 			orb.add_child(ripple)
@@ -1909,6 +1912,17 @@ func _add_hand(page: VBoxContainer) -> void:
 	var ult_btn := g._button("", func():
 		if g.combat and g.combat.can_cast_ultimate():
 			_cast_hero_ultimate(0)
+		elif g.combat and g.combat.state:
+			var cur_qi: int = int(g.combat.state.get("qi_gauge", 0))
+			var hero_class: String = str(g.combat.state.get("hero_class", "fox_spirit"))
+			var ult_info: Dictionary = g.content.HERO_ULTIMATES.get(hero_class, {})
+			var ult_name: String = str(ult_info.get("name_en" if g.lang == "en" else "name_zh", g.t("ui.cast_ultimate")))
+			var ult_desc: String = str(ult_info.get("desc_en" if g.lang == "en" else "desc_zh", ""))
+			var popup_title: String = g.tf("ui.ultimate_info_title_fmt", [ult_name, cur_qi])
+			var popup_detail: String = g.t("ui.ultimate_charge_hint")
+			if not ult_desc.is_empty():
+				popup_detail += "\n\n" + ult_desc
+			_show_info_popup(g._vector_icon_badge("bolt", Color("7dd3fc"), 50, 24.0, "UltimateInfoBoltIcon"), popup_title, popup_detail, g.GOLD)
 	, ult_bg, Vector2(46, 44))
 	ult_btn.name = "UltimateQiMeter"
 	ult_btn.tooltip_text = g.t("ui.ultimate_ready") if can_ult else g.t("ui.ultimate_tooltip")
@@ -1940,7 +1954,7 @@ func _add_hand(page: VBoxContainer) -> void:
 		ult_btn.tree_exited.connect(u_tw.kill)
 	status.add_child(ult_btn)
 
-	var discard_chip := _pile_chip(g.combat.state.discard.size(), g.t("ui.discard_pile"), Color("a8b2b5"), func(): show_pile_inspector("ui.pile_discard_title", g.combat.state.discard))
+	var discard_chip := _pile_chip(g.combat.state.discard.size(), g.t("ui.discard_pile"), Color("a8b2b5"), func(): show_pile_inspector("ui.pile_discard_title", g.combat.state.discard), Vector2(50.0, 46.0))
 	discard_chip.name = "DiscardPileChip"
 	status.add_child(discard_chip)
 
@@ -2179,36 +2193,36 @@ func _apply_threat_warning_ring(unit: Control, enemy: Dictionary) -> Panel:
 
 func _weather_badge_info(w_affix: String) -> Dictionary:
 	match w_affix:
-		"solar": return {"name": "🔥 炎阳" if g.lang != "en" else "🔥 Solar", "color": Color("f97316")}
-		"frost": return {"name": "❄ 寒霜" if g.lang != "en" else "❄ Frost", "color": Color("38bdf8")}
-		"thunder": return {"name": "⚡ 天罡" if g.lang != "en" else "⚡ Thunder", "color": Color("facc15")}
-		"leyline": return {"name": "🌿 灵潮" if g.lang != "en" else "🌿 Leyline", "color": Color("4ade80")}
-		"thunderstorm": return {"name": "⛈️ 雷暴" if g.lang != "en" else "⛈️ Storm", "color": Color("facc15")}
-		"blizzard": return {"name": "🌨️ 暴雪" if g.lang != "en" else "🌨️ Blizzard", "color": Color("67e8f9")}
-		"rain": return {"name": "🌧️ 骤雨" if g.lang != "en" else "🌧️ Rain", "color": Color("34d399")}
-		"fog": return {"name": "🌫️ 浓雾" if g.lang != "en" else "🌫️ Fog", "color": Color("a78bfa")}
-	return {"name": w_affix, "color": Color("f97316")}
+		"solar": return {"name": g.t("ui.weather_badge_solar"), "icon": "flame", "color": Color("f97316")}
+		"frost": return {"name": g.t("ui.weather_badge_frost"), "icon": "snowflake", "color": Color("38bdf8")}
+		"thunder": return {"name": g.t("ui.weather_badge_thunder"), "icon": "bolt", "color": Color("facc15")}
+		"leyline": return {"name": g.t("ui.weather_badge_leyline"), "icon": "leaf", "color": Color("4ade80")}
+		"thunderstorm": return {"name": g.t("ui.weather_thunderstorm"), "icon": "bolt", "color": Color("facc15")}
+		"blizzard": return {"name": g.t("ui.weather_blizzard"), "icon": "snowflake", "color": Color("67e8f9")}
+		"rain": return {"name": g.t("ui.weather_rain"), "icon": "drop", "color": Color("34d399")}
+		"fog": return {"name": g.t("ui.weather_fog"), "icon": "mist", "color": Color("a78bfa")}
+	return {"name": w_affix, "icon": "flame", "color": Color("f97316")}
 
 func _status_detail_text(status_key: String, amount: int) -> String:
 	var desc: String = g.t("status.%s.desc" % status_key)
 	var formula_txt := ""
 	match status_key:
 		"shield":
-			formula_txt = "\n\n📊 " + ("当前可抵消 %d 点直接攻击伤害" % amount if g.lang != "en" else "Absorbs incoming %d attack damage" % amount)
+			formula_txt = "\n\n" + g.tf("ui.status_formula_shield", amount)
 		"burn":
-			formula_txt = "\n\n📊 " + ("回合结束造成 %d 点穿透伤害并衰减 1 层" % amount if g.lang != "en" else "Deals %d true damage at turn end, decays by 1" % amount)
+			formula_txt = "\n\n" + g.tf("ui.status_formula_burn", amount)
 		"poison":
-			formula_txt = "\n\n📊 " + ("受到攻击时额外触发 %d 点伤害并递减 1 层" % amount if g.lang != "en" else "Deals %d extra damage when hit, decays by 1" % amount)
+			formula_txt = "\n\n" + g.tf("ui.status_formula_poison", amount)
 		"vulnerable":
-			formula_txt = "\n\n📊 " + ("受到所有攻击伤害提升 +50%%（持续 %d 回合）" % amount if g.lang != "en" else "Takes +50%% attack damage (lasts %d turns)" % amount)
+			formula_txt = "\n\n" + g.tf("ui.status_formula_vulnerable", amount)
 		"weak":
-			formula_txt = "\n\n📊 " + ("造成的攻击伤害降低 -25%%（持续 %d 回合）" % amount if g.lang != "en" else "Deals -25%% attack damage (lasts %d turns)" % amount)
+			formula_txt = "\n\n" + g.tf("ui.status_formula_weak", amount)
 		"focus":
-			formula_txt = "\n\n📊 " + ("每次造成伤害附加 +%d 点基础攻击提升" % (amount * 3) if g.lang != "en" else "+%d bonus attack damage per hit" % (amount * 3))
+			formula_txt = "\n\n" + g.tf("ui.status_formula_focus", amount * 3)
 		"strength":
-			formula_txt = "\n\n📊 " + ("所有攻击卡牌伤害固定提升 +%d" % amount if g.lang != "en" else "All attack cards deal +%d flat damage" % amount)
+			formula_txt = "\n\n" + g.tf("ui.status_formula_strength", amount)
 		"stun":
-			formula_txt = "\n\n📊 " + ("无法行动，跳过 %d 个行动回合" % amount if g.lang != "en" else "Stunned, skips next %d turn(s)" % amount)
+			formula_txt = "\n\n" + g.tf("ui.status_formula_stun", amount)
 	if not formula_txt.is_empty():
 		desc += formula_txt
 	return desc
@@ -3262,10 +3276,18 @@ func _show_damage_preview(card: Dictionary, enemy_index: int) -> void:
 	var tone: Color = Color("ff6f5e") if prediction.lethal else Color("ffe6b8")
 	holder.add_child(g._label("−%d" % prediction.damage, 26, tone, HORIZONTAL_ALIGNMENT_CENTER))
 	if prediction.lethal:
-		var lethal_badge := g._label("☠ " + g.t("ui.lethal"), 11, Color("ff4444"), HORIZONTAL_ALIGNMENT_CENTER)
+		var lethal_badge := HBoxContainer.new()
 		lethal_badge.name = "LethalBadge"
+		lethal_badge.alignment = BoxContainer.ALIGNMENT_CENTER
+		lethal_badge.add_theme_constant_override("separation", 3)
+		lethal_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lethal_badge.add_child(g._vector_icon("skull", 12.0, Color("ff4444"), "LethalPreviewSkullIcon"))
+		var lethal_lbl := g._label(g.t("ui.lethal"), 11, Color("ff4444"), HORIZONTAL_ALIGNMENT_CENTER)
+		lethal_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lethal_badge.add_child(lethal_lbl)
 		holder.add_child(lethal_badge)
 		var tw := holder.create_tween().set_loops()
+		holder.tree_exited.connect(tw.kill)
 		tw.tween_property(lethal_badge, "modulate:a", 0.45, 0.3).set_trans(Tween.TRANS_SINE)
 		tw.tween_property(lethal_badge, "modulate:a", 1.0, 0.3).set_trans(Tween.TRANS_SINE)
 
@@ -3278,12 +3300,12 @@ func _show_damage_preview(card: Dictionary, enemy_index: int) -> void:
 		seal_style.content_margin_left = 8; seal_style.content_margin_right = 8
 		seal_style.content_margin_top = 2; seal_style.content_margin_bottom = 2
 		execute_seal.add_theme_stylebox_override("panel", seal_style)
-		var seal_txt: String = "【 斩 】" if g.lang != "en" else "【 EXECUTE 】"
-		var seal_lbl := g._label(seal_txt, 14, Color("ffd700"), HORIZONTAL_ALIGNMENT_CENTER)
+		var seal_lbl := g._label(g.t("ui.execute_seal"), 14, Color("ffd700"), HORIZONTAL_ALIGNMENT_CENTER)
 		execute_seal.add_child(seal_lbl)
 		execute_seal.pivot_offset = Vector2(40.0, 12.0)
 		holder.add_child(execute_seal)
 		var s_tw := execute_seal.create_tween().set_loops()
+		execute_seal.tree_exited.connect(s_tw.kill)
 		s_tw.tween_property(execute_seal, "scale", Vector2(1.15, 1.15), 0.22).set_trans(Tween.TRANS_SINE)
 		s_tw.tween_property(execute_seal, "scale", Vector2(1.0, 1.0), 0.22).set_trans(Tween.TRANS_SINE)
 	elif prediction.blocked > 0:
@@ -3415,11 +3437,26 @@ func _build_pile_element_summary(pile: Array, is_draw_pile: bool = false) -> Con
 		elif kind in ["Skill", "Defense"]: skl_c += 1
 		else: pwr_c += 1
 
-	if fire_c > 0: box.add_child(g._label("🔥%d" % fire_c, 10, Color("ff8a8a")))
-	if water_c > 0: box.add_child(g._label("❄️%d" % water_c, 10, Color("67e8f9")))
-	if storm_c > 0: box.add_child(g._label("⚡%d" % storm_c, 10, Color("facc15")))
-	if earth_c > 0: box.add_child(g._label("🪨%d" % earth_c, 10, Color("d97706")))
-	if toxin_c > 0: box.add_child(g._label("☠️%d" % toxin_c, 10, Color("a3e635")))
+	var elem_items := [
+		["flame", fire_c, Color("ff8a8a"), "PileElemFire"],
+		["snowflake", water_c, Color("67e8f9"), "PileElemWater"],
+		["bolt", storm_c, Color("facc15"), "PileElemStorm"],
+		["boulder", earth_c, Color("d97706"), "PileElemEarth"],
+		["skull", toxin_c, Color("a3e635"), "PileElemToxin"],
+	]
+	for item_def in elem_items:
+		var cnt: int = int(item_def[1])
+		if cnt <= 0: continue
+		var e_row := HBoxContainer.new()
+		e_row.name = str(item_def[3])
+		e_row.add_theme_constant_override("separation", 2)
+		e_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		e_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		e_row.add_child(g._vector_icon(str(item_def[0]), 11.0, item_def[2], str(item_def[3]) + "Icon"))
+		var e_lbl := g._label(str(cnt), 10, item_def[2])
+		e_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		e_row.add_child(e_lbl)
+		box.add_child(e_row)
 
 	var avg_cost: float = float(total_cost) / float(maxi(1, counted))
 	var avg_lbl := g._label("%s: %.1f" % [g.t("ui.avg_cost"), avg_cost], 10, g.GOLD)
@@ -3819,6 +3856,7 @@ func _spawn_ultimate_cinematic(hero_class: String, ult_name: String) -> void:
 	g._haptic("heavy")
 
 	var tw := cinem.create_tween()
+	cinem.tree_exited.connect(tw.kill)
 	cinem.modulate.a = 0.0
 	tw.tween_property(cinem, "modulate:a", 1.0, g._battle_delay(0.2))
 	tw.tween_interval(g._battle_delay(0.5))
@@ -3830,10 +3868,10 @@ func _cast_hero_ultimate(target_index: int = 0) -> void:
 		return
 	var hero_class: String = str(g.combat.state.get("hero_class", "fox_spirit"))
 	var ult_info: Dictionary = g.content.HERO_ULTIMATES.get(hero_class, {})
-	var ult_name: String = str(ult_info.get("name_en" if g.lang == "en" else "name", "Ultimate"))
-	_spawn_ultimate_cinematic(hero_class, ult_name)
+	var ult_name: String = str(ult_info.get("name_en" if g.lang == "en" else "name_zh", g.t("ui.cast_ultimate")))
 	g.combat.cast_ultimate(target_index)
 	show_battle()
+	_spawn_ultimate_cinematic(hero_class, ult_name)
 
 func _shake_screen(intensity: float, duration := 0.24) -> void:
 	if g.root == null: return
@@ -5455,7 +5493,7 @@ func _combat_event(kind: String, payload: Dictionary) -> void:
 		if dmg == 0 and abs_amt > 0:
 			_spawn_enemy_floating_text(e_idx, g.t("ui.combat_blocked"), Color("67e8f9"), 20)
 		elif abs_amt > 0:
-			_spawn_enemy_floating_text(e_idx, "🛡 −%d" % abs_amt, Color("67e8f9"), 20)
+			_spawn_enemy_floating_text(e_idx, g.tf("ui.combat_float_shield_fmt", abs_amt), Color("67e8f9"), 20)
 		if dmg > 0:
 			var last_c: Dictionary = g.content.card(g.last_played_card_id) if not g.last_played_card_id.is_empty() else {}
 			var el: String = str(last_c.get("element", ""))
@@ -5475,7 +5513,7 @@ func _combat_event(kind: String, payload: Dictionary) -> void:
 				col = Color("ef4444")
 				f_size = 30
 			elif is_heavy:
-				txt = "💥 −%d" % dmg
+				txt = "✦ −%d" % dmg
 				col = Color("fbbf24")
 				f_size = 28
 			elif is_pierce:
@@ -5483,7 +5521,7 @@ func _combat_event(kind: String, payload: Dictionary) -> void:
 				col = Color("c084fc")
 				f_size = 25
 			elif is_vuln:
-				txt = "⚡ −%d" % dmg
+				txt = "❖ −%d" % dmg
 				col = Color("f59e0b")
 				f_size = 26
 			_spawn_enemy_floating_text(e_idx, txt, col, f_size, is_crit)
@@ -5516,7 +5554,7 @@ func _combat_event(kind: String, payload: Dictionary) -> void:
 	elif kind == "thunder_strike":
 		g.play_sfx("attack_heavy")
 		g._haptic("heavy")
-		g._toast("⚡ 天罡神雷贯通！" if g.lang != "en" else "⚡ Divine Thunder Strike!", Color("facc15"))
+		g._toast(g.t("ui.thunder_strike_toast"), Color("facc15"))
 	elif kind == "death":
 		var e_idx: int = int(payload.get("enemy", 0))
 		_spawn_enemy_dissolve_fx(e_idx)
@@ -5532,10 +5570,11 @@ func _combat_event(kind: String, payload: Dictionary) -> void:
 		_show_epiphany_dialog()
 	elif kind == "boss_phase":
 		g._set_boss_phase_music(true)
+		var p_num: int = int(payload.get("phase", 2))
 		var p_name: String = payload.get("name_en", "") if g.lang == "en" else payload.get("name", "")
 		var p_desc: String = payload.get("desc_en", "") if g.lang == "en" else payload.get("desc", "")
 		g.play_sfx("boss_phase2")
-		_show_boss_phase_banner(p_name, p_desc)
+		_show_boss_phase_banner(p_name, p_desc, p_num)
 		_trigger_boss_bark("phase2", 0)
 	elif kind == "resonance":
 		var r_type: String = str(payload.get("type", ""))
@@ -5546,20 +5585,20 @@ func _combat_event(kind: String, payload: Dictionary) -> void:
 		var enemy_idx: int = int(payload.get("enemy", 0))
 		var s_amt: int = int(payload.get("amount", 8))
 		g._toast(g.tf("ui.combat_shatter_toast", s_amt), Color("80d8ff"))
-		_spawn_enemy_floating_text(enemy_idx, "❄ −%d" % s_amt, Color("80d8ff"))
+		_spawn_enemy_floating_text(enemy_idx, "✦ −%d" % s_amt, Color("80d8ff"))
 	elif kind == "dodge":
 		var enemy_idx: int = int(payload.get("enemy", 0))
 		g._toast(g.t("ui.combat_dodge_toast"), Color("ffe066"))
-		_spawn_enemy_floating_text(enemy_idx, "DODGE!", Color("ffe066"))
+		_spawn_enemy_floating_text(enemy_idx, g.t("ui.combat_float_dodge"), Color("ffe066"))
 	elif kind == "mirror_shield_blocked":
 		g._toast(g.t("ui.combat_mirror_negated_toast"), Color("c084fc"))
-		_spawn_player_floating_text("NEGATED", Color("c084fc"))
+		_spawn_player_floating_text(g.t("ui.combat_float_negated"), Color("c084fc"))
 	elif kind == "boss_phase_change":
 		g._set_boss_phase_music(true)
 		var p_num: int = int(payload.get("phase", 2))
 		_shake_screen(8.0, 0.4)
 		g.play_sfx("boss_phase2")
-		_show_boss_phase_banner("Phase %d" % p_num, "首领阶段转换！" if g.lang != "en" else "Boss enters Phase %d!" % p_num)
+		_show_boss_phase_banner(g.tf("ui.boss_phase_title_fmt", p_num), g.tf("ui.boss_phase_change_sub_fmt", p_num), p_num)
 		_trigger_boss_bark("phase2", 0)
 	elif kind == "boss_mechanic":
 		var m_kind: String = str(payload.get("kind", ""))
@@ -5567,27 +5606,27 @@ func _combat_event(kind: String, payload: Dictionary) -> void:
 		if m_kind == "undying":
 			_shake_screen(10.0, 0.5)
 			g._toast(g.t("ui.combat_undying_toast"), Color("ff5959"))
-			_spawn_enemy_floating_text(e_idx, "REVIVED!", Color("ff5959"))
+			_spawn_enemy_floating_text(e_idx, g.t("ui.combat_float_revived"), Color("ff5959"))
 		elif m_kind == "mark":
 			g._toast(g.tf("ui.combat_mark_toast", int(payload.get("amount", 0))), Color("ff8a8a"))
 		elif m_kind == "counterspell":
 			g._toast(g.tf("ui.combat_counterspell_toast", int(payload.get("amount", 0))), Color("ff9868"))
 		elif m_kind == "absorb_burn":
 			g._toast(g.tf("ui.combat_absorb_burn_toast", int(payload.get("amount", 0))), Color("ffa94d"))
-			_spawn_enemy_floating_text(e_idx, "🛡 +%d" % payload.get("amount", 0), Color("ffa94d"))
+			_spawn_enemy_floating_text(e_idx, g.tf("ui.combat_float_shield_gain_fmt", int(payload.get("amount", 0))), Color("ffa94d"))
 		elif m_kind == "enrage":
 			g._toast(g.tf("ui.combat_enrage_toast", int(payload.get("amount", 0))), Color("ff4d4d"))
-			_spawn_enemy_floating_text(e_idx, "ENRAGE +%d" % payload.get("amount", 0), Color("ff4d4d"))
+			_spawn_enemy_floating_text(e_idx, g.tf("ui.combat_float_enrage_fmt", int(payload.get("amount", 0))), Color("ff4d4d"))
 		elif m_kind == "soul_tide":
 			g._toast(g.t("ui.combat_soul_tide_toast"), Color("a78bfa"))
 		elif m_kind == "mirror_shield":
 			g._toast(g.t("ui.combat_mirror_built_toast"), Color("60a5fa"))
 		elif m_kind == "heal_on_attack":
-			_spawn_enemy_floating_text(e_idx, "+%d HP" % payload.get("amount", 0), Color("9bffd3"))
+			_spawn_enemy_floating_text(e_idx, g.tf("ui.combat_float_hp_fmt", int(payload.get("amount", 0))), Color("9bffd3"))
 		elif m_kind == "burn_on_hit":
-			_spawn_player_floating_text("♨ +%d" % payload.get("amount", 0), Color("ff9868"))
+			_spawn_player_floating_text(g.tf("ui.combat_float_burn_fmt", int(payload.get("amount", 0))), Color("ff9868"))
 
-func _show_boss_phase_banner(title: String, subtitle: String) -> void:
+func _show_boss_phase_banner(title: String, subtitle: String, phase_num: int = 2) -> void:
 	if g.overlay == null: return
 	g._haptic("heavy")
 	var banner := PanelContainer.new()
@@ -5612,9 +5651,21 @@ func _show_boss_phase_banner(title: String, subtitle: String) -> void:
 	b_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	banner.add_child(b_stack)
 
-	var b_title := g._label("⚔ PHASE II · " + title + " ⚔", 16, Color("ffd700"), HORIZONTAL_ALIGNMENT_CENTER)
+	var phase_only: String = g.tf("ui.boss_phase_title_fmt", phase_num)
+	var header_txt: String = phase_only if title.strip_edges().is_empty() or title == phase_only else g.tf("ui.boss_phase_banner_fmt", [phase_num, title])
+	var title_row := HBoxContainer.new()
+	title_row.name = "BossPhaseTitleRow"
+	title_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	title_row.add_theme_constant_override("separation", 6)
+	title_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_row.add_child(g._vector_icon("crossed_swords", 14.0, Color("ffd700"), "BossPhaseLeftIcon"))
+	var b_title := g._label(header_txt, 15, Color("ffd700"), HORIZONTAL_ALIGNMENT_CENTER)
+	b_title.name = "BossPhaseTitleLabel"
+	b_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_row.add_child(b_title)
+	title_row.add_child(g._vector_icon("crossed_swords", 14.0, Color("ffd700"), "BossPhaseRightIcon"))
 	var b_sub := g._label(subtitle, 10, Color("ffc9c9"), HORIZONTAL_ALIGNMENT_CENTER, true)
-	b_stack.add_child(b_title)
+	b_stack.add_child(title_row)
 	b_stack.add_child(b_sub)
 	g.overlay.add_child(banner)
 
@@ -5708,11 +5759,19 @@ func _show_boss_intro_banner(encounter: Dictionary) -> void:
 
 	var boss_tier: int = int(encounter.get("tier", 1))
 	var is_boss_tier: bool = (boss_tier >= 3 or int(g.profile.get("position", 0)) % 5 == 4 or bool(encounter.get("is_boss", false)))
-	var title_prefix: String = "⚔️ " + g.t("ui.boss_intro_boss") if is_boss_tier else "✦ " + g.t("ui.boss_intro_elite")
+	var title_prefix: String = g.t("ui.boss_intro_boss") if is_boss_tier else g.t("ui.boss_intro_elite")
 	var ch_num: int = int(encounter.get("chapter", int(g.profile.get("position", 0)) / 5 + 1))
 	var prefix_text: String = "%s · %s" % [title_prefix, g.tf("ui.boss_intro_prefix", ch_num)]
-	var prefix_lbl := g._label(prefix_text, 11, Color("ffb076"), HORIZONTAL_ALIGNMENT_CENTER, true)
-	vbox.add_child(prefix_lbl)
+	var prefix_row := HBoxContainer.new()
+	prefix_row.name = "BossIntroPrefixRow"
+	prefix_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	prefix_row.add_theme_constant_override("separation", 5)
+	prefix_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prefix_row.add_child(g._vector_icon("crossed_swords" if is_boss_tier else "star", 12.0, Color("ffb076"), "BossIntroIcon"))
+	var prefix_lbl := g._label(prefix_text, 11, Color("ffb076"), HORIZONTAL_ALIGNMENT_CENTER)
+	prefix_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	prefix_row.add_child(prefix_lbl)
+	vbox.add_child(prefix_row)
 
 	var boss_name: String = g._enemy_name(encounter)
 	var name_lbl := g._label(boss_name, 20, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER, true)
@@ -5725,7 +5784,14 @@ func _show_boss_intro_banner(encounter: Dictionary) -> void:
 		var first_e: Dictionary = g.combat.state.enemies[0]
 		var elem: String = str(first_e.get("element", encounter.get("element", "")))
 		if not elem.is_empty():
-			var elem_badge := g._label("【%s】" % elem.capitalize(), 10, Color("67e8f9"))
+			var elem_key := "ui.deck_filter_elem_" + elem.to_lower()
+			var elem_label := g.t(elem_key)
+			if elem_label == elem_key:
+				var fallback_key := "element." + elem.to_lower()
+				elem_label = g.t(fallback_key)
+				if elem_label == fallback_key:
+					elem_label = elem.capitalize()
+			var elem_badge := g._label("【%s】" % elem_label, 10, Color("67e8f9"))
 			tags_row.add_child(elem_badge)
 		var mut: String = str(first_e.get("mutation", ""))
 		if not mut.is_empty():
@@ -5889,6 +5955,7 @@ func _show_turn_banner(is_player: bool) -> void:
 	if g.overlay == null or not is_instance_valid(g.overlay): return
 	var old_banner := g.overlay.get_node_or_null("TurnBanner")
 	if old_banner != null and is_instance_valid(old_banner):
+		old_banner.name = "TurnBanner_Old"
 		old_banner.queue_free()
 
 	var banner := PanelContainer.new()
@@ -5924,9 +5991,9 @@ func _show_turn_banner(is_player: bool) -> void:
 
 	var text: String
 	if is_player:
-		text = "☯  %s  ☯" % ("灵气充盈 · 出牌阶段" if g.lang == "zh-Hans" else "Celestial Qi · Player Turn")
+		text = "☯  %s  ☯" % g.t("ui.turn_banner_player")
 	else:
-		text = "⚡  %s  ⚡" % ("妖气汇聚 · 敌方行动" if g.lang == "zh-Hans" else "Demonic Surge · Enemy Turn")
+		text = "✦  %s  ✦" % g.t("ui.turn_banner_enemy")
 
 	var lbl := g._label(text, 15, g.GOLD if is_player else Color("fca5a5"), HORIZONTAL_ALIGNMENT_CENTER)
 	lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))

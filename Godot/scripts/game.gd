@@ -649,12 +649,6 @@ func trigger_haptic(kind: String) -> void:
 
 func _haptic(kind: String) -> void:
 	if not bool(profile.get("haptics_enabled", true)): return
-	if OS.get_name() == "iOS":
-		var trigger_path := "user://haptic_trigger.json"
-		var hf := FileAccess.open(trigger_path, FileAccess.WRITE)
-		if hf != null:
-			hf.store_string(JSON.stringify({"kind": kind}))
-			hf.close()
 	match kind:
 		"selection": Input.vibrate_handheld(8)
 		"tap": Input.vibrate_handheld(12)
@@ -666,11 +660,17 @@ func _haptic(kind: String) -> void:
 		"crit":
 			Input.vibrate_handheld(75)
 			if is_inside_tree() and get_tree():
-				get_tree().create_timer(0.08, true, false, true).timeout.connect(func(): Input.vibrate_handheld(85))
+				get_tree().create_timer(0.08, true, false, true).timeout.connect(func():
+					if is_instance_valid(self) and bool(profile.get("haptics_enabled", true)):
+						Input.vibrate_handheld(85)
+				)
 		"lethal":
 			Input.vibrate_handheld(85)
 			if is_inside_tree() and get_tree():
-				get_tree().create_timer(0.1, true, false, true).timeout.connect(func(): Input.vibrate_handheld(100))
+				get_tree().create_timer(0.1, true, false, true).timeout.connect(func():
+					if is_instance_valid(self) and bool(profile.get("haptics_enabled", true)):
+						Input.vibrate_handheld(100)
+				)
 		_: Input.vibrate_handheld(15)
 
 func get_max_allowed_speed() -> float:
@@ -1186,21 +1186,21 @@ func _track_account_setup_completed(method: String) -> void:
 
 func _notification(what: int) -> void:
 	# NOTIFICATION_APPLICATION_PAUSED is what actually fires when an iOS app is backgrounded or
-	# swiped away; WM_CLOSE_REQUEST covers desktop and the clean-shutdown path. Both schedule the
-	# same way, so a player who backgrounds the game and one who quits it get identical
-	# reminders. Without this the notification half would exist but never be scheduled on iOS,
-	# which is the exact "wired up but never called" shape PurchaseService had.
+	# swiped away; WM_CLOSE_REQUEST covers desktop and the clean-shutdown path. Both clear the
+	# session marker unconditionally (even on Title/Account Setup before profile is populated) so
+	# normal iOS backgrounding/suspension does not produce false "unclean_session_exit" reports,
+	# and both flush the save and reschedule local reminders when a profile is loaded.
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
-		if profile.is_empty():
-			return
-		SpiritSave.write(profile)
-		# Cancel-and-reschedule from current state, so a reminder for a cycle the player has
-		# already completed stops existing instead of firing at them later.
-		SpiritNotify.reschedule(profile, int(Time.get_unix_time_from_system()), t)
-	if what == NOTIFICATION_WM_CLOSE_REQUEST:
-		# Clean shutdown → clear the session marker, so the next launch doesn't read this normal
-		# exit as an unclean one. See LogService / Docs/LAUNCH_READINESS.md Section 3.
 		LogService.end_session_cleanly()
+		if not profile.is_empty():
+			SpiritSave.write(profile)
+			# Cancel-and-reschedule from current state, so a reminder for a cycle the player has
+			# already completed stops existing instead of firing at them later.
+			SpiritNotify.reschedule(profile, int(Time.get_unix_time_from_system()), t)
+	elif what == NOTIFICATION_APPLICATION_RESUMED:
+		# Re-arm the open-session marker on foreground resume so a real crash after resuming is
+		# still caught on the next launch.
+		LogService.mark_session_start()
 
 # Day-2 / day-7 return funnel (Docs/LAUNCH_READINESS.md Section 3). A whole-day bucket derived
 # from local unix time, matching how the rest of this repo's daily systems already count days.
@@ -1475,6 +1475,24 @@ func _icon_badge(glyph: String, color: Color, diameter := 42, glyph_size := 20) 
 	badge.add_child(lbl)
 	return badge
 
+func _vector_icon_badge(icon_kind: String, color: Color, diameter := 50, icon_px := 24.0, node_name := "") -> Panel:
+	var badge := Panel.new()
+	badge.custom_minimum_size = Vector2(diameter, diameter)
+	badge.size = badge.custom_minimum_size
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var style := _panel(Color(color.r, color.g, color.b, 0.18), int(diameter / 2.0), color)
+	style.border_width_left = 2; style.border_width_right = 2; style.border_width_top = 2; style.border_width_bottom = 2
+	style.shadow_color = Color(0, 0, 0, 0.35)
+	style.shadow_size = 2
+	style.shadow_offset = Vector2(0, 1)
+	badge.add_theme_stylebox_override("panel", style)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	center.add_child(_vector_icon(icon_kind, icon_px, color, node_name))
+	badge.add_child(center)
+	return badge
+
 func _icon_texture_badge(icon_path: String, color: Color, diameter := 32, fallback_glyph := "★") -> Panel:
 	if not icon_path.is_empty() and ResourceLoader.exists(icon_path):
 		var badge := Panel.new()
@@ -1730,6 +1748,7 @@ func _stop_and_clear_audio() -> void:
 	_sfx_cache.clear()
 
 func shutdown_for_exit() -> void:
+	Engine.time_scale = 1.0
 	screen_generation += 1
 	battle_session += 1
 	auto_battle_active = false
@@ -2679,7 +2698,7 @@ func _animate_finishing_blow(box: Control, sprite: Node2D) -> void: await _battl
 func _enemy_turn() -> void: await _battle_screen._enemy_turn()
 func _animate_enemy_action(box: Control, kind: String, enemy_state: Dictionary) -> void: await _battle_screen._animate_enemy_action(box, kind, enemy_state)
 func _combat_event(kind: String, payload: Dictionary) -> void: _battle_screen._combat_event(kind, payload)
-func _show_boss_phase_banner(title: String, subtitle: String) -> void: _battle_screen._show_boss_phase_banner(title, subtitle)
+func _show_boss_phase_banner(title: String, subtitle: String, phase_num: int = 2) -> void: _battle_screen._show_boss_phase_banner(title, subtitle, phase_num)
 func _leave_battle() -> void: _battle_screen._leave_battle()
 func _show_hold_preview(card: Dictionary) -> void: _battle_screen._show_hold_preview(card)
 func _set_enemy_targeted(enemy_index: int, targeted: bool) -> void:

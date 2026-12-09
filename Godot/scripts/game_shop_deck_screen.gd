@@ -1858,13 +1858,26 @@ func show_deck() -> void:
 		var inscribe_bar := HBoxContainer.new()
 		inscribe_bar.name = "DeckInscribeBar"
 		inscribe_bar.add_theme_constant_override("separation", 8)
-		var inscribe_btn := g._button(g.t("ui.card_inscribe_title"), _show_card_inscribe_modal, Color("1d2c38"), Vector2(0, 44))
+		var inscribe_btn := g._button("", _show_card_inscribe_modal, Color("1d2c38"), Vector2(0, 44))
 		inscribe_btn.name = "DeckInscribeBtn"
 		inscribe_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var insc_center := CenterContainer.new()
+		insc_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		insc_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var insc_row := HBoxContainer.new()
+		insc_row.name = "DeckInscribeRow"
+		insc_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		insc_row.add_theme_constant_override("separation", 6)
+		insc_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var insc_icon := g._inline_icon("res://assets/icons/hud_dust.png", 16.0)
-		insc_icon.offset_left = 12.0; insc_icon.offset_top = 14.0
-		insc_icon.offset_right = 28.0; insc_icon.offset_bottom = 30.0
-		inscribe_btn.add_child(insc_icon)
+		insc_icon.name = "DeckInscribeIcon"
+		insc_row.add_child(insc_icon)
+		var insc_lbl := g._label(g.t("ui.card_inscribe_title"), 12, g._ink_for(Color("1d2c38")), HORIZONTAL_ALIGNMENT_CENTER)
+		insc_lbl.name = "DeckInscribeLabel"
+		insc_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		insc_row.add_child(insc_lbl)
+		insc_center.add_child(insc_row)
+		inscribe_btn.add_child(insc_center)
 		inscribe_bar.add_child(inscribe_btn)
 		drawer.add_child(inscribe_bar)
 
@@ -2104,14 +2117,25 @@ func _show_deck_lens_modal() -> void:
 	arch_box.add_child(arch_row)
 	list.add_child(arch_box)
 
-	var advice := "套牌构成均衡，法力曲线顺畅！" if g.lang != "en" else "Balanced build with smooth energy curve!"
+	var advice := g.t("ui.deck_advice_balanced")
 	if avg_cost > 2.0:
-		advice = "均费偏高，建议在营地精简高费卡或增加过牌组件。" if g.lang != "en" else "High average cost! Consider removing heavy cards or drafting draw."
+		advice = g.t("ui.deck_advice_high_cost")
 	elif total_cards < 10:
-		advice = "牌库极度精简，核心循环启动迅速！" if g.lang != "en" else "Hyper-lean deck! Rapid capstone cycling enabled."
+		advice = g.t("ui.deck_advice_lean")
 	elif total_cards > 25:
-		advice = "牌库较厚，建议在休息处精简牌组以提高神牌摸率。" if g.lang != "en" else "Thick deck! Trim non-essentials at Rest Sites to draw core cards reliably."
-	list.add_child(g._label("💡 " + advice, 10, Color("fef08a"), HORIZONTAL_ALIGNMENT_LEFT, true))
+		advice = g.t("ui.deck_advice_thick")
+	var advice_row := HBoxContainer.new()
+	advice_row.name = "DeckCoachAdviceRow"
+	advice_row.add_theme_constant_override("separation", 5)
+	advice_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	advice_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	advice_row.add_child(g._vector_icon("star", 13.0, Color("fef08a"), "DeckCoachStarIcon"))
+	var advice_lbl := g._label(advice, 10, Color("fef08a"), HORIZONTAL_ALIGNMENT_LEFT, true)
+	advice_lbl.name = "DeckCoachAdviceLabel"
+	advice_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	advice_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	advice_row.add_child(advice_lbl)
+	list.add_child(advice_row)
 
 func _export_deck_code() -> void:
 	var deck_cards: Array = g.profile.deck.duplicate()
@@ -2335,10 +2359,17 @@ func _deck_card_tile(card: Dictionary, owned: int) -> Control:
 	controls.add_theme_constant_override("separation", 4)
 	controls.alignment = BoxContainer.ALIGNMENT_CENTER
 	stack.add_child(controls)
+	var disabled_step_style := g._panel(Color("1a262c"), 10, Color("354c56"))
 	var minus := g._button("−", func(): _deck_change(card.id, -1), Color("593b32"), Vector2(44, 44))
+	minus.name = "DeckMinusBtn_%s" % card.id
+	minus.add_theme_stylebox_override("disabled", disabled_step_style)
+	minus.add_theme_color_override("font_disabled_color", Color("9ab5be"))
 	minus.disabled = in_deck <= 0
 	controls.add_child(minus)
 	var plus := g._button("+", func(): _deck_change(card.id, 1), Color("245247"), Vector2(44, 44))
+	plus.name = "DeckPlusBtn_%s" % card.id
+	plus.add_theme_stylebox_override("disabled", disabled_step_style)
+	plus.add_theme_color_override("font_disabled_color", Color("9ab5be"))
 	plus.disabled = in_deck >= owned or g.profile.deck.size() >= 25
 	controls.add_child(plus)
 

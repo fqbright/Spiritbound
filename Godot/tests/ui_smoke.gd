@@ -4574,6 +4574,7 @@ func _run() -> void:
 	await _milestone_003_checks(game)
 	await _milestone_009_checks(game)
 	await _milestone_013_icon_unity_checks(game)
+	await _milestone_014_runtime_and_hud_checks(game)
 	await _ui_readability_checks(game)
 
 	_restore_save()
@@ -6184,6 +6185,51 @@ func _milestone_013_icon_unity_checks(game: Control) -> void:
 	game.profile = saved_prof
 	game.test_seed_override = saved_seed
 	game.test_day_override = saved_day
+
+func _milestone_014_runtime_and_hud_checks(game: Control) -> void:
+	section("== Milestone #014: iOS Clean Pause Lifecycle & Uncharged Ultimate Popup ==")
+	var saved_lang: String = game.lang
+	var saved_prof: Dictionary = game.profile.duplicate(true)
+	var saved_seed: int = int(game.test_seed_override)
+	var had_marker: bool = FileAccess.file_exists(LogService.SESSION_MARKER_PATH)
+
+	# 1. NOTIFICATION_APPLICATION_PAUSED clears session marker cleanly; RESUMED re-arms it
+	LogService.mark_session_start()
+	check(LogService.previous_session_crashed(), "M14: session marker present before pause")
+	game._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	check(not LogService.previous_session_crashed(), "M14: NOTIFICATION_APPLICATION_PAUSED clears session marker")
+	game._notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	check(LogService.previous_session_crashed(), "M14: NOTIFICATION_APPLICATION_RESUMED restores session marker")
+	if not had_marker:
+		LogService.clear_session_marker()
+
+	# 2. Tapping uncharged UltimateQiMeter (0% Qi) opens InfoPopup explaining Qi & hero ultimate
+	game.profile = SpiritSave.defaults(game.content)
+	game.profile.tutorial_seen = true
+	game.lang = "en"
+	game.profile.language = "en"
+	game.test_seed_override = 12345
+	game.begin_battle(0)
+	game.combat.state["qi_gauge"] = 0
+	game.show_battle()
+	await process_frame
+	var ult_btn: Button = game.root.find_child("UltimateQiMeter", true, false) as Button
+	check(ult_btn != null, "M14: UltimateQiMeter exists at 0% Qi")
+	if ult_btn != null:
+		tap_button(ult_btn, "Uncharged UltimateQiMeter")
+		await process_frame
+		var info_popup: Node = game.overlay.get_node_or_null("InfoPopup")
+		check(info_popup != null, "M14: tapping uncharged UltimateQiMeter opens InfoPopup")
+		check(info_popup != null and info_popup.find_child("UltimateInfoBoltIcon", true, false) is GameIcon, "M14: Ultimate InfoPopup displays vector bolt icon")
+		if info_popup != null:
+			game._battle_screen._clear_info_popup()
+	game.combat.state.phase = "lost"
+	game._leave_battle()
+	await process_frame
+
+	game.lang = saved_lang
+	game.profile = saved_prof
+	game.test_seed_override = saved_seed
 
 func _find_all_texture_rects(node: Node) -> Array:
 	var out: Array = []

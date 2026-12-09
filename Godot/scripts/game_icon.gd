@@ -50,6 +50,11 @@ func _draw() -> void:
 		"leaf": _draw_leaf_body(s)
 		"friends": _draw_friends_body(s)
 		"copy": _draw_copy_body(s)
+		"flame": _draw_flame_body(s)
+		"snowflake": _draw_snowflake_body(s)
+		"drop": _draw_drop_body(s)
+		"eye": _draw_eye_body(s)
+		"mist": _draw_mist_body(s)
 		_: _draw_sword_body(s)
 	if not flourish.is_empty(): _draw_mark(flourish, s, Vector2(s, s) / 2.0, s * 0.34)
 
@@ -406,6 +411,75 @@ func _draw_copy_body(s: float) -> void:
 	draw_rect(front_rect, icon_color, false, stroke)
 	draw_line(c + Vector2(-0.04, 0.02) * s, c + Vector2(0.24, 0.02) * s, icon_color, maxf(1.0, s * 0.07))
 	draw_line(c + Vector2(-0.04, 0.16) * s, c + Vector2(0.18, 0.16) * s, icon_color, maxf(1.0, s * 0.07))
+
+# Standalone flame silhouette for solar/fire badges and win streaks
+func _draw_flame_body(s: float) -> void:
+	var c := Vector2(s, s) / 2.0
+	_draw_mark("flame", s, c, s * 0.40)
+	var inner_r: float = s * 0.18
+	var inner_pts := PackedVector2Array()
+	for i in 13:
+		var t: float = float(i) / 12.0 * TAU
+		var rad: float = inner_r * (1.0 - 0.35 * cos(t))
+		inner_pts.append(c + Vector2(rad * sin(t), rad * -cos(t) * 1.1 + inner_r * 0.45))
+	draw_colored_polygon(inner_pts, icon_color.lightened(0.45))
+
+# 6-arm frost crystal silhouette for frost/blizzard/water badges
+func _draw_snowflake_body(s: float) -> void:
+	var c := Vector2(s, s) / 2.0
+	var r: float = s * 0.42
+	var stroke: float = maxf(1.1, s * 0.075)
+	var barb_len: float = r * 0.30
+	for k in 6:
+		var a: float = -PI / 2.0 + float(k) * (TAU / 6.0)
+		var dir := Vector2(cos(a), sin(a))
+		draw_line(c, c + dir * r, icon_color, stroke, true)
+		var mid := c + dir * (r * 0.62)
+		for side in [-1.0, 1.0]:
+			var ba: float = a + side * 0.68
+			draw_line(mid, mid + Vector2(cos(ba), sin(ba)) * barb_len, icon_color, maxf(1.0, stroke * 0.8), true)
+	draw_circle(c, maxf(1.2, s * 0.09), icon_color.lightened(0.25))
+
+# Standalone water/rain droplet silhouette
+func _draw_drop_body(s: float) -> void:
+	var c := Vector2(s, s) / 2.0
+	_draw_mark("drop", s, c + Vector2(0.0, -0.05) * s, s * 0.38)
+	draw_circle(c + Vector2(-0.08, 0.12) * s, maxf(0.9, s * 0.065), Color(1.0, 1.0, 1.0, 0.55))
+
+# Standalone intent/insight eye silhouette
+func _draw_eye_body(s: float) -> void:
+	var c := Vector2(s, s) / 2.0
+	var r: float = s * 0.44
+	var outline := PackedVector2Array()
+	for i in 17:
+		var t: float = float(i) / 16.0 * TAU
+		outline.append(c + Vector2(cos(t) * r, sin(t) * r * 0.55))
+	draw_colored_polygon(outline, Color(icon_color, 0.22))
+	outline.append(outline[0])
+	draw_polyline(outline, icon_color, maxf(1.3, s * 0.085), true)
+	draw_circle(c, s * 0.16, icon_color)
+	draw_circle(c + Vector2(-0.05, -0.05) * s, maxf(0.8, s * 0.055), Color(1.0, 1.0, 1.0, 0.8))
+
+# 3 layered horizontal fog/mist ribbons
+func _draw_mist_body(s: float) -> void:
+	var c := Vector2(s, s) / 2.0
+	var stroke: float = maxf(1.3, s * 0.09)
+	var rows := [
+		{"y": -0.22, "x0": -0.34, "x1": 0.26, "a": 0.78},
+		{"y": 0.0,   "x0": -0.26, "x1": 0.36, "a": 1.0},
+		{"y": 0.22,  "x0": -0.36, "x1": 0.22, "a": 0.72},
+	]
+	for row in rows:
+		var pts := PackedVector2Array()
+		var x0: float = float(row["x0"])
+		var x1: float = float(row["x1"])
+		var y0: float = float(row["y"])
+		for i in 9:
+			var t: float = float(i) / 8.0
+			var x: float = lerpf(x0, x1, t)
+			var dy: float = sin(t * TAU) * 0.045
+			pts.append(c + Vector2(x, y0 + dy) * s)
+		draw_polyline(pts, Color(icon_color, float(row["a"])), stroke, true)
 
 # ---- flourishes / marks, drawn as a small overlay centred at `center` with radius `r` ----
 func _draw_mark(mark: String, s: float, center: Vector2, r: float) -> void:
