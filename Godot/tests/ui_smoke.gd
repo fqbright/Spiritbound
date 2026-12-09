@@ -3226,25 +3226,45 @@ func _run() -> void:
 	check(game.root.find_child("SeasonPassTier_1", true, false) != null, "SeasonPassTier_1 renders")
 	check(game.root.find_child("SeasonPassTier_20", true, false) != null, "SeasonPassTier_20 renders")
 
-	# LAUNCH_READINESS Section 2: while the premium track is locked the player must have both a
-	# way to buy it and a way to restore a previous purchase (Apple checks for Restore Purchases
-	# on any app with non-consumable purchases). Force the locked state first — this harness
-	# reuses a persisted on-disk save, so game.profile may still carry a pre-Section-2
-	# is_premium:true — then re-render and assert. The buttons are deliberately NOT clicked here:
-	# with a billing provider wired a click could open a real platform purchase sheet, which a
-	# headless suite must never do. The gate's actual behavior (an absent or unverified purchase
-	# grants nothing, restore re-derives, a refund revokes) is asserted in test_runner.gd.
+	# LAUNCH_READINESS Section 2 + Milestone #004: test BOTH billing provider states.
+	# Without a vendored provider, live Buy/Restore buttons are gated off so Apple Review never
+	# hits a dead no_provider button; instead SeasonPassStoreUnavailableNotice renders cleanly.
+	# With a provider wired via PurchaseService.set_provider(), both Buy and Restore buttons
+	# render at >= 44pt height and are unoccluded.
 	var prev_premium: bool = bool(game.profile.season_pass.get("is_premium", false))
+	PurchaseService.clear_provider()
 	game.profile.season_pass.is_premium = false
 	game.show_season_pass()
 	await process_frame
-	check(game.root.find_child("SeasonPassBuyBtn", true, false) != null, "SeasonPassBuyBtn renders while the premium track is locked")
-	check(game.root.find_child("SeasonPassRestoreBtn", true, false) != null, "SeasonPassRestoreBtn renders (Restore Purchases entry point)")
+	check(game.root.find_child("SeasonPassBuyBtn", true, false) == null, "SeasonPassBuyBtn is absent when no billing provider is wired")
+	check(game.root.find_child("SeasonPassRestoreBtn", true, false) == null, "SeasonPassRestoreBtn is absent when no billing provider is wired")
+	check(game.root.find_child("SeasonPassStoreUnavailableNotice", true, false) != null, "SeasonPassStoreUnavailableNotice renders when no billing provider is wired")
+	var hint_txt: String = game.t("ui.season_pass_premium_hint")
+	var hint_count := 0
+	for lbl in game.root.find_children("", "Label", true, false):
+		if (lbl as Label).text == hint_txt:
+			hint_count += 1
+	check(hint_count == 1, "ui.season_pass_premium_hint renders exactly once without duplication (got %d)" % hint_count)
+
+	PurchaseService.set_provider(BillingProviderStub.new())
+	game.show_season_pass()
+	await process_frame
+	var sp_buy_btn: Control = game.root.find_child("SeasonPassBuyBtn", true, false) as Control
+	var sp_restore_btn: Control = game.root.find_child("SeasonPassRestoreBtn", true, false) as Control
+	check(sp_buy_btn != null, "SeasonPassBuyBtn renders when billing provider is available")
+	check(sp_restore_btn != null, "SeasonPassRestoreBtn renders when billing provider is available")
+	if sp_buy_btn != null:
+		check_clickable(sp_buy_btn, "SeasonPassBuyBtn")
+		check(sp_buy_btn.size.y >= 44.0, "SeasonPassBuyBtn is >= 44pt tall (got %.1f)" % sp_buy_btn.size.y)
+	if sp_restore_btn != null:
+		check_clickable(sp_restore_btn, "SeasonPassRestoreBtn")
+		check(sp_restore_btn.size.y >= 44.0, "SeasonPassRestoreBtn is >= 44pt tall (got %.1f)" % sp_restore_btn.size.y)
 	var premium_rows_locked := true
 	for tier_idx in range(1, 21):
 		if game.root.find_child("ClaimPremTierBtn_%d" % tier_idx, true, false) != null:
 			premium_rows_locked = false
 	check(premium_rows_locked, "no premium-tier Claim button renders while the account has not bought the pass")
+	PurchaseService.clear_provider()
 	game.profile.season_pass.is_premium = prev_premium
 	game.show_season_pass()
 	await process_frame
@@ -5595,6 +5615,142 @@ func _milestone_003_checks(game: Control) -> void:
 	game.test_seed_override = saved_seed
 	game.camp_tab = saved_camp_tab
 	game.compendium_tab = saved_comp_tab
+
+	# Milestone #004: Lock-state consistency, mobile touch-targets (>=44pt), and tap-feedback UX
+	section("== Milestone #004: Lock States, 44pt Touch Targets & Tap Feedback ==")
+	var m4_saved_prof: Dictionary = game.profile.duplicate(true)
+	var m4_saved_lang: String = game.lang
+	PurchaseService.clear_provider()
+
+	# 1. QuestButton & CampButton lock states: stage 0 shows LockBadge and blocks navigation
+	game.profile = SpiritSave.defaults(game.content)
+	game.profile.unlocked = 0
+	game.profile.position = 0
+	game.show_map()
+	await process_frame
+	var m4_q_locked: Control = game.root.find_child("QuestButton", true, false) as Control
+	var m4_c_locked: Control = game.root.find_child("CampButton", true, false) as Control
+	var m4_s_btn: Control = game.root.find_child("SettingsButton", true, false) as Control
+	var m4_l_btn: Control = game.root.find_child("HeaderLoginBtn", true, false) as Control
+	check(m4_q_locked != null and m4_q_locked.get_node_or_null("LockBadge") != null, "QuestButton shows LockBadge at stage 0")
+	check(m4_c_locked != null and m4_c_locked.get_node_or_null("LockBadge") != null, "CampButton shows LockBadge at stage 0")
+	check(m4_q_locked != null and m4_q_locked.size.x >= 44.0 and m4_q_locked.size.y >= 44.0, "QuestButton is >= 44x44pt")
+	check(m4_c_locked != null and m4_c_locked.size.x >= 44.0 and m4_c_locked.size.y >= 44.0, "CampButton is >= 44x44pt")
+	check(m4_s_btn != null and m4_s_btn.size.x >= 44.0 and m4_s_btn.size.y >= 44.0, "SettingsButton is >= 44x44pt")
+	check(m4_l_btn != null and m4_l_btn.size.y >= 44.0, "HeaderLoginBtn is >= 44pt tall")
+	if m4_q_locked != null:
+		tap_button(m4_q_locked, "Locked QuestButton")
+		await process_frame
+		check(game.root.find_child("QuestButton", true, false) != null, "tapping locked QuestButton stays on Map")
+	if m4_c_locked != null:
+		tap_button(m4_c_locked, "Locked CampButton")
+		await process_frame
+		check(game.root.find_child("CampButton", true, false) != null, "tapping locked CampButton stays on Map")
+
+	# Settings RestorePurchasesBtn gating: hidden for unlinked guest with no provider, shown when provider or cloud linked
+	game._close_settings()
+	game.show_settings()
+	await process_frame
+	check(game.overlay.find_child("RestorePurchasesBtn", true, false) == null, "Settings hides RestorePurchasesBtn for unlinked guest with no billing provider")
+	game._close_settings()
+	PurchaseService.set_provider(BillingProviderStub.new())
+	game.show_settings()
+	await process_frame
+	var m4_restore_btn: Control = game.overlay.find_child("RestorePurchasesBtn", true, false) as Control
+	check(m4_restore_btn != null and m4_restore_btn.size.y >= 44.0, "Settings renders >= 44pt RestorePurchasesBtn when billing provider is available")
+	game._close_settings()
+	PurchaseService.clear_provider()
+
+	# Stage 15: QuestButton & CampButton unlocked without LockBadge, ForkPill buttons >= 44pt
+	game.profile.unlocked = 15
+	game.profile.position = 0
+	game.current_map_chapter = 0
+	game.show_map()
+	await process_frame
+	var m4_q_unlocked: Control = game.root.find_child("QuestButton", true, false) as Control
+	var m4_c_unlocked: Control = game.root.find_child("CampButton", true, false) as Control
+	check(m4_q_unlocked != null and m4_q_unlocked.get_node_or_null("LockBadge") == null, "QuestButton has no LockBadge at stage 15")
+	check(m4_c_unlocked != null and m4_c_unlocked.get_node_or_null("LockBadge") == null, "CampButton has no LockBadge at stage 15")
+	var fork_btns_checked := 0
+	for n in game.root.find_children("ForkOptBtn_*", "Button", true, false):
+		var fb := n as Control
+		check(fb.size.y >= 44.0, "ForkPill button %s is >= 44pt tall (got %.1f)" % [fb.name, fb.size.y])
+		fork_btns_checked += 1
+	check(fork_btns_checked >= 2, "at least one ForkPill rendered with >= 2 branch buttons")
+	if m4_q_unlocked != null:
+		tap_button(m4_q_unlocked, "Unlocked QuestButton")
+		await process_frame
+		check(game.root.find_child("SeasonPassBanner", true, false) != null, "tapping unlocked QuestButton opens Quests screen")
+		var back_btn_q: Control = game.root.find_child("HeaderBackBtn", true, false) as Control
+		check(back_btn_q != null and back_btn_q.size.x >= 44.0 and back_btn_q.size.y >= 44.0, "shared HeaderBackBtn is >= 44x44pt")
+
+	# Camp screen: AttuneBtn_* and RootBtn_* >= 44pt
+	game.camp_tab = "character"
+	game.show_camp()
+	await process_frame
+	var attune_checked := 0
+	for n in game.root.find_children("AttuneBtn_*", "Button", true, false):
+		var ab := n as Control
+		check(ab.size.y >= 44.0, "Camp %s is >= 44pt tall (got %.1f)" % [ab.name, ab.size.y])
+		attune_checked += 1
+	check(attune_checked == 5, "all 5 Camp AttuneBtn_* buttons checked")
+	var root_checked := 0
+	for n in game.root.find_children("RootBtn_*", "Button", true, false):
+		var rb := n as Control
+		check(rb.size.y >= 44.0, "Camp %s is >= 44pt tall (got %.1f)" % [rb.name, rb.size.y])
+		root_checked += 1
+	check(root_checked == 5, "all 5 Camp RootBtn_* buttons checked")
+
+	# Battle HUD: >= 44pt targets, FamiliarCompanion feedback below 100 Qi, CombatQuickPouchBtn confirm modal
+	game.profile.alchemy_pills = {"qi_pill": 2, "iron_shield_pill": 1, "nine_turn_pill": 0}
+	game.begin_battle(0)
+	await process_frame
+	var b_speed: Control = game.root.find_child("SpeedToggle", true, false) as Control
+	var b_auto: Control = game.root.find_child("AutoBattleToggle", true, false) as Control
+	var b_leave: Control = game.root.find_child("LeaveBattleBtn", true, false) as Control
+	var b_fam: Control = game.root.find_child("FamiliarCompanion", true, false) as Control
+	var b_pill: Control = game.root.find_child("CombatPillBtn", true, false) as Control
+	var b_quick: Control = game.root.find_child("CombatQuickPouchBtn", true, false) as Control
+	check(b_speed != null and b_speed.size.x >= 44.0 and b_speed.size.y >= 44.0, "SpeedToggle is >= 44x44pt")
+	check(b_auto != null and b_auto.size.y >= 44.0, "AutoBattleToggle is >= 44pt tall")
+	check(b_leave != null and b_leave.size.x >= 44.0 and b_leave.size.y >= 44.0, "LeaveBattleBtn is >= 44x44pt")
+	check(b_fam != null and b_fam.size.x >= 44.0 and b_fam.size.y >= 44.0, "FamiliarCompanion is >= 44x44pt")
+	check(b_pill != null and b_pill.size.x >= 44.0 and b_pill.size.y >= 44.0, "CombatPillBtn is >= 44x44pt")
+	check(b_quick != null and b_quick.size.x >= 44.0 and b_quick.size.y >= 44.0, "CombatQuickPouchBtn is >= 44x44pt")
+
+	# Tapping FamiliarCompanion with < 100 Qi does not crash and displays charge feedback toast
+	game.combat.state["familiar_qi"] = 35
+	game.show_battle()
+	await process_frame
+	b_fam = game.root.find_child("FamiliarCompanion", true, false) as Control
+	if b_fam != null:
+		check_clickable(b_fam, "FamiliarCompanion")
+		tap_button(b_fam, "FamiliarCompanion (<100 Qi)")
+		await process_frame
+		check(game.combat != null and int(game.combat.state.get("familiar_qi", 0)) == 35, "tapping FamiliarCompanion below 100 Qi provides feedback without consuming Qi")
+
+	# Tapping CombatQuickPouchBtn opens confirmation modal without blindly consuming pill
+	b_quick = game.root.find_child("CombatQuickPouchBtn", true, false) as Control
+	var qi_pills_before: int = int(game.profile.alchemy_pills.get("qi_pill", 0))
+	if b_quick != null:
+		check_clickable(b_quick, "CombatQuickPouchBtn")
+		tap_button(b_quick, "CombatQuickPouchBtn")
+		await process_frame
+		var confirm_modal: Node = game.overlay.get_node_or_null("CombatQuickPillConfirmModal")
+		check(confirm_modal != null, "CombatQuickPouchBtn opens CombatQuickPillConfirmModal instead of blindly consuming")
+		check(int(game.profile.alchemy_pills.get("qi_pill", 0)) == qi_pills_before, "pill stock is unchanged until player confirms in CombatQuickPillConfirmModal")
+		var cancel_btn: Control = game.overlay.find_child("CombatQuickPillCancelBtn", true, false) as Control
+		var confirm_btn: Control = game.overlay.find_child("CombatQuickPillConfirmBtn", true, false) as Control
+		check(cancel_btn != null and cancel_btn.size.y >= 44.0, "CombatQuickPillCancelBtn is >= 44pt tall")
+		check(confirm_btn != null and confirm_btn.size.y >= 44.0, "CombatQuickPillConfirmBtn is >= 44pt tall")
+		if cancel_btn != null:
+			tap_button(cancel_btn, "CombatQuickPillCancelBtn")
+			await process_frame
+			check(game.overlay.get_node_or_null("CombatQuickPillConfirmModal") == null, "cancelling CombatQuickPillConfirmModal closes it cleanly")
+			check(int(game.profile.alchemy_pills.get("qi_pill", 0)) == qi_pills_before, "cancelling CombatQuickPillConfirmModal preserves pill stock")
+
+	game.lang = m4_saved_lang
+	game.profile = m4_saved_prof
 
 func _find_all_texture_rects(node: Node) -> Array:
 	var out: Array = []

@@ -128,6 +128,14 @@ func _run() -> void:
 
 	# 3. Rewards & Loot Screen
 	print("3/9 Rendering Rewards Screen...")
+	if game.combat and game.combat.state and game.combat.state.has("stats"):
+		game.combat.state.stats.turns_taken = 3
+		game.combat.state.stats.damage_dealt = 48
+		game.combat.state.stats.direct_damage = 48
+		game.combat.state.stats.dot_damage = 6
+		game.combat.state.stats.shield_blocked = 12
+		game.combat.state.stats.shield_gained = 14
+		game.combat.state.stats.cards_played = 6
 	game._grant_stage_rewards()
 	game.show_reward_details()
 	await _capture_screen(game, "03_rewards_screen.png")
