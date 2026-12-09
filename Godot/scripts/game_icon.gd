@@ -43,6 +43,13 @@ func _draw() -> void:
 		"quest": _draw_quest_body(s)
 		"profile": _draw_profile_body(s)
 		"lock": _draw_lock_body(s)
+		"search": _draw_search_body(s)
+		"bolt": _draw_bolt_body(s)
+		"skull": _draw_skull_body(s)
+		"warning": _draw_warning_body(s)
+		"leaf": _draw_leaf_body(s)
+		"friends": _draw_friends_body(s)
+		"copy": _draw_copy_body(s)
 		_: _draw_sword_body(s)
 	if not flourish.is_empty(): _draw_mark(flourish, s, Vector2(s, s) / 2.0, s * 0.34)
 
@@ -68,8 +75,7 @@ func _ring(center: Vector2, radius: float, width: float, color: Color) -> void:
 	draw_polyline(pts, color, width, true)
 
 # ---- base silhouettes (drawn centred in the s x s square) ----
-func _draw_sword_body(s: float) -> void:
-	var c := Vector2(s, s) / 2.0
+func _draw_sword_body_centered(s: float, c: Vector2) -> void:
 	var blade := PackedVector2Array([
 		c + Vector2(-0.05, -0.42) * s, c + Vector2(0.05, -0.42) * s,
 		c + Vector2(0.08, 0.14) * s, c + Vector2(0.0, 0.22) * s, c + Vector2(-0.08, 0.14) * s,
@@ -78,6 +84,9 @@ func _draw_sword_body(s: float) -> void:
 	draw_line(c + Vector2(-0.19, 0.12) * s, c + Vector2(0.19, 0.12) * s, icon_color, s * 0.07)
 	var grip := Rect2(c + Vector2(-0.035, 0.14) * s, Vector2(0.07, 0.24) * s)
 	draw_rect(grip, icon_color)
+
+func _draw_sword_body(s: float) -> void:
+	_draw_sword_body_centered(s, Vector2(s, s) / 2.0)
 
 func _draw_shield_body(s: float) -> void:
 	var c := Vector2(s, s) / 2.0
@@ -118,14 +127,12 @@ func _draw_bow_body(s: float) -> void:
 	draw_line(arc[0], arc[arc.size() - 1], icon_color.darkened(0.1), s * 0.025)
 
 func _draw_crossed(s: float) -> void:
-	var pivot := pivot_offset
-	pivot_offset = Vector2(s, s) / 2.0
-	rotation = deg_to_rad(-22)
-	_draw_sword_body(s)
-	rotation = deg_to_rad(22)
-	_draw_sword_body(s)
-	rotation = 0.0
-	pivot_offset = pivot
+	var c := Vector2(s, s) / 2.0
+	draw_set_transform(c, deg_to_rad(-28.0))
+	_draw_sword_body_centered(s, Vector2.ZERO)
+	draw_set_transform(c, deg_to_rad(28.0))
+	_draw_sword_body_centered(s, Vector2.ZERO)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func _draw_crown(s: float, grand: bool) -> void:
 	var c := Vector2(s, s) / 2.0
@@ -306,6 +313,99 @@ func _draw_lock_body(s: float) -> void:
 	var keyhole := Color(0.05, 0.09, 0.11, 0.92)
 	draw_circle(c + Vector2(0.0, 0.15) * s, maxf(1.0, s * 0.075), keyhole)
 	draw_rect(Rect2(c + Vector2(-0.035, 0.18) * s, Vector2(0.07, 0.14) * s), keyhole)
+
+# Crisp vector magnifying glass: ring + subtle glint + 45-degree handle
+func _draw_search_body(s: float) -> void:
+	var c := Vector2(s, s) / 2.0
+	var lens_c := c + Vector2(-0.08, -0.08) * s
+	var lens_r: float = s * 0.27
+	draw_circle(lens_c, lens_r, Color(icon_color, 0.14))
+	_ring(lens_c, lens_r, maxf(1.5, s * 0.105), icon_color)
+	draw_circle(lens_c + Vector2(-0.09, -0.09) * s, maxf(0.9, s * 0.055), Color(1.0, 1.0, 1.0, 0.55))
+	var handle_start := lens_c + Vector2(0.19, 0.19) * s
+	var handle_end := c + Vector2(0.38, 0.38) * s
+	draw_line(handle_start, handle_end, icon_color, maxf(1.8, s * 0.125), true)
+
+# Standalone qi/lightning bolt centred in the icon square
+func _draw_bolt_body(s: float) -> void:
+	_draw_mark("bolt", s, Vector2(s, s) / 2.0, s * 0.44)
+
+# Crisp vector skull for lethal threat badge: cranium + jaw + dark eye sockets & nasal slit
+func _draw_skull_body(s: float) -> void:
+	var c := Vector2(s, s) / 2.0
+	draw_circle(c + Vector2(0.0, -0.10) * s, s * 0.32, icon_color)
+	draw_rect(Rect2(c + Vector2(-0.19, 0.08) * s, Vector2(0.38, 0.25) * s), icon_color)
+	var cutout := Color(0.08, 0.02, 0.03, 0.94)
+	draw_circle(c + Vector2(-0.12, -0.08) * s, maxf(1.1, s * 0.085), cutout)
+	draw_circle(c + Vector2(0.12, -0.08) * s, maxf(1.1, s * 0.085), cutout)
+	var nose := PackedVector2Array([
+		c + Vector2(0.0, 0.02) * s,
+		c + Vector2(0.055, 0.11) * s,
+		c + Vector2(-0.055, 0.11) * s,
+	])
+	draw_colored_polygon(nose, cutout)
+	draw_rect(Rect2(c + Vector2(-0.09, 0.22) * s, Vector2(0.045, 0.12) * s), cutout)
+	draw_rect(Rect2(c + Vector2(0.045, 0.22) * s, Vector2(0.045, 0.12) * s), cutout)
+
+# Rounded triangle exclamation badge for lethal danger warning
+func _draw_warning_body(s: float) -> void:
+	var c := Vector2(s, s) / 2.0
+	var tri := PackedVector2Array([
+		c + Vector2(0.0, -0.40) * s,
+		c + Vector2(0.41, 0.34) * s,
+		c + Vector2(-0.41, 0.34) * s,
+	])
+	draw_colored_polygon(tri, icon_color)
+	var outline := PackedVector2Array([tri[0], tri[1], tri[2], tri[0]])
+	draw_polyline(outline, icon_color, maxf(1.2, s * 0.09), true)
+	var ink := Color(0.22, 0.03, 0.03, 0.96)
+	draw_line(c + Vector2(0.0, -0.15) * s, c + Vector2(0.0, 0.10) * s, ink, maxf(1.3, s * 0.11), true)
+	draw_circle(c + Vector2(0.0, 0.22) * s, maxf(0.9, s * 0.065), ink)
+
+# Standalone herb/leaf silhouette for Sanctuary Garden harvest
+func _draw_leaf_body(s: float) -> void:
+	var c := Vector2(s, s) / 2.0
+	draw_set_transform(c, deg_to_rad(-22.0))
+	_draw_mark("leaf", s, Vector2.ZERO, s * 0.42)
+	draw_line(Vector2(0.0, s * 0.34), Vector2(0.0, s * 0.46), icon_color.darkened(0.2), maxf(1.2, s * 0.08), true)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+# Dual stylized cultivator silhouettes for Friends modal header
+func _draw_friends_body(s: float) -> void:
+	var c := Vector2(s, s) / 2.0
+	var back_col := Color(icon_color, 0.68)
+	draw_circle(c + Vector2(0.20, -0.15) * s, s * 0.13, back_col)
+	var back_robe := PackedVector2Array([
+		c + Vector2(-0.02, 0.34) * s,
+		c + Vector2(0.06, 0.05) * s,
+		c + Vector2(0.14, -0.01) * s,
+		c + Vector2(0.26, -0.01) * s,
+		c + Vector2(0.35, 0.06) * s,
+		c + Vector2(0.44, 0.34) * s,
+	])
+	draw_colored_polygon(back_robe, back_col)
+	draw_circle(c + Vector2(-0.14, -0.18) * s, s * 0.15, icon_color)
+	var front_robe := PackedVector2Array([
+		c + Vector2(-0.42, 0.36) * s,
+		c + Vector2(-0.32, 0.06) * s,
+		c + Vector2(-0.22, -0.01) * s,
+		c + Vector2(-0.06, -0.01) * s,
+		c + Vector2(0.04, 0.06) * s,
+		c + Vector2(0.14, 0.36) * s,
+	])
+	draw_colored_polygon(front_robe, icon_color)
+
+# Overlapping scroll/sheet glyphs for Chronicles share/copy button
+func _draw_copy_body(s: float) -> void:
+	var c := Vector2(s, s) / 2.0
+	var stroke: float = maxf(1.3, s * 0.09)
+	var back_rect := Rect2(c + Vector2(-0.34, -0.38) * s, Vector2(0.48, 0.56) * s)
+	draw_rect(back_rect, Color(icon_color, 0.65), false, stroke)
+	var front_rect := Rect2(c + Vector2(-0.14, -0.18) * s, Vector2(0.48, 0.56) * s)
+	draw_rect(front_rect, Color(icon_color, 0.22), true)
+	draw_rect(front_rect, icon_color, false, stroke)
+	draw_line(c + Vector2(-0.04, 0.02) * s, c + Vector2(0.24, 0.02) * s, icon_color, maxf(1.0, s * 0.07))
+	draw_line(c + Vector2(-0.04, 0.16) * s, c + Vector2(0.18, 0.16) * s, icon_color, maxf(1.0, s * 0.07))
 
 # ---- flourishes / marks, drawn as a small overlay centred at `center` with radius `r` ----
 func _draw_mark(mark: String, s: float, center: Vector2, r: float) -> void:

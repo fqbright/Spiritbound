@@ -3491,7 +3491,7 @@ const UI_TEXT = {
 	"ui.map_intel_recommended": {"zh-Hans":"推荐克制", "en":"Recommended Counter"},
 	"ui.combat_speed": {"zh-Hans":"%s倍速", "en":"%sx Speed"},
 	"ui.combat_undo": {"zh-Hans":"↺ 溯流", "en":"↺ Undo"},
-	"ui.cast_ultimate": {"zh-Hans":"⚡神通", "en":"⚡Ult"},
+	"ui.cast_ultimate": {"zh-Hans":"神通", "en":"Ult"},
 	"ui.combat_undo_toast": {"zh-Hans":"时间溯流，撤销出牌！", "en":"Chrono rewind: move undone!"},
 	"ui.combat_blocked": {"zh-Hans":"✦ 格挡 ✦", "en":"✦ BLOCKED ✦"},
 	"ui.boss_warning_banner": {"zh-Hans":"【警诫：%s 降临】", "en":"【WARNING: %s Approaches】"},

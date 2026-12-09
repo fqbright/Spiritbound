@@ -203,5 +203,150 @@ else
     bad "no upload path found — --upload would export without uploading"
 fi
 
+# --- 7: iOS native bridge canonical extraction, idempotency & SDK typecheck ---
+DEPLOY_SCRIPT="$REPO_DIR/deploy_ios.sh"
+BRIDGE_SWIFT="$REPO_DIR/scripts/ios_native_bridge.swift"
+AUTH_GD="$REPO_DIR/Godot/scripts/auth_service.gd"
+
+if [ -f "$BRIDGE_SWIFT" ]; then
+    ok "canonical scripts/ios_native_bridge.swift exists"
+else
+    bad "missing scripts/ios_native_bridge.swift"
+fi
+
+for sc_label in "release_ios.sh:$RELEASE_SCRIPT" "deploy_ios.sh:$DEPLOY_SCRIPT"; do
+    sc_name="${sc_label%%:*}"
+    sc_path="${sc_label#*:}"
+    if grep -qF 'ios_native_bridge.swift' "$sc_path"; then
+        ok "$sc_name references scripts/ios_native_bridge.swift"
+    else
+        bad "$sc_name does not reference scripts/ios_native_bridge.swift"
+    fi
+    if grep -qF 'class AppleAuthBridge' "$sc_path"; then
+        bad "$sc_name still duplicates inline class AppleAuthBridge"
+    else
+        ok "$sc_name has no duplicated inline class AppleAuthBridge"
+    fi
+    if grep -qF 'BEGIN SPIRITBOUND_NATIVE_BRIDGE' "$sc_path" && grep -qF 'END SPIRITBOUND_NATIVE_BRIDGE' "$sc_path"; then
+        ok "$sc_name injects via BEGIN/END SPIRITBOUND_NATIVE_BRIDGE markers"
+    else
+        bad "$sc_name is missing BEGIN/END SPIRITBOUND_NATIVE_BRIDGE markers"
+    fi
+done
+
+# Temp-file idempotency test for marker injection & legacy migration
+if [ -f "$BRIDGE_SWIFT" ]; then
+    TMP_DUMMY="$(mktemp)"
+    printf '// Godot generated dummy.swift\n' > "$TMP_DUMMY"
+    python3 - "$TMP_DUMMY" "$BRIDGE_SWIFT" << 'PYEOF'
+import sys
+dummy_path, bridge_path = sys.argv[1], sys.argv[2]
+BEGIN = "// BEGIN SPIRITBOUND_NATIVE_BRIDGE"
+END = "// END SPIRITBOUND_NATIVE_BRIDGE"
+
+def inject(path, bpath):
+    with open(path, "r", encoding="utf-8") as f:
+        src = f.read()
+    with open(bpath, "r", encoding="utf-8") as f:
+        bridge = f.read().rstrip()
+    marked = f"{BEGIN}\n{bridge}\n{END}\n"
+    if BEGIN in src and END in src:
+        start_idx = src.index(BEGIN)
+        end_idx = src.index(END, start_idx) + len(END)
+        if end_idx < len(src) and src[end_idx] == "\n":
+            end_idx += 1
+        out = src[:start_idx] + marked + src[end_idx:]
+    elif "AppleAuthBridge" in src:
+        cut_idx = -1
+        for needle in ("\nimport Foundation\nimport UIKit", "import Foundation\nimport UIKit", "@objc public class TapticBridge"):
+            idx = src.find(needle)
+            if idx != -1:
+                cut_idx = idx
+                break
+        prefix = src[:cut_idx].rstrip() if cut_idx != -1 else src.rstrip()
+        out = (prefix + "\n\n" if prefix else "") + marked
+    else:
+        prefix = src.rstrip()
+        out = (prefix + "\n\n" if prefix else "") + marked
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(out)
+
+# 1. Fresh injection + repeated injection must be idempotent
+inject(dummy_path, bridge_path)
+inject(dummy_path, bridge_path)
+with open(dummy_path, "r", encoding="utf-8") as f:
+    res = f.read()
+assert res.count(BEGIN) == 1, f"expected 1 BEGIN marker, got {res.count(BEGIN)}"
+assert res.count(END) == 1, f"expected 1 END marker, got {res.count(END)}"
+assert res.count("class AppleAuthBridge") == 1, f"expected 1 AppleAuthBridge, got {res.count('class AppleAuthBridge')}"
+
+# 2. Legacy markerless dummy.swift must migrate cleanly with no duplication
+with open(dummy_path, "w", encoding="utf-8") as f:
+    f.write("// dummy header\n\nimport Foundation\nimport UIKit\npublic class AppleAuthBridge {}\n")
+inject(dummy_path, bridge_path)
+with open(dummy_path, "r", encoding="utf-8") as f:
+    migrated = f.read()
+assert migrated.count(BEGIN) == 1, f"expected 1 BEGIN after migration, got {migrated.count(BEGIN)}"
+assert migrated.count("class AppleAuthBridge") == 1, f"expected 1 AppleAuthBridge after migration, got {migrated.count('class AppleAuthBridge')}"
+assert "// dummy header" in migrated, "lost dummy header during migration"
+PYEOF
+    if [ $? -eq 0 ]; then
+        ok "bridge marker injection is idempotent and migrates legacy markerless dummy.swift"
+    else
+        bad "bridge marker injection idempotency/migration check failed"
+    fi
+    rm -f "$TMP_DUMMY"
+fi
+
+# Swift SDK typecheck (iPhoneOS SDK when available, swiftc -parse fallback otherwise)
+if [ -f "$BRIDGE_SWIFT" ]; then
+    if command -v xcrun >/dev/null 2>&1 && xcrun --sdk iphoneos --show-sdk-path >/dev/null 2>&1; then
+        if xcrun --sdk iphoneos swiftc -typecheck -warnings-as-errors -target arm64-apple-ios14.0 "$BRIDGE_SWIFT"; then
+            ok "scripts/ios_native_bridge.swift passes iPhoneOS SDK swiftc -typecheck (0 warnings)"
+        else
+            bad "scripts/ios_native_bridge.swift failed iPhoneOS SDK swiftc -typecheck"
+        fi
+    elif command -v swiftc >/dev/null 2>&1; then
+        if swiftc -parse "$BRIDGE_SWIFT"; then
+            ok "scripts/ios_native_bridge.swift passes swiftc -parse (iPhoneOS SDK unavailable)"
+        else
+            bad "scripts/ios_native_bridge.swift failed swiftc -parse"
+        fi
+    else
+        echo "  – swiftc not installed; skipped Swift parse/typecheck"
+    fi
+fi
+
+# Static invariants on scripts/ios_native_bridge.swift & Godot/scripts/auth_service.gd
+if [ -f "$BRIDGE_SWIFT" ]; then
+    grep -qF 'didFinishLaunchingNotification' "$BRIDGE_SWIFT" \
+        && ok "bridge defers UIKit setup until didFinishLaunchingNotification" \
+        || bad "bridge missing didFinishLaunchingNotification deferral"
+
+    grep -qF 'activeController' "$BRIDGE_SWIFT" && grep -qF 'isSigningIn' "$BRIDGE_SWIFT" \
+        && ok "AppleAuthBridge retains activeController and guards with isSigningIn" \
+        || bad "AppleAuthBridge missing activeController or isSigningIn guard"
+
+    grep -qF 'DispatchSourceTimer' "$BRIDGE_SWIFT" && grep -qF 'isRunning' "$BRIDGE_SWIFT" && ! grep -qF 'Thread.sleep' "$BRIDGE_SWIFT" \
+        && ok "TriggerWatcher uses lifecycle-aware DispatchSourceTimer + isRunning (no Thread.sleep)" \
+        || bad "TriggerWatcher missing DispatchSourceTimer/isRunning or still uses Thread.sleep"
+
+    grep -qF 'swizzledOpenURLClasses' "$BRIDGE_SWIFT" && grep -qF 'swizzledSceneOpenURLClasses' "$BRIDGE_SWIFT" \
+        && grep -qF 'class_replaceMethod' "$BRIDGE_SWIFT" && ! grep -qF 'method_exchangeImplementations' "$BRIDGE_SWIFT" \
+        && ok "AppURLInterceptor uses per-selector swizzle tracking + class_replaceMethod (no method_exchangeImplementations)" \
+        || bad "AppURLInterceptor swizzling invariants violated"
+
+    grep -qF 'connectedScenes' "$BRIDGE_SWIFT" && grep -qF 'LaunchOptionsKey.url' "$BRIDGE_SWIFT" \
+        && ! grep -qF 'UIApplication.shared.windows' "$BRIDGE_SWIFT" \
+        && ok "bridge uses connectedScenes + LaunchOptionsKey.url (no deprecated UIApplication.shared.windows)" \
+        || bad "bridge missing connectedScenes/LaunchOptionsKey.url or uses deprecated UIApplication.shared.windows"
+fi
+
+if ! grep -qF 'spiritbound-internal' "$BRIDGE_SWIFT" "$RELEASE_SCRIPT" "$DEPLOY_SCRIPT" "$AUTH_GD"; then
+    ok "zero spiritbound-internal references remain across bridge, deploy/release scripts, and auth_service.gd"
+else
+    bad "stale spiritbound-internal reference found"
+fi
+
 echo "== $PASS passed, $FAIL failed =="
 [ "$FAIL" -eq 0 ] || exit 1

@@ -1947,11 +1947,16 @@ func _spawn_victory_coin_fountain(parent: Control) -> void:
 	holder.position = Vector2(g.MAP_WIDTH * 0.5, 240.0)
 	parent.add_child(holder)
 
+	var coin_tex: Texture2D = load("res://assets/icons/hud_gold.png")
 	var num_coins := 14
 	for i in range(num_coins):
-		var coin := Label.new()
-		coin.text = "🪙"
-		coin.add_theme_font_size_override("font_size", 16)
+		var coin := TextureRect.new()
+		coin.texture = coin_tex
+		coin.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		coin.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		coin.custom_minimum_size = Vector2(18, 18)
+		coin.size = Vector2(18, 18)
+		coin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		coin.position = Vector2.ZERO
 		coin.modulate.a = 0.0
 		holder.add_child(coin)

@@ -1646,17 +1646,24 @@ func _build_player_stage() -> Control:
 	if incoming >= effective_hp and incoming > 0:
 		var danger_badge := Panel.new()
 		danger_badge.name = "DangerWarningBadge"
-		danger_badge.custom_minimum_size = Vector2(96.0, 18.0)
+		danger_badge.custom_minimum_size = Vector2(104.0, 20.0)
 		danger_badge.size = danger_badge.custom_minimum_size
-		danger_badge.position = Vector2(player_x - 48.0, 84.0)
+		danger_badge.position = Vector2(player_x - 52.0, 82.0)
 		danger_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var d_style := g._panel(Color(0.85, 0.15, 0.15, 0.95), 9, Color("ffc2c2"))
 		d_style.border_width_left = 1; d_style.border_width_right = 1
 		d_style.border_width_top = 1; d_style.border_width_bottom = 1
 		danger_badge.add_theme_stylebox_override("panel", d_style)
-		var d_label := g._label("⚠ %s: %d" % [g.t("ui.danger"), incoming], 9, Color("ffffff"), HORIZONTAL_ALIGNMENT_CENTER)
-		d_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		danger_badge.add_child(d_label)
+		var d_row := HBoxContainer.new()
+		d_row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		d_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		d_row.add_theme_constant_override("separation", 3)
+		d_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		d_row.add_child(g._vector_icon("warning", 11.0, Color("fef08a"), "DangerWarnIcon"))
+		var d_label := g._label("%s: %d" % [g.t("ui.danger"), incoming], 10, Color("ffffff"), HORIZONTAL_ALIGNMENT_CENTER)
+		d_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		d_row.add_child(d_label)
+		danger_badge.add_child(d_row)
 		stage.add_child(danger_badge)
 		var d_tw := danger_badge.create_tween().set_loops()
 		d_tw.tween_property(danger_badge, "modulate:a", 0.55, 0.4).set_trans(Tween.TRANS_SINE)
@@ -1897,16 +1904,36 @@ func _add_hand(page: VBoxContainer) -> void:
 	# Phase 13: Hero Ultimate Qi Meter Button
 	var qi_val: int = int(g.combat.state.get("qi_gauge", 0)) if g.combat else 0
 	var can_ult: bool = g.combat.can_cast_ultimate() if g.combat else false
-	var ult_btn := g._button(g.t("ui.cast_ultimate") if can_ult else "⚡%d%%" % qi_val, func():
+	var ult_bg := Color("7a3e08") if can_ult else Color("16242c")
+	var ult_border := Color("ffd700") if can_ult else g.GOLD
+	var ult_btn := g._button("", func():
 		if g.combat and g.combat.can_cast_ultimate():
 			_cast_hero_ultimate(0)
-	, Color("8c4f10") if can_ult else Color("16242c"), Vector2(46, 44))
+	, ult_bg, Vector2(46, 44))
 	ult_btn.name = "UltimateQiMeter"
 	ult_btn.tooltip_text = g.t("ui.ultimate_ready") if can_ult else g.t("ui.ultimate_tooltip")
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		var u_st := g._button_style(ult_bg, 8, ult_border if st == "normal" else Color.TRANSPARENT, st)
+		u_st.content_margin_left = 3
+		u_st.content_margin_right = 3
+		u_st.content_margin_top = 2
+		u_st.content_margin_bottom = 2
+		ult_btn.add_theme_stylebox_override(st, u_st)
+	var ult_center := CenterContainer.new()
+	ult_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	ult_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ult_vbox := VBoxContainer.new()
+	ult_vbox.add_theme_constant_override("separation", 0)
+	ult_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+	ult_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ult_vbox.add_child(g._vector_icon("bolt", 13.0, Color("fff5a0") if can_ult else Color("7dd3fc"), "QiBoltIcon"))
+	var ult_lbl := g._label(g.t("ui.cast_ultimate") if can_ult else "%d%%" % qi_val, 10, Color("fff5a0") if can_ult else Color("d8ecf2"), HORIZONTAL_ALIGNMENT_CENTER)
+	ult_lbl.name = "UltimateQiLabel"
+	ult_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ult_vbox.add_child(ult_lbl)
+	ult_center.add_child(ult_vbox)
+	ult_btn.add_child(ult_center)
 	if can_ult:
-		ult_btn.add_theme_color_override("font_color", Color("fff5a0"))
-		var u_style := g._button_style(Color("7a3e08"), 8, Color("ffd700"), "normal")
-		ult_btn.add_theme_stylebox_override("normal", u_style)
 		var u_tw := ult_btn.create_tween().set_loops()
 		u_tw.tween_property(ult_btn, "modulate", Color(1.22, 1.18, 1.05, 1.0), 0.75).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		u_tw.tween_property(ult_btn, "modulate", Color(1.0, 1.0, 1.0, 1.0), 0.75).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -1972,11 +1999,12 @@ func _add_hand(page: VBoxContainer) -> void:
 		b_style.content_margin_top = 1; b_style.content_margin_bottom = 1
 		leak_badge.add_theme_stylebox_override("panel", b_style)
 		leak_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var b_lbl := Label.new()
-		b_lbl.text = "💀" if is_lethal else "-%d" % leak_dmg
-		b_lbl.add_theme_font_size_override("font_size", 10)
-		b_lbl.add_theme_color_override("font_color", Color("fca5a5") if is_lethal else Color("fef08a"))
-		leak_badge.add_child(b_lbl)
+		if is_lethal:
+			leak_badge.add_child(g._vector_icon("skull", 12.0, Color("fca5a5"), "LethalSkullIcon"))
+		else:
+			var b_lbl := g._label("-%d" % leak_dmg, 10, Color("fef08a"), HORIZONTAL_ALIGNMENT_CENTER)
+			b_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			leak_badge.add_child(b_lbl)
 		leak_badge.position = Vector2(pass_btn.custom_minimum_size.x - 14, -6)
 		pass_btn.add_child(leak_badge)
 	elif g.combat != null and g.combat.state != null and int(g.combat.state.energy) == 0:

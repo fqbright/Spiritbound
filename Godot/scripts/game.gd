@@ -2205,15 +2205,21 @@ func _named_icon(res_path: String, px := 16) -> TextureRect:
 	tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return tex
 
-func _lock_icon(px: float = 12.0, col: Color = MUTED) -> GameIcon:
+func _vector_icon(icon_kind: String, px: float = 14.0, col: Color = TEXT, node_name: String = "") -> GameIcon:
 	var icon := GameIcon.new()
-	icon.name = "LockIcon"
-	icon.kind = "lock"
+	if not node_name.is_empty():
+		icon.name = node_name
+	icon.kind = icon_kind
 	icon.icon_color = col
 	icon.custom_minimum_size = Vector2(px, px)
+	icon.size = Vector2(px, px)
+	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return icon
+
+func _lock_icon(px: float = 12.0, col: Color = MUTED) -> GameIcon:
+	return _vector_icon("lock", px, col, "LockIcon")
 
 func _locked_label_row(text: String, font_size: int = 10, text_color: Color = MUTED, icon_color: Color = Color.TRANSPARENT, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT, wrap: bool = false) -> HBoxContainer:
 	var row := HBoxContainer.new()

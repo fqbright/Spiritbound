@@ -123,6 +123,13 @@ static func reset_password(game: SpiritGame, email: String, on_done: Callable = 
 			on_done.call(false)
 
 static var simulate_mode: bool = false
+static var _apple_signin_in_flight: bool = false
+
+static func is_apple_signin_in_flight() -> bool:
+	return _apple_signin_in_flight
+
+static func _reset_apple_signin_in_flight() -> void:
+	_apple_signin_in_flight = false
 
 # Disconnects any prior connection for `method_name` on `plugin`'s `sig_name` before attaching
 # `bound_callable`. In Godot 4 an unbound Callable never compares equal to a `.bind(...)` one,
@@ -140,6 +147,9 @@ static func _connect_unique_native_signal(plugin: Object, sig_name: String, meth
 	plugin.connect(sig_name, bound_callable)
 
 static func sign_in_with_apple(game: SpiritGame, on_done: Callable = Callable()) -> void:
+	if _apple_signin_in_flight:
+		return
+
 	if simulate_mode:
 		# Test sandbox emulation only
 		var account: Dictionary = game.profile.get("account", {})
@@ -166,11 +176,12 @@ static func sign_in_with_apple(game: SpiritGame, on_done: Callable = Callable())
 	if Engine.has_singleton("AppleSignIn"):
 		var apple_plugin = Engine.get_singleton("AppleSignIn")
 		var sig_name := "signin_completed" if apple_plugin.has_signal("signin_completed") else "login_completed"
-		if apple_plugin.has_signal(sig_name):
+		if apple_plugin.has_signal(sig_name) and (apple_plugin.has_method("initiate_signin") or apple_plugin.has_method("start_login")):
+			_apple_signin_in_flight = true
 			_connect_unique_native_signal(apple_plugin, sig_name, "_on_native_apple_login", Callable(SpiritAuth, "_on_native_apple_login").bind(game, on_done))
 			if apple_plugin.has_method("initiate_signin"):
 				apple_plugin.call("initiate_signin")
-			elif apple_plugin.has_method("start_login"):
+			else:
 				apple_plugin.call("start_login")
 			return
 
@@ -181,21 +192,24 @@ static func sign_in_with_apple(game: SpiritGame, on_done: Callable = Callable())
 		return
 
 	if OS.get_name() == "iOS":
+		_apple_signin_in_flight = true
 		# Clear any stale result
 		if FileAccess.file_exists("user://auth_apple_result.json"):
 			DirAccess.remove_absolute("user://auth_apple_result.json")
 
-		# Trigger native iOS ASAuthorizationController via trigger file & scheme
+		# Trigger native iOS ASAuthorizationController via single file IPC path
 		game._toast(game.t("ui.auth_syncing"), game.MUTED)
 		var trigger_file := FileAccess.open("user://auth_apple_trigger.json", FileAccess.WRITE)
 		if trigger_file != null:
 			trigger_file.store_string("1")
 			trigger_file = null
-		OS.shell_open("spiritbound-internal://apple-signin")
 
 		# Poll for auth_apple_result.json written by Swift ASAuthorizationController
 		var waited := 0.0
 		while waited < 45.0:
+			if not is_instance_valid(game) or not game.is_inside_tree():
+				_apple_signin_in_flight = false
+				return
 			if FileAccess.file_exists("user://auth_apple_result.json"):
 				var file := FileAccess.open("user://auth_apple_result.json", FileAccess.READ)
 				var text := file.get_as_text() if file != null else ""
@@ -203,12 +217,22 @@ static func sign_in_with_apple(game: SpiritGame, on_done: Callable = Callable())
 				DirAccess.remove_absolute("user://auth_apple_result.json")
 				var parsed = JSON.parse_string(text)
 				if parsed is Dictionary:
-					_on_native_apple_login(parsed, game, on_done)
+					await _on_native_apple_login(parsed, game, on_done)
 					return
-			await game.get_tree().create_timer(0.2).timeout
+				_apple_signin_in_flight = false
+				if on_done.is_valid():
+					on_done.call(false, "apple_invalid_result")
+				return
+			var tree := game.get_tree()
+			if tree == null:
+				_apple_signin_in_flight = false
+				return
+			await tree.create_timer(0.2).timeout
 			waited += 0.2
 
-		game._toast(game.t("ui.auth_signin_cancelled"), game.MUTED)
+		_apple_signin_in_flight = false
+		if is_instance_valid(game):
+			game._toast(game.t("ui.auth_signin_cancelled"), game.MUTED)
 		if on_done.is_valid():
 			on_done.call(false, "apple_cancelled")
 		return
@@ -218,38 +242,58 @@ static func sign_in_with_apple(game: SpiritGame, on_done: Callable = Callable())
 	if on_done.is_valid():
 		on_done.call(false, "apple_unavailable")
 
-static func _on_native_apple_login(result: Dictionary, game: SpiritGame, on_done: Callable) -> void:
+static func _on_native_apple_login(result: Dictionary, game: Variant, on_done: Callable) -> void:
+	if not is_instance_valid(game) or not (game is SpiritGame):
+		_apple_signin_in_flight = false
+		if on_done.is_valid(): on_done.call(false, "apple_cancelled")
+		return
+	var spirit_game: SpiritGame = game as SpiritGame
 	if result.get("status") == "success":
 		var user_id: String = str(result.get("user_id", ""))
 		var email: String = str(result.get("email", ""))
 		var display_name: String = str(result.get("display_name", ""))
 		var id_token: String = str(result.get("id_token", result.get("identity_token", "")))
 		if not id_token.is_empty():
-			var s_res = await SupabaseClient.sign_in_with_id_token("apple", id_token, "", game)
+			var s_res = await SupabaseClient.sign_in_with_id_token("apple", id_token, "", spirit_game)
+			if not is_instance_valid(spirit_game):
+				_apple_signin_in_flight = false
+				if on_done.is_valid(): on_done.call(false, "apple_cancelled")
+				return
 			if not s_res.get("ok", false):
-				var err_msg: String = str(s_res.get("error", game.t("ui.auth_apple_verify_failed")))
-				game._toast(err_msg, game.MUTED)
+				var err_msg: String = str(s_res.get("error", spirit_game.t("ui.auth_apple_verify_failed")))
+				_apple_signin_in_flight = false
+				spirit_game._toast(err_msg, spirit_game.MUTED)
 				if on_done.is_valid(): on_done.call(false, err_msg)
 				return
 			user_id = SupabaseClient.get_user_id()
 			var supa_email := SupabaseClient.get_email()
 			if not supa_email.is_empty(): email = supa_email
-		SpiritSave.link_account(game.profile, "apple", user_id, email, display_name)
+		SpiritSave.link_account(spirit_game.profile, "apple", user_id, email, display_name)
 
-		var sync_res = await SupabaseClient.sync_save_two_way(game.profile, game)
+		var sync_res = await SupabaseClient.sync_save_two_way(spirit_game.profile, spirit_game)
+		if not is_instance_valid(spirit_game):
+			_apple_signin_in_flight = false
+			if on_done.is_valid(): on_done.call(false, "apple_cancelled")
+			return
 		if sync_res.get("ok", false) and sync_res.get("action") == "downloaded":
 			var remote: Dictionary = sync_res.get("profile", {})
 			for k in remote:
-				game.profile[k] = remote[k]
-			SpiritSave.write(game.profile)
+				spirit_game.profile[k] = remote[k]
+			SpiritSave.write(spirit_game.profile)
 		else:
-			await SupabaseClient.upload_player_save(game.profile, game)
+			await SupabaseClient.upload_player_save(spirit_game.profile, spirit_game)
+			if not is_instance_valid(spirit_game):
+				_apple_signin_in_flight = false
+				if on_done.is_valid(): on_done.call(false, "apple_cancelled")
+				return
 
-		game._toast(game.t("ui.auth_link_success"), game.JADE)
+		_apple_signin_in_flight = false
+		spirit_game._toast(spirit_game.t("ui.auth_link_success"), spirit_game.JADE)
 		if on_done.is_valid(): on_done.call(true, "apple")
 	else:
-		var err_msg: String = str(result.get("error", game.t("ui.auth_signin_cancelled")))
-		game._toast(err_msg, game.MUTED)
+		var err_msg: String = str(result.get("error", spirit_game.t("ui.auth_signin_cancelled")))
+		_apple_signin_in_flight = false
+		spirit_game._toast(err_msg, spirit_game.MUTED)
 		if on_done.is_valid(): on_done.call(false, "apple")
 
 static func sign_in_with_google(game: SpiritGame, on_done: Callable = Callable()) -> void:

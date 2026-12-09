@@ -4573,6 +4573,7 @@ func _run() -> void:
 	await _milestone_002_checks(game)
 	await _milestone_003_checks(game)
 	await _milestone_009_checks(game)
+	await _milestone_013_icon_unity_checks(game)
 	await _ui_readability_checks(game)
 
 	_restore_save()
@@ -6114,6 +6115,70 @@ func _milestone_009_checks(game: Control) -> void:
 		"M9: ui.auth_apple_unavailable EN has no developer jargon")
 	check(not game.content.ui("ui.auth_google_unavailable", "zh-Hans").contains("后台配置"),
 		"M9: ui.auth_google_unavailable ZH has no developer jargon")
+
+	game.lang = saved_lang
+	game.profile = saved_prof
+	game.test_seed_override = saved_seed
+	game.test_day_override = saved_day
+
+func _milestone_013_icon_unity_checks(game: Control) -> void:
+	section("== Milestone #013: Map/Battle/Deck Xianxia Vector Icon Unity ==")
+	var saved_lang: String = game.lang
+	var saved_prof: Dictionary = game.profile.duplicate(true)
+	var saved_seed: int = int(game.test_seed_override)
+	var saved_day: int = int(game.test_day_override)
+
+	game.profile = SpiritSave.defaults(game.content)
+	game.profile.unlocked = 0
+	game.profile.position = 0
+	game.profile.tutorial_seen = true
+	game.profile.tutorials_seen = {"shop_overview": true, "deck_synergies": true, "card_exchange": true}
+	game.test_seed_override = 12345
+	game.test_day_override = 20000
+	game.lang = "en"
+	game.profile.language = "en"
+
+	# 1. Map screen at stage 0: LockBadge contains vector LockIcon, zero raw 🔒 emojis
+	game.show_map()
+	await process_frame
+	var q_btn: Control = game.root.find_child("QuestButton", true, false) as Control
+	var c_btn: Control = game.root.find_child("CampButton", true, false) as Control
+	var q_badge: Node = q_btn.get_node_or_null("LockBadge") if q_btn else null
+	var c_badge: Node = c_btn.get_node_or_null("LockBadge") if c_btn else null
+	check(q_badge != null and q_badge.find_child("LockIcon", true, false) is GameIcon, "M13: Map QuestButton LockBadge renders vector LockIcon")
+	check(c_badge != null and c_badge.find_child("LockIcon", true, false) is GameIcon, "M13: Map CampButton LockBadge renders vector LockIcon")
+	var map_has_lock_emoji := false
+	for n in game.root.find_children("", "Label", true, false):
+		if "🔒" in (n as Label).text: map_has_lock_emoji = true
+	for n in game.root.find_children("", "Button", true, false):
+		if "🔒" in (n as Button).text: map_has_lock_emoji = true
+	check(not map_has_lock_emoji, "M13: Map screen has zero raw 🔒 emojis at stage 0")
+
+	# 2. Battle screen: UltimateQiMeter uses QiBoltIcon + UltimateQiLabel, lethal PassTurnLeakBadge uses LethalSkullIcon, DangerWarningBadge uses DangerWarnIcon
+	game.begin_battle(0)
+	game.combat.state["qi_gauge"] = 100
+	game.combat.state.player.shield = 0
+	game.combat.state.player.health = 5
+	if not game.combat.state.enemies.is_empty():
+		game.combat.state.enemies[0]["intent"] = {"kind": "attack", "amount": 20}
+	game.show_battle()
+	await process_frame
+	var ult_btn: Button = game.root.find_child("UltimateQiMeter", true, false) as Button
+	check(ult_btn != null and ult_btn.find_child("QiBoltIcon", true, false) is GameIcon, "M13: UltimateQiMeter renders vector QiBoltIcon")
+	check(ult_btn != null and ult_btn.find_child("UltimateQiLabel", true, false) is Label, "M13: UltimateQiMeter renders UltimateQiLabel")
+	var leak_badge: Node = game.root.find_child("PassTurnLeakBadge", true, false)
+	check(leak_badge != null and leak_badge.find_child("LethalSkullIcon", true, false) is GameIcon, "M13: Lethal PassTurnLeakBadge renders vector LethalSkullIcon")
+	var danger_badge: Node = game.root.find_child("DangerWarningBadge", true, false)
+	check(danger_badge != null and danger_badge.find_child("DangerWarnIcon", true, false) is GameIcon, "M13: DangerWarningBadge renders vector DangerWarnIcon")
+	game.combat.state.phase = "lost"
+	game._leave_battle()
+	await process_frame
+
+	# 3. Deck screen: InspectBtn uses vector InspectIcon (zero 🔍)
+	game.show_deck()
+	await process_frame
+	var insp_btn: Button = game.root.find_child("InspectBtn_strike", true, false) as Button
+	check(insp_btn != null and insp_btn.text == "" and insp_btn.find_child("InspectIcon", true, false) is GameIcon, "M13: Deck InspectBtn_strike renders vector InspectIcon")
 
 	game.lang = saved_lang
 	game.profile = saved_prof
