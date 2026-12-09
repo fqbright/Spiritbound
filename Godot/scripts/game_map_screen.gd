@@ -409,7 +409,7 @@ func show_map() -> void:
 			acc_name = str(g.profile.get("account", {}).get("email", "")).split("@")[0]
 		if acc_name.length() > 4:
 			acc_name = acc_name.substr(0, 4)
-		login_text = "☁️" + (acc_name if not acc_name.is_empty() else g.t("ui.header_cloud"))
+		login_text = acc_name if not acc_name.is_empty() else g.t("ui.header_cloud")
 		login_color = g.JADE
 
 	var btn_login := g._button(login_text, func():
@@ -870,7 +870,7 @@ func _add_map_chapter(chapter: int) -> void:
 	# Chapter name floats over the painted art. Tapping opens Chapter Quick-Jump modal.
 	var plaque := Control.new()
 	plaque.name = "ChapterPlaque"
-	plaque.position = Vector2(g.MAP_WIDTH / 2.0 - 130.0, 114.0)
+	plaque.position = Vector2(g.MAP_WIDTH / 2.0 - 130.0, 122.0)
 	plaque.size = Vector2(260, 52)
 	plaque.mouse_filter = Control.MOUSE_FILTER_STOP if not locked else Control.MOUSE_FILTER_IGNORE
 	if not locked:

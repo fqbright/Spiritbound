@@ -10,6 +10,10 @@ func before_all():
 	content = SpiritContent.new()
 	SpiritAuth.simulate_mode = false
 
+func after_each():
+	await get_tree().process_frame
+	await get_tree().process_frame
+
 func after_all():
 	SpiritAuth.simulate_mode = false
 
@@ -299,6 +303,7 @@ func test_status_chip_clickable_opens_info_popup():
 	chip_btn.emit_signal("pressed")
 	var popup: Node = game.overlay.find_child("InfoPopup", true, false)
 	assert_not_null(popup, "Clicking status chip opens InfoPopup")
+	chip_btn.free()
 	game.free()
 
 func test_stage_quick_sweep_deducts_stamina_and_awards_rewards():

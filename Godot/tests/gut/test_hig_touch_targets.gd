@@ -392,6 +392,7 @@ func test_m6_title_account_auth_modal_touch_targets_zh_and_en() -> void:
 				assert_true(auth_panel.size.x <= VIEWPORT_SIZE.x,
 					"[%s] AuthModal panel width (%.1f) fits within 390px viewport" % [lang_code, auth_panel.size.x])
 		game._close_auth_modal()
+		await _settle_frames(1)
 
 func test_m6_season_pass_friends_meridian_fusion_sweep_touch_targets_zh_and_en() -> void:
 	for lang_code: String in ["zh-Hans", "en"]:

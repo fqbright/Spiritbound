@@ -598,7 +598,7 @@ func _build_shop_curated(page: VBoxContainer) -> void:
 	pack_btn.add_child(pack_row)
 	var pack_badge := CenterContainer.new()
 	pack_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pack_badge.add_child(g._icon_badge("🎴", Color("78e9ff"), 32, 16))
+	pack_badge.add_child(g._icon_texture_badge("res://assets/icons/cards.png", Color("78e9ff"), 32, "★"))
 	pack_row.add_child(pack_badge)
 	var pack_texts := VBoxContainer.new()
 	pack_texts.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -681,7 +681,7 @@ func _shop_relic_tile(relic: Dictionary) -> Control:
 	var r_name: String = relic.get("en", "") if g.lang == "en" else relic.get("zh", "")
 	texts.add_child(g._label("%s · %s" % [g.t("ui.shop_relic_slot"), r_name], 11, g.TEXT))
 	var r_desc: String = relic.get("detail_en", "") if g.lang == "en" else relic.get("detail", "")
-	texts.add_child(g._label(r_desc, 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	texts.add_child(g._label(r_desc, 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
 	if owned:
 		var owned_lbl := g._label(g.t("ui.obtained"), 10, g.JADE, HORIZONTAL_ALIGNMENT_CENTER)
@@ -728,7 +728,7 @@ func _shop_rune_tile(rune: Dictionary) -> Control:
 	var owned_count: int = int(g.profile.rune_inventory.get(rune.id, 0))
 	texts.add_child(g._label("%s · %s%s" % [g.t("ui.shop_rune_slot"), r_name, " (×%d)" % owned_count if owned_count > 0 else ""], 11, g.TEXT))
 	var r_desc: String = g.content.rune_detail(rune, g.lang)
-	texts.add_child(g._label(r_desc, 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	texts.add_child(g._label(r_desc, 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
 	var buy_btn := g._currency_button([["gold", price_gold], ["jade", price_jade]], func():
 		_confirm_purchase("ShopConfirmRune", g.t("ui.shop_confirm_rune_title"), [r_name, r_desc],
@@ -765,7 +765,8 @@ func _shop_specialties_shelf() -> Control:
 		var badge := CenterContainer.new()
 		badge.custom_minimum_size = Vector2(34, 34)
 		badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		badge.add_child(g._icon_badge(str(item.get("icon", "🧪")), item_color, 30, 15))
+		var c_icon_path: String = str(item.get("icon_path", ""))
+		badge.add_child(g._icon_texture_badge(c_icon_path, item_color, 30, str(item.get("icon", "★"))))
 		hbox.add_child(badge)
 
 		var texts := VBoxContainer.new()
@@ -777,7 +778,7 @@ func _shop_specialties_shelf() -> Control:
 		var item_name: String = str(item.get("en" if g.lang == "en" else "zh", ""))
 		var item_desc: String = str(item.get("detail_en" if g.lang == "en" else "detail_zh", ""))
 		texts.add_child(g._label(item_name, 11, g.TEXT))
-		texts.add_child(g._label(item_desc, 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+		texts.add_child(g._label(item_desc, 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
 		var p_gold: int = int(item.get("price_gold", 0))
 		var p_jade: int = int(item.get("price_jade", 0))
@@ -866,7 +867,7 @@ func _build_shop_exchange(page: VBoxContainer) -> void:
 	var recycle_header := VBoxContainer.new()
 	recycle_header.add_theme_constant_override("separation", 2)
 	recycle_header.add_child(g._label(g.t("ui.shop_recycle_card"), 14, g.GOLD))
-	recycle_header.add_child(g._label(g.content.ui("tutorial.card_exchange.desc", g.lang), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	recycle_header.add_child(g._label(g.content.ui("tutorial.card_exchange.desc", g.lang), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	content_box.add_child(recycle_header)
 
 	var recycle_list := VBoxContainer.new()
@@ -943,7 +944,7 @@ func _build_shop_exchange(page: VBoxContainer) -> void:
 	var craft_header := VBoxContainer.new()
 	craft_header.add_theme_constant_override("separation", 2)
 	craft_header.add_child(g._label(g.t("ui.shop_craft_card"), 14, Color("78e9ff")))
-	craft_header.add_child(g._label(g.t("ui.shop_craft_card") + " - " + g.t("ui.shop_sub"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	craft_header.add_child(g._label(g.t("ui.shop_craft_card") + " - " + g.t("ui.shop_sub"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	content_box.add_child(craft_header)
 
 	var craft_list := VBoxContainer.new()
@@ -1103,7 +1104,7 @@ func _shop_card_tile(card: Dictionary, price: int, on_sale := false) -> Control:
 			dots.add_child(dot)
 		if owned > 6: owned_row.add_child(g._label("+%d" % (owned - 6), 9, g.JADE))
 	else:
-		owned_row.add_child(g._label(g.t("ui.loadout_unobtained"), 9, g.MUTED))
+		owned_row.add_child(g._label(g.t("ui.loadout_unobtained"), 10, g.MUTED))
 
 	var price_row := VBoxContainer.new()
 	price_row.add_theme_constant_override("separation", 1)
@@ -1158,7 +1159,7 @@ func _shop_card_tile(card: Dictionary, price: int, on_sale := false) -> Control:
 		next_row.add_theme_constant_override("separation", 3)
 		next_row.alignment = BoxContainer.ALIGNMENT_CENTER
 		next_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var next_lbl := g._label(g.t("ui.shop_next_price"), 9, g.MUTED)
+		var next_lbl := g._label(g.t("ui.shop_next_price"), 10, g.MUTED)
 		next_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		next_row.add_child(next_lbl)
 		next_row.add_child(g._currency_amount("gold", _shop_price(card, owned + 1), 11, g.MUTED, 9))
@@ -1191,7 +1192,8 @@ func _buy_card_with_feedback(tile: Panel, card: Dictionary, price: int) -> void:
 		pop.tween_property(tile, "scale", Vector2(1.06, 1.06), 0.09)
 		pop.tween_property(tile, "scale", Vector2.ONE, 0.14)
 		g._haptic("tap")
-		await pop.finished
+		pop.finished.connect(func(): _buy_card(card, price))
+		return
 	_buy_card(card, price)
 
 func _card_art_panel(card_id: String, art_size: Vector2, radius := 8) -> Control:
@@ -1279,8 +1281,12 @@ func _build_deck_analytics_box() -> PanelContainer:
 	# 1. Mana Curve Column
 	var curve_vbox := VBoxContainer.new()
 	curve_vbox.add_theme_constant_override("separation", 4)
+	var curve_hdr := HBoxContainer.new()
+	curve_hdr.add_theme_constant_override("separation", 4)
+	curve_hdr.add_child(g._inline_icon("res://assets/icons/hud_stamina.png", 12.0))
 	var curve_title := g._label(g.t("ui.deck_mana_curve"), 10, g.GOLD)
-	curve_vbox.add_child(curve_title)
+	curve_hdr.add_child(curve_title)
+	curve_vbox.add_child(curve_hdr)
 
 	var cost_counts := {0: 0, 1: 0, 2: 0, 3: 0}
 	var type_counts := {"Attack": 0, "Skill": 0, "Power": 0}
@@ -1323,7 +1329,7 @@ func _build_deck_analytics_box() -> PanelContainer:
 		bar.color = cost_colors[i]
 		col.add_child(bar)
 
-		var cost_lbl := g._label("%d⚡" % i if i < 3 else "3+⚡", 9, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+		var cost_lbl := g._label("%d" % i if i < 3 else "3+", 10, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 		col.add_child(cost_lbl)
 		bars_row.add_child(col)
 
@@ -1343,9 +1349,21 @@ func _build_deck_analytics_box() -> PanelContainer:
 	t_row.add_theme_constant_override("h_separation", 6)
 	t_row.add_theme_constant_override("v_separation", 2)
 	t_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	t_row.add_child(g._label("⚔️ %s: %d" % [g.t("ui.deck_type_attack"), type_counts["Attack"]], 10, Color("fca5a5")))
-	t_row.add_child(g._label("🛡️ %s: %d" % [g.t("ui.deck_type_skill"), type_counts["Skill"]], 10, Color("93c5fd")))
-	t_row.add_child(g._label("⚡ %s: %d" % [g.t("ui.deck_type_power"), type_counts["Power"]], 10, Color("fde047")))
+	var atk_pair := HBoxContainer.new()
+	atk_pair.add_theme_constant_override("separation", 3)
+	atk_pair.add_child(g._inline_icon("res://assets/icons/swords.png", 12.0))
+	atk_pair.add_child(g._label("%s: %d" % [g.t("ui.deck_type_attack"), type_counts["Attack"]], 10, Color("fca5a5")))
+	t_row.add_child(atk_pair)
+	var skl_pair := HBoxContainer.new()
+	skl_pair.add_theme_constant_override("separation", 3)
+	skl_pair.add_child(g._inline_icon("res://assets/icons/shield.png", 12.0))
+	skl_pair.add_child(g._label("%s: %d" % [g.t("ui.deck_type_skill"), type_counts["Skill"]], 10, Color("93c5fd")))
+	t_row.add_child(skl_pair)
+	var pwr_pair := HBoxContainer.new()
+	pwr_pair.add_theme_constant_override("separation", 3)
+	pwr_pair.add_child(g._inline_icon("res://assets/icons/star.png", 12.0))
+	pwr_pair.add_child(g._label("%s: %d" % [g.t("ui.deck_type_power"), type_counts["Power"]], 10, Color("fde047")))
+	t_row.add_child(pwr_pair)
 	type_vbox.add_child(t_row)
 
 	# Dominant Element (if any element has >= 2 cards)
@@ -1395,21 +1413,25 @@ func _evaluate_deck_archetype(p_deck: Array) -> Dictionary:
 			top_cnt = counts[el]
 			top_el = el
 
-	var result := {"name": g.t("ui.archetype_balanced"), "icon": "☯", "element": top_el, "count": top_cnt}
+	var result := {"name": g.t("ui.archetype_balanced"), "icon": "☯", "icon_path": "res://assets/icons/star.png", "element": top_el, "count": top_cnt}
 	if top_cnt >= 3:
 		match top_el:
 			"fire":
 				result.name = g.t("ui.archetype_burn")
-				result.icon = "🔥"
+				result.icon = "▲"
+				result.icon_path = "res://assets/icons/rune_burning.png"
 			"poison":
 				result.name = g.t("ui.archetype_poison")
-				result.icon = "☠️"
+				result.icon = "☠"
+				result.icon_path = "res://assets/icons/rune_siphon.png"
 			"stone":
 				result.name = g.t("ui.archetype_shield")
-				result.icon = "🛡️"
+				result.icon = "⬡"
+				result.icon_path = "res://assets/icons/shield.png"
 			"thunder":
 				result.name = g.t("ui.archetype_combo")
-				result.icon = "⚡"
+				result.icon = "ϟ"
+				result.icon_path = "res://assets/icons/rune_chain.png"
 	return result
 
 func _calc_preset_archetype(p_deck: Array) -> String:
@@ -1427,12 +1449,12 @@ func _calc_preset_archetype(p_deck: Array) -> String:
 			top_el = el
 	if top_cnt >= 3:
 		match top_el:
-			"fire": return "🔥"
-			"frost", "water": return "❄️"
-			"thunder", "gale": return "⚡"
-			"stone": return "🪨"
-			"poison": return "☠️"
-	return "⚔️"
+			"fire": return "火" if g.lang == "zh-Hans" else "F"
+			"frost", "water": return "霜" if g.lang == "zh-Hans" else "I"
+			"thunder", "gale": return "雷" if g.lang == "zh-Hans" else "V"
+			"stone": return "岩" if g.lang == "zh-Hans" else "S"
+			"poison": return "毒" if g.lang == "zh-Hans" else "P"
+	return "剑" if g.lang == "zh-Hans" else "★"
 
 func _resolve_preset_name(slot_idx: int) -> String:
 	var raw_name: String = str(g.profile.get("deck_preset_names", {}).get(str(slot_idx), "")).strip_edges()
@@ -1556,35 +1578,41 @@ func _render_archetype_synergy_compass(parent: Control) -> Control:
 
 	var arch_title := ""
 	var arch_color := g.GOLD
+	var arch_icon_path := "res://assets/icons/swords.png"
 	var synergy_rank := ""
 
-	var is_zh: bool = (g.lang == "zh-Hans")
 	if max_cnt >= 7:
-		synergy_rank = "天道合一 · 极境" if is_zh else "Divine Unity · Pinnacle"
+		synergy_rank = g.t("ui.synergy_rank_high")
 	elif max_cnt >= 4:
-		synergy_rank = "气脉贯通 · 极佳" if is_zh else "Harmonious · Great"
+		synergy_rank = g.t("ui.synergy_rank_mid")
 	else:
-		synergy_rank = "诸法汇聚 · 均衡" if is_zh else "Multifaceted · Balanced"
+		synergy_rank = g.t("ui.synergy_rank_low")
 
 	match top_type:
 		"fire":
-			arch_title = "🔥 纯阳烈火流" if is_zh else "🔥 Pure Flame Stance"
+			arch_title = g.t("ui.stance_fire")
 			arch_color = Color("f97316")
+			arch_icon_path = "res://assets/icons/rune_burning.png"
 		"frost":
-			arch_title = "❄️ 玄阴霜魄流" if is_zh else "❄️ Frost Soul Stance"
+			arch_title = g.t("ui.stance_frost")
 			arch_color = Color("38bdf8")
+			arch_icon_path = "res://assets/icons/rune_cleanse.png"
 		"thunder":
-			arch_title = "⚡ 疾风迅雷流" if is_zh else "⚡ Tempest Flash Stance"
+			arch_title = g.t("ui.stance_thunder")
 			arch_color = Color("c084fc")
+			arch_icon_path = "res://assets/icons/rune_chain.png"
 		"stone":
-			arch_title = "🪨 磐石不败流" if is_zh else "🪨 Iron Bastion Stance"
+			arch_title = g.t("ui.stance_stone")
 			arch_color = Color("f59e0b")
+			arch_icon_path = "res://assets/icons/rune_guardian.png"
 		"poison":
-			arch_title = "☠️ 幽冥蛊毒流" if is_zh else "☠️ Nether Venom Stance"
+			arch_title = g.t("ui.stance_poison")
 			arch_color = Color("4ade80")
+			arch_icon_path = "res://assets/icons/rune_siphon.png"
 		_:
-			arch_title = "⚔️ 万法随心流" if is_zh else "⚔️ Omni Synthesis Stance"
+			arch_title = g.t("ui.stance_balanced")
 			arch_color = g.GOLD
+			arch_icon_path = "res://assets/icons/swords.png"
 
 	var box := PanelContainer.new()
 	box.name = "DeckSynergyCompass"
@@ -1599,8 +1627,10 @@ func _render_archetype_synergy_compass(parent: Control) -> Control:
 	var hbox := HBoxContainer.new()
 	hbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	hbox.add_theme_constant_override("separation", 10)
+	hbox.add_theme_constant_override("separation", 8)
 	box.add_child(hbox)
+
+	hbox.add_child(g._icon_texture_badge(arch_icon_path, arch_color, 28, "★"))
 
 	var left_vbox := VBoxContainer.new()
 	left_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1613,19 +1643,27 @@ func _render_archetype_synergy_compass(parent: Control) -> Control:
 	var rank_lbl := g._label(synergy_rank, 10, g.MUTED)
 	left_vbox.add_child(rank_lbl)
 
-	# Element breakdown chips
+	# Color-coded element breakdown pills (no raw OS color emojis)
 	var el_row := HBoxContainer.new()
-	el_row.add_theme_constant_override("separation", 6)
+	el_row.add_theme_constant_override("separation", 4)
+	var add_el_pill := func(txt: String, col: Color):
+		var pill := PanelContainer.new()
+		var ps := g._panel(Color(col.r * 0.18, col.g * 0.18, col.b * 0.18, 0.92), 6, col * Color(1, 1, 1, 0.55))
+		ps.content_margin_left = 5; ps.content_margin_right = 5
+		ps.content_margin_top = 1; ps.content_margin_bottom = 1
+		pill.add_theme_stylebox_override("panel", ps)
+		pill.add_child(g._label(txt, 10, col))
+		el_row.add_child(pill)
 	if fire_cnt > 0:
-		el_row.add_child(g._label("🔥%d" % fire_cnt, 10, Color("fdba74")))
+		add_el_pill.call(g.tf("ui.elem_pill_fire", fire_cnt), Color("fdba74"))
 	if water_frost > 0:
-		el_row.add_child(g._label("❄️%d" % water_frost, 10, Color("7dd3fc")))
+		add_el_pill.call(g.tf("ui.elem_pill_frost", water_frost), Color("7dd3fc"))
 	if thunder_gale > 0:
-		el_row.add_child(g._label("⚡%d" % thunder_gale, 10, Color("e9d5ff")))
+		add_el_pill.call(g.tf("ui.elem_pill_thunder", thunder_gale), Color("e9d5ff"))
 	if stone_cnt > 0:
-		el_row.add_child(g._label("🪨%d" % stone_cnt, 10, Color("fde68a")))
+		add_el_pill.call(g.tf("ui.elem_pill_stone", stone_cnt), Color("fde68a"))
 	if poison_cnt > 0:
-		el_row.add_child(g._label("☠️%d" % poison_cnt, 10, Color("86efac")))
+		add_el_pill.call(g.tf("ui.elem_pill_poison", poison_cnt), Color("86efac"))
 	hbox.add_child(el_row)
 
 	parent.add_child(box)
@@ -1692,9 +1730,7 @@ func show_deck() -> void:
 		for slot_idx: int in [1, 2, 3]:
 			var is_active: bool = (slot_idx == active_slot)
 			var preset_name: String = _resolve_preset_name(slot_idx)
-			var p_deck: Array = g.profile.deck if is_active else g.profile.get("deck_presets", {}).get(str(slot_idx), [])
-			var arch_badge: String = _calc_preset_archetype(p_deck)
-			var btn_label: String = "%s %s" % [arch_badge, preset_name]
+			var btn_label: String = preset_name
 			var target_slot: int = slot_idx
 			var on_slot_select := func():
 				if not g.profile.get("deck_presets") is Dictionary:
@@ -1763,9 +1799,13 @@ func show_deck() -> void:
 		var inscribe_bar := HBoxContainer.new()
 		inscribe_bar.name = "DeckInscribeBar"
 		inscribe_bar.add_theme_constant_override("separation", 8)
-		var inscribe_btn := g._button("✨ " + g.t("ui.card_inscribe_title"), _show_card_inscribe_modal, Color("1d2c38"), Vector2(0, 44))
+		var inscribe_btn := g._button(g.t("ui.card_inscribe_title"), _show_card_inscribe_modal, Color("1d2c38"), Vector2(0, 44))
 		inscribe_btn.name = "DeckInscribeBtn"
 		inscribe_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var insc_icon := g._inline_icon("res://assets/icons/hud_dust.png", 16.0)
+		insc_icon.offset_left = 12.0; insc_icon.offset_top = 14.0
+		insc_icon.offset_right = 28.0; insc_icon.offset_bottom = 30.0
+		inscribe_btn.add_child(insc_icon)
 		inscribe_bar.add_child(inscribe_btn)
 		drawer.add_child(inscribe_bar)
 
@@ -2891,179 +2931,178 @@ func show_reforge_modal(item_id: String) -> void:
 	vbox.add_theme_constant_override("separation", 10)
 	pad.add_child(vbox)
 
-	var refresh_modal_ui: Array = [Callable()]
-	refresh_modal_ui[0] = func():
-		for ch in vbox.get_children():
-			ch.queue_free()
+	_populate_reforge_modal(vbox, item)
 
-		var tier: int = int(g.profile.get("equipment_tiers", {}).get(item.id, 0))
-		var tier_col: Color = g.content.equip_tier_color(tier)
-		var tier_str: String = g.content.equip_tier_name(tier, g.lang)
+func _populate_reforge_modal(vbox: VBoxContainer, item: Dictionary) -> void:
+	for ch in vbox.get_children():
+		ch.queue_free()
 
-		# 1. Header row
-		var header_row := HBoxContainer.new()
-		header_row.add_theme_constant_override("separation", 6)
-		var title_box := VBoxContainer.new()
-		title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		title_box.add_theme_constant_override("separation", 2)
-		title_box.add_child(g._label(g.t("ui.reforge_title"), 15, g.GOLD, HORIZONTAL_ALIGNMENT_LEFT))
-		title_box.add_child(g._label(g._equip_name(item) + " · " + g.t("ui.slot_%s" % item.slot), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT))
-		header_row.add_child(title_box)
+	var tier: int = int(g.profile.get("equipment_tiers", {}).get(item.id, 0))
+	var tier_col: Color = g.content.equip_tier_color(tier)
+	var tier_str: String = g.content.equip_tier_name(tier, g.lang)
 
-		var close_btn := g._button("✕", func(): _close_reforge_modal(); show_loadout(), Color("223640"), Vector2(44, 44))
-		close_btn.name = "ReforgeCloseBtn"
-		close_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		header_row.add_child(close_btn)
-		vbox.add_child(header_row)
+	# 1. Header row
+	var header_row := HBoxContainer.new()
+	header_row.add_theme_constant_override("separation", 6)
+	var title_box := VBoxContainer.new()
+	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_box.add_theme_constant_override("separation", 2)
+	title_box.add_child(g._label(g.t("ui.reforge_title"), 15, g.GOLD, HORIZONTAL_ALIGNMENT_LEFT))
+	title_box.add_child(g._label(g._equip_name(item) + " · " + g.t("ui.slot_%s" % item.slot), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT))
+	header_row.add_child(title_box)
 
-		# 2. Currency bar (Gold & Spirit Dust) — same designed icons as the HUD, not ◈/✧ glyphs.
-		var currency_row := HBoxContainer.new()
-		currency_row.add_theme_constant_override("separation", 14)
-		currency_row.alignment = BoxContainer.ALIGNMENT_BEGIN
-		currency_row.add_child(g._currency_amount("gold", int(g.profile.gold), 20, g.GOLD, 12))
-		currency_row.add_child(g._currency_amount("dust", int(g.profile.spirit_dust), 20, Color("80d6ff"), 12))
-		vbox.add_child(currency_row)
+	var close_btn := g._button("✕", func(): _close_reforge_modal(); show_loadout(), Color("223640"), Vector2(44, 44))
+	close_btn.name = "ReforgeCloseBtn"
+	close_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	header_row.add_child(close_btn)
+	vbox.add_child(header_row)
 
-		# 3. Item Card Showcase
-		var item_box := PanelContainer.new()
-		item_box.add_theme_stylebox_override("panel", g._panel(Color("12242a"), 10, tier_col))
-		var item_pad := MarginContainer.new()
-		for s in ["left", "right", "top", "bottom"]: item_pad.add_theme_constant_override("margin_%s" % s, 10)
-		item_box.add_child(item_pad)
-		var item_row := HBoxContainer.new()
-		item_row.add_theme_constant_override("separation", 10)
-		item_pad.add_child(item_row)
+	# 2. Currency bar (Gold & Spirit Dust) — same designed icons as the HUD, not ◈/✧ glyphs.
+	var currency_row := HBoxContainer.new()
+	currency_row.add_theme_constant_override("separation", 14)
+	currency_row.alignment = BoxContainer.ALIGNMENT_BEGIN
+	currency_row.add_child(g._currency_amount("gold", int(g.profile.gold), 20, g.GOLD, 12))
+	currency_row.add_child(g._currency_amount("dust", int(g.profile.spirit_dust), 20, Color("80d6ff"), 12))
+	vbox.add_child(currency_row)
 
-		item_row.add_child(g._equip_icon_badge(item, tier_col, 50))
-		var item_info := VBoxContainer.new()
-		item_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		item_info.add_theme_constant_override("separation", 3)
-		item_row.add_child(item_info)
+	# 3. Item Card Showcase
+	var item_box := PanelContainer.new()
+	item_box.add_theme_stylebox_override("panel", g._panel(Color("12242a"), 10, tier_col))
+	var item_pad := MarginContainer.new()
+	for s in ["left", "right", "top", "bottom"]: item_pad.add_theme_constant_override("margin_%s" % s, 10)
+	item_box.add_child(item_pad)
+	var item_row := HBoxContainer.new()
+	item_row.add_theme_constant_override("separation", 10)
+	item_pad.add_child(item_row)
 
-		var name_line := HBoxContainer.new()
-		name_line.add_theme_constant_override("separation", 6)
-		item_info.add_child(name_line)
-		name_line.add_child(g._label(g._equip_name(item), 14, g.TEXT))
-		name_line.add_child(g._label("【%s】" % tier_str, 12, tier_col))
+	item_row.add_child(g._equip_icon_badge(item, tier_col, 50))
+	var item_info := VBoxContainer.new()
+	item_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	item_info.add_theme_constant_override("separation", 3)
+	item_row.add_child(item_info)
 
-		var cur_desc: String = g.content.equip_detail_tiered(item, tier, g.lang)
-		item_info.add_child(g._label(cur_desc, 10, g.JADE, HORIZONTAL_ALIGNMENT_LEFT, true))
-		vbox.add_child(item_box)
+	var name_line := HBoxContainer.new()
+	name_line.add_theme_constant_override("separation", 6)
+	item_info.add_child(name_line)
+	name_line.add_child(g._label(g._equip_name(item), 14, g.TEXT))
+	name_line.add_child(g._label("【%s】" % tier_str, 12, tier_col))
 
-		# 4. Reforge Section (进阶重铸)
-		var reforge_box := PanelContainer.new()
-		reforge_box.add_theme_stylebox_override("panel", g._panel(Color("101d22"), 10, Color("2a444d")))
-		var reforge_pad := MarginContainer.new()
-		for s in ["left", "right", "top", "bottom"]: reforge_pad.add_theme_constant_override("margin_%s" % s, 8)
-		reforge_box.add_child(reforge_pad)
-		var reforge_col := VBoxContainer.new()
-		reforge_col.add_theme_constant_override("separation", 6)
-		reforge_pad.add_child(reforge_col)
+	var cur_desc: String = g.content.equip_detail_tiered(item, tier, g.lang)
+	item_info.add_child(g._label(cur_desc, 10, g.JADE, HORIZONTAL_ALIGNMENT_LEFT, true))
+	vbox.add_child(item_box)
 
-		reforge_col.add_child(g._label(g.t("ui.reforge_tab_title"), 12, g.GOLD, HORIZONTAL_ALIGNMENT_LEFT))
+	# 4. Reforge Section (进阶重铸)
+	var reforge_box := PanelContainer.new()
+	reforge_box.add_theme_stylebox_override("panel", g._panel(Color("101d22"), 10, Color("2a444d")))
+	var reforge_pad := MarginContainer.new()
+	for s in ["left", "right", "top", "bottom"]: reforge_pad.add_theme_constant_override("margin_%s" % s, 8)
+	reforge_box.add_child(reforge_pad)
+	var reforge_col := VBoxContainer.new()
+	reforge_col.add_theme_constant_override("separation", 6)
+	reforge_pad.add_child(reforge_col)
 
-		if tier < 3:
-			var cost: Dictionary = g.content.equip_tier_cost(tier)
-			var gold_cost: int = int(cost.get("gold", 100))
-			var dust_cost: int = int(cost.get("dust", 20))
-			var next_tier_str: String = g.content.equip_tier_name(tier + 1, g.lang)
-			var next_desc: String = g.content.equip_detail_tiered(item, tier + 1, g.lang)
+	reforge_col.add_child(g._label(g.t("ui.reforge_tab_title"), 12, g.GOLD, HORIZONTAL_ALIGNMENT_LEFT))
 
-			reforge_col.add_child(g._label(g.tf("ui.reforge_next_tier", "【%s】" % next_tier_str), 10, g.content.equip_tier_color(tier + 1), HORIZONTAL_ALIGNMENT_LEFT))
-			reforge_col.add_child(g._label(next_desc, 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	if tier < 3:
+		var cost: Dictionary = g.content.equip_tier_cost(tier)
+		var gold_cost: int = int(cost.get("gold", 100))
+		var dust_cost: int = int(cost.get("dust", 20))
+		var next_tier_str: String = g.content.equip_tier_name(tier + 1, g.lang)
+		var next_desc: String = g.content.equip_detail_tiered(item, tier + 1, g.lang)
 
-			var cost_lbl := g._label(g.tf("ui.reforge_cost_fmt", [gold_cost, dust_cost]), 10, g.GOLD if (g.profile.gold >= gold_cost and g.profile.spirit_dust >= dust_cost) else Color("ff7373"), HORIZONTAL_ALIGNMENT_LEFT)
-			reforge_col.add_child(cost_lbl)
+		reforge_col.add_child(g._label(g.tf("ui.reforge_next_tier", "【%s】" % next_tier_str), 10, g.content.equip_tier_color(tier + 1), HORIZONTAL_ALIGNMENT_LEFT))
+		reforge_col.add_child(g._label(next_desc, 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
-			var can_upgrade: bool = g.profile.gold >= gold_cost and g.profile.spirit_dust >= dust_cost
-			var up_btn := g._button(g.t("ui.reforge_upgrade_btn"), func():
-				if not (g.profile.gold >= gold_cost and g.profile.spirit_dust >= dust_cost):
-					g._toast(g.t("ui.reforge_insufficient"), Color("ff7373"))
-					return
-				g.profile.gold -= gold_cost
-				g.profile.spirit_dust -= dust_cost
-				g.profile.equipment_tiers[item.id] = tier + 1
-				SpiritSave.write(g.profile)
-				g._toast(g.tf("ui.reforge_toast_success", [g._equip_name(item), next_tier_str]), g.GOLD)
-				if g.sfx != null: g.sfx.play("victory")
-				refresh_modal_ui[0].call()
-			, Color("1d4f40") if can_upgrade else Color("223035"), Vector2(0, 44))
-			up_btn.name = "ReforgeUpgradeBtn"
-			up_btn.disabled = not can_upgrade
-			reforge_col.add_child(up_btn)
-		else:
-			reforge_col.add_child(g._label(g.t("ui.reforge_maxed"), 11, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER))
-		vbox.add_child(reforge_box)
+		var cost_lbl := g._label(g.tf("ui.reforge_cost_fmt", [gold_cost, dust_cost]), 10, g.GOLD if (g.profile.gold >= gold_cost and g.profile.spirit_dust >= dust_cost) else Color("ff7373"), HORIZONTAL_ALIGNMENT_LEFT)
+		reforge_col.add_child(cost_lbl)
 
-		# 5. Inscriptions Section (灵纹洗练)
-		var inscribe_box := PanelContainer.new()
-		inscribe_box.add_theme_stylebox_override("panel", g._panel(Color("101d22"), 10, Color("2a444d")))
-		var inscribe_pad := MarginContainer.new()
-		for s in ["left", "right", "top", "bottom"]: inscribe_pad.add_theme_constant_override("margin_%s" % s, 8)
-		inscribe_box.add_child(inscribe_pad)
-		var inscribe_col := VBoxContainer.new()
-		inscribe_col.add_theme_constant_override("separation", 6)
-		inscribe_pad.add_child(inscribe_col)
-
-		inscribe_col.add_child(g._label(g.t("ui.inscribe_title"), 12, Color("78e9ff"), HORIZONTAL_ALIGNMENT_LEFT))
-
-		var current_inscriptions: Array = g.profile.get("equipment_inscriptions", {}).get(item.id, [])
-		var max_slots: int = 3
-		var unlocked_slots: int = clampi(tier, 0, 3)
-
-		for slot_idx in range(max_slots):
-			var slot_box := PanelContainer.new()
-			slot_box.add_theme_stylebox_override("panel", g._panel(Color("0d181c"), 6, Color("1c2f35")))
-			var slot_pad := MarginContainer.new()
-			for s in ["left", "right", "top", "bottom"]: slot_pad.add_theme_constant_override("margin_%s" % s, 4)
-			slot_box.add_child(slot_pad)
-
-			if slot_idx < unlocked_slots:
-				if slot_idx < current_inscriptions.size():
-					var aff: Dictionary = current_inscriptions[slot_idx]
-					var aff_txt: String = g.content.inscription_text(aff, g.lang)
-					var aff_lbl := g._label(g.t("ui.inscribe_affix_prefix") + aff_txt, 10, Color("78e9ff"), HORIZONTAL_ALIGNMENT_LEFT)
-					slot_pad.add_child(aff_lbl)
-				else:
-					var empty_lbl := g._label(g.t("ui.inscribe_empty"), 9, Color("4a6870"), HORIZONTAL_ALIGNMENT_LEFT)
-					slot_pad.add_child(empty_lbl)
-			else:
-				var lock_tier_str: String = g.content.equip_tier_name(slot_idx + 1, g.lang)
-				var lock_lbl := g._label(g.tf("ui.inscribe_slot_locked", lock_tier_str), 9, Color("35454a"), HORIZONTAL_ALIGNMENT_LEFT)
-				slot_pad.add_child(lock_lbl)
-			inscribe_col.add_child(slot_box)
-
-		var inscribe_cost: Dictionary = g.content.equip_inscribe_cost()
-		var insc_gold: int = int(inscribe_cost.get("gold", 30))
-		var insc_dust: int = int(inscribe_cost.get("dust", 10))
-
-		var insc_cost_lbl := g._label(g.tf("ui.inscribe_cost_fmt", [insc_gold, insc_dust]), 9, g.GOLD if (g.profile.gold >= insc_gold and g.profile.spirit_dust >= insc_dust) else Color("ff7373"), HORIZONTAL_ALIGNMENT_LEFT)
-		inscribe_col.add_child(insc_cost_lbl)
-
-		var can_inscribe: bool = unlocked_slots > 0 and g.profile.gold >= insc_gold and g.profile.spirit_dust >= insc_dust
-		var inscribe_btn := g._button(g.t("ui.inscribe_btn"), func():
-			if unlocked_slots <= 0:
-				g._toast(g.t("ui.inscribe_no_slots"), Color("ff7373"))
-				return
-			if not (g.profile.gold >= insc_gold and g.profile.spirit_dust >= insc_dust):
+		var can_upgrade: bool = g.profile.gold >= gold_cost and g.profile.spirit_dust >= dust_cost
+		var up_btn := g._button(g.t("ui.reforge_upgrade_btn"), func():
+			if not (g.profile.gold >= gold_cost and g.profile.spirit_dust >= dust_cost):
 				g._toast(g.t("ui.reforge_insufficient"), Color("ff7373"))
 				return
-			g.profile.gold -= insc_gold
-			g.profile.spirit_dust -= insc_dust
-			var rolled: Array = g.content.roll_inscription_affixes(tier)
-			g.profile.equipment_inscriptions[item.id] = rolled
+			g.profile.gold -= gold_cost
+			g.profile.spirit_dust -= dust_cost
+			g.profile.equipment_tiers[item.id] = tier + 1
 			SpiritSave.write(g.profile)
-			g._toast(g.t("ui.inscribe_toast_success"), Color("78e9ff"))
-			if g.sfx != null: g.sfx.play("rune")
-			refresh_modal_ui[0].call()
-		, Color("1a404a") if can_inscribe else Color("223035"), Vector2(0, 44))
-		inscribe_btn.name = "InscribeRollBtn"
-		inscribe_btn.disabled = not can_inscribe
-		inscribe_col.add_child(inscribe_btn)
+			g._toast(g.tf("ui.reforge_toast_success", [g._equip_name(item), next_tier_str]), g.GOLD)
+			if g.sfx != null: g.sfx.play("victory")
+			_populate_reforge_modal(vbox, item)
+		, Color("1d4f40") if can_upgrade else Color("223035"), Vector2(0, 44))
+		up_btn.name = "ReforgeUpgradeBtn"
+		up_btn.disabled = not can_upgrade
+		reforge_col.add_child(up_btn)
+	else:
+		reforge_col.add_child(g._label(g.t("ui.reforge_maxed"), 11, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER))
+	vbox.add_child(reforge_box)
 
-		vbox.add_child(inscribe_box)
+	# 5. Inscriptions Section (灵纹洗练)
+	var inscribe_box := PanelContainer.new()
+	inscribe_box.add_theme_stylebox_override("panel", g._panel(Color("101d22"), 10, Color("2a444d")))
+	var inscribe_pad := MarginContainer.new()
+	for s in ["left", "right", "top", "bottom"]: inscribe_pad.add_theme_constant_override("margin_%s" % s, 8)
+	inscribe_box.add_child(inscribe_pad)
+	var inscribe_col := VBoxContainer.new()
+	inscribe_col.add_theme_constant_override("separation", 6)
+	inscribe_pad.add_child(inscribe_col)
 
-	refresh_modal_ui[0].call()
+	inscribe_col.add_child(g._label(g.t("ui.inscribe_title"), 12, Color("78e9ff"), HORIZONTAL_ALIGNMENT_LEFT))
+
+	var current_inscriptions: Array = g.profile.get("equipment_inscriptions", {}).get(item.id, [])
+	var max_slots: int = 3
+	var unlocked_slots: int = clampi(tier, 0, 3)
+
+	for slot_idx in range(max_slots):
+		var slot_box := PanelContainer.new()
+		slot_box.add_theme_stylebox_override("panel", g._panel(Color("0d181c"), 6, Color("1c2f35")))
+		var slot_pad := MarginContainer.new()
+		for s in ["left", "right", "top", "bottom"]: slot_pad.add_theme_constant_override("margin_%s" % s, 4)
+		slot_box.add_child(slot_pad)
+
+		if slot_idx < unlocked_slots:
+			if slot_idx < current_inscriptions.size():
+				var aff: Dictionary = current_inscriptions[slot_idx]
+				var aff_txt: String = g.content.inscription_text(aff, g.lang)
+				var aff_lbl := g._label(g.t("ui.inscribe_affix_prefix") + aff_txt, 10, Color("78e9ff"), HORIZONTAL_ALIGNMENT_LEFT)
+				slot_pad.add_child(aff_lbl)
+			else:
+				var empty_lbl := g._label(g.t("ui.inscribe_empty"), 9, Color("4a6870"), HORIZONTAL_ALIGNMENT_LEFT)
+				slot_pad.add_child(empty_lbl)
+		else:
+			var lock_tier_str: String = g.content.equip_tier_name(slot_idx + 1, g.lang)
+			var lock_lbl := g._label(g.tf("ui.inscribe_slot_locked", lock_tier_str), 9, Color("35454a"), HORIZONTAL_ALIGNMENT_LEFT)
+			slot_pad.add_child(lock_lbl)
+		inscribe_col.add_child(slot_box)
+
+	var inscribe_cost: Dictionary = g.content.equip_inscribe_cost()
+	var insc_gold: int = int(inscribe_cost.get("gold", 30))
+	var insc_dust: int = int(inscribe_cost.get("dust", 10))
+
+	var insc_cost_lbl := g._label(g.tf("ui.inscribe_cost_fmt", [insc_gold, insc_dust]), 9, g.GOLD if (g.profile.gold >= insc_gold and g.profile.spirit_dust >= insc_dust) else Color("ff7373"), HORIZONTAL_ALIGNMENT_LEFT)
+	inscribe_col.add_child(insc_cost_lbl)
+
+	var can_inscribe: bool = unlocked_slots > 0 and g.profile.gold >= insc_gold and g.profile.spirit_dust >= insc_dust
+	var inscribe_btn := g._button(g.t("ui.inscribe_btn"), func():
+		if unlocked_slots <= 0:
+			g._toast(g.t("ui.inscribe_no_slots"), Color("ff7373"))
+			return
+		if not (g.profile.gold >= insc_gold and g.profile.spirit_dust >= insc_dust):
+			g._toast(g.t("ui.reforge_insufficient"), Color("ff7373"))
+			return
+		g.profile.gold -= insc_gold
+		g.profile.spirit_dust -= insc_dust
+		var rolled: Array = g.content.roll_inscription_affixes(tier)
+		g.profile.equipment_inscriptions[item.id] = rolled
+		SpiritSave.write(g.profile)
+		g._toast(g.t("ui.inscribe_toast_success"), Color("78e9ff"))
+		if g.sfx != null: g.sfx.play("rune")
+		_populate_reforge_modal(vbox, item)
+	, Color("1a404a") if can_inscribe else Color("223035"), Vector2(0, 44))
+	inscribe_btn.name = "InscribeRollBtn"
+	inscribe_btn.disabled = not can_inscribe
+	inscribe_col.add_child(inscribe_btn)
+
+	vbox.add_child(inscribe_box)
 
 func _show_card_inscribe_modal() -> void:
 	if g.overlay == null: return

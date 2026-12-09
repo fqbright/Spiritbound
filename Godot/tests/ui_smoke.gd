@@ -674,6 +674,7 @@ func _run() -> void:
 	var sample_card: Dictionary = game.content.cards[0]
 	var reward_row: Control = game._reward_card_row(sample_card)
 	check(reward_row is PanelContainer, "reward card row uses PanelContainer to prevent button overflow")
+	reward_row.free()
 
 	# Standing on same stage does not deadlock in _travel_to
 	var pos_before: int = int(game.profile.position)
@@ -698,6 +699,7 @@ func _run() -> void:
 	test_btn.gui_input.emit(ev_touch)
 	test_btn.pressed.emit()
 	check(clicked[0], "button tap succeeds without drag")
+	test_btn.free()
 
 	section("== map pin markers ==")
 	# A pin used to just be a badge centred on its road point. It is now a badge floating
@@ -1580,7 +1582,9 @@ func _run() -> void:
 	# hands that null to add_child(), a second, louder error. Checking the direct return value
 	# catches the bug precisely; game.root.get_child_count() > 0 does not, since show_battle()
 	# adds plenty of other, unrelated children both before and after this one call.
-	check(game._build_player_stage() != null, "an active_modifier with bookkeeping keys but no name/detail (the exact shape begin_abyss_battle() can produce) does not crash _build_player_stage() into returning null")
+	var ps_probe: Control = game._build_player_stage()
+	check(ps_probe != null, "an active_modifier with bookkeeping keys but no name/detail (the exact shape begin_abyss_battle() can produce) does not crash _build_player_stage() into returning null")
+	if ps_probe != null: ps_probe.free()
 
 	var abyss_recap_encounter: Dictionary = game.content.abyss_encounter(5)
 	game.combat.state.phase = "won"
@@ -1609,10 +1613,12 @@ func _run() -> void:
 		check(ResourceLoader.exists("res://assets/icons/relic_%s.png" % relic_id), "%s has a painted relic icon asset" % relic_id)
 	var fox_charm_badge: Panel = game._relic_icon_badge(game.content.relic("foxCharm"), Color.WHITE)
 	check(_find_texture_rect_ending_with(fox_charm_badge, "relic_foxCharm.png"), "_relic_icon_badge renders the painted icon for a relic that has one")
+	fox_charm_badge.free()
 
 	# Relic Resonance UI testing
 	var res_badge: Panel = game._relic_resonance_badge(SpiritContent.RELIC_RESONANCES[0], Color.GOLD, 40)
 	check(res_badge != null, "_relic_resonance_badge builds successfully")
+	res_badge.free()
 
 	# Camp screen active resonance rendering
 	var pre_camp_tab: String = game.camp_tab
@@ -2048,11 +2054,11 @@ func _run() -> void:
 	check(game.content.mastery_level_for_xp(int(game.profile.hero_masteries.miasma_witch.xp)) == 5, "miasma_witch can reach mastery level 5 like any other hero")
 
 	section("== growth roadmap D1: on-card synergy tags ==")
-	check(game._card_synergy_tags(game.content.card("foxfire")) == "🔥", "foxfire's synergy tag is exactly the burn glyph")
+	check(game._card_synergy_tags(game.content.card("foxfire")) == "▲", "foxfire's synergy tag is exactly the burn glyph")
 	check(game._card_synergy_tags(game.content.card("toxinDart")) == "☣", "toxinDart's synergy tag is the poison glyph, not a second one for its plain damage")
 	check(game._card_synergy_tags(game.content.card("strike")) == "", "strike (plain damage only) has no synergy tags")
-	check(game._card_synergy_tags(game.content.card("spiritNova")) == "🌀 ⚔", "spiritNova gets both its weak and cleave tags")
-	check("🔥" in game._kind_element_line(game.content.card("foxfire")), "the kind/element line used across every card face appends the synergy tags")
+	check(game._card_synergy_tags(game.content.card("spiritNova")) == "● ⚔", "spiritNova gets both its weak and cleave tags")
+	check("▲" in game._kind_element_line(game.content.card("foxfire")), "the kind/element line used across every card face appends the synergy tags")
 
 	section("== repeated stage rewards & event claiming ==")
 	check(not game._is_stage_event_claimed(42), "unvisited stage 42 event is not claimed")
@@ -2919,7 +2925,9 @@ func _run() -> void:
 	check(text_scale_xlarge_btn != null, "TextScaleBtn_1_2 (Extra Large) exists in settings")
 	text_scale_xlarge_btn.emit_signal("pressed")
 	check(is_equal_approx(float(game.profile.get("text_scale", 1.0)), 1.2), "pressing the Extra Large button updates profile.text_scale")
-	check(int(game._label("sample", 14).get_theme_font_size("font_size")) == 17, "a freshly-built label reflects the new text_scale immediately")
+	var sample_scale_lbl: Label = game._label("sample", 14)
+	check(int(sample_scale_lbl.get_theme_font_size("font_size")) == 17, "a freshly-built label reflects the new text_scale immediately")
+	sample_scale_lbl.free()
 	game.profile.text_scale = 1.0
 
 	# The Extra Large press above rebuilt SettingsModal again — re-fetch once more before
@@ -4544,9 +4552,15 @@ func _run() -> void:
 	await _english_localization_and_modal_checks(game)
 	await _milestone_002_checks(game)
 	await _milestone_003_checks(game)
-	_ui_readability_checks(game)
+	await _milestone_009_checks(game)
+	await _ui_readability_checks(game)
 
 	_restore_save()
+	game.shutdown_for_exit()
+	game.queue_free()
+	await process_frame
+	await create_timer(0.1).timeout
+	await process_frame
 	print("")
 	if failures == 0: print("UI SMOKE: all checks passed")
 	else: print("UI SMOKE: %d FAILURES" % failures)
@@ -4837,6 +4851,7 @@ func _ui_readability_checks(game: Control) -> void:
 		check(inner != null and inner.get_theme_constant("outline_size") > 0,
 			"the HP readout has a text outline — it renders white over the orange fill and measured 2.19:1 without one")
 
+	game.current_map_chapter = 2
 	game.show_map()
 	await process_frame
 	var caption := _find_label_with_text(game, game.t("ui.locked"))
@@ -5999,6 +6014,91 @@ func _milestone_003_checks(game: Control) -> void:
 
 	game.lang = m4_saved_lang
 	game.profile = m4_saved_prof
+
+func _milestone_009_checks(game: Control) -> void:
+	section("== Milestone #009: 5-card uniform fan, crisp HP bars, Xianxia icons, layout & compliance ==")
+	var saved_lang: String = game.lang
+	var saved_prof: Dictionary = game.profile.duplicate(true)
+	var saved_seed: int = int(game.test_seed_override)
+	var saved_day: int = int(game.test_day_override)
+
+	game.profile = SpiritSave.defaults(game.content)
+	game.profile.account.name = ""
+	game.profile.unlocked = 25
+	game.profile.gold = 500
+	game.profile.spirit_jade = 100
+	game.profile.win_streak = 3
+	game.profile.tutorial_seen = true
+	game.profile.tutorials_seen = {"shop_overview": true, "deck_synergies": true, "card_exchange": true}
+	game.test_seed_override = 12345
+	game.test_day_override = 20000
+
+	# 1. Title screen streamlined auth UX (no TitleGuestBtn, TitleStartBtn creates guest)
+	game.lang = "en"
+	game.profile.language = "en"
+	game.show_title_screen()
+	await process_frame
+	check(game.root.find_child("TitleGuestBtn", true, false) == null, "M9: TitleScreen removes redundant TitleGuestBtn")
+	var t_start: Button = game.root.find_child("TitleStartBtn", true, false) as Button
+	check(t_start != null, "M9: TitleStartBtn exists")
+	if t_start != null:
+		t_start.pressed.emit()
+		await process_frame
+		check(str(game.profile.account.name) == "Spirit Explorer", "M9: TitleStartBtn initializes EN guest name")
+
+	# 2. Map ChapterPlaque clearance
+	game.show_map()
+	await process_frame
+	var m9_plaque: Control = game.root.find_child("ChapterPlaque", true, false) as Control
+	check(m9_plaque != null and m9_plaque.position.y >= 120.0,
+		"M9: ChapterPlaque positioned at y>=120.0 (actual=%.1f)" % (m9_plaque.position.y if m9_plaque else -1.0))
+
+	# 3. Battle 5-card uniform fan spacing & 11pt HP bars
+	game.profile.one_handed_mode = "off"
+	game.begin_battle(0)
+	await process_frame
+	game.combat.state.hand = [
+		{"uid": 91001, "card_id": "strike"},
+		{"uid": 91002, "card_id": "ward"},
+		{"uid": 91003, "card_id": "strike"},
+		{"uid": 91004, "card_id": "ward"},
+		{"uid": 91005, "card_id": "strike"},
+	]
+	game.selected_card = -1
+	game.show_battle()
+	await process_frame
+	var m9_tiles: Array = _find_hand_cards(game)
+	check(m9_tiles.size() == 5, "M9: 5-card hand renders 5 HandCard nodes")
+	if m9_tiles.size() == 5:
+		var d01: float = (m9_tiles[1] as Control).position.x - (m9_tiles[0] as Control).position.x
+		var d12: float = (m9_tiles[2] as Control).position.x - (m9_tiles[1] as Control).position.x
+		check(absf(d01 - d12) <= 1.0, "M9: 5-card hand spacing is uniform (d01=%.2f, d12=%.2f)" % [d01, d12])
+		var desc0: Label = (m9_tiles[0] as Node).find_child("CardDescLabel", true, false) as Label
+		check(desc0 != null and desc0.horizontal_alignment == HORIZONTAL_ALIGNMENT_LEFT,
+			"M9: Covered hand card 0 CardDescLabel is left-aligned")
+	var m9_ehp: ProgressBar = game.root.find_child("HealthBar", true, false) as ProgressBar
+	var m9_php: ProgressBar = game.root.find_child("PlayerHealthBar", true, false) as ProgressBar
+	check(m9_ehp != null and m9_ehp.custom_minimum_size.y >= 20.0, "M9: Enemy HP bar height >= 20px")
+	check(m9_php != null and m9_php.custom_minimum_size.y >= 21.0, "M9: Player HP bar height >= 21px")
+
+	# 4. Daily Trial trend chart left-aligned
+	game.camp_tab = "challenges"
+	game.show_challenges()
+	await process_frame
+	var trend_title: Label = game.root.find_child("DailyTrialTrendTitle", true, false) as Label
+	check(trend_title != null and trend_title.horizontal_alignment == HORIZONTAL_ALIGNMENT_LEFT,
+		"M9: DailyTrialTrendTitle is left-aligned")
+
+	# 5. Guideline 2.1 player-facing OAuth fallback strings
+	check(not game.content.ui("ui.auth_apple_unavailable", "en").to_lower().contains("backend"),
+		"M9: ui.auth_apple_unavailable EN has no developer jargon")
+	check(not game.content.ui("ui.auth_google_unavailable", "zh-Hans").contains("后台配置"),
+		"M9: ui.auth_google_unavailable ZH has no developer jargon")
+
+	game.lang = saved_lang
+	game.profile = saved_prof
+	game.test_seed_override = saved_seed
+	game.test_day_override = saved_day
 
 func _find_all_texture_rects(node: Node) -> Array:
 	var out: Array = []

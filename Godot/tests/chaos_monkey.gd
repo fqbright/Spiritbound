@@ -166,6 +166,12 @@ func _run() -> void:
 	elif FileAccess.file_exists(SpiritSave.PATH):
 		DirAccess.remove_absolute(SpiritSave.PATH)
 
+	game.shutdown_for_exit()
+	game.queue_free()
+	await process_frame
+	await create_timer(0.1).timeout
+	await process_frame
+
 	if failures == 0:
 		print("\n🏆 CHAOS & MONKEY TEST SUITE: ALL CHECKS PASSED (0 FAILURES)\n")
 		quit(0)

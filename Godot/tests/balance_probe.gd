@@ -565,6 +565,11 @@ func _run() -> void:
 	_report(game, start_ms)
 
 	_restore_save()
+	game.shutdown_for_exit()
+	game.queue_free()
+	await process_frame
+	await create_timer(0.1).timeout
+	await process_frame
 
 	if failures == 0:
 		print("\n🏆 BALANCE PROBE: CURVE HOLDS (0 FAILURES)\n")

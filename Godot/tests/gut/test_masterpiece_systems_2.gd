@@ -712,6 +712,8 @@ func test_music_volume_and_toggle_combat_safety():
 	assert_eq(float(g.profile.music_volume), 0.5, "Volume saved as 0.5")
 	g._change_music_volume(0.0)
 	assert_true(g.muted, "Volume 0.0 marks muted")
+	g._close_settings()
+	await get_tree().process_frame
 
 func test_turn_transition_banner_and_beam():
 	var g := SpiritGame.new()
@@ -774,7 +776,7 @@ func test_title_screen_no_overflow_bounds():
 	var start_btn = g.root.find_child("TitleStartBtn", true, false)
 	assert_not_null(start_btn, "TitleStartBtn present")
 	var guest_btn = g.root.find_child("TitleGuestBtn", true, false)
-	assert_not_null(guest_btn, "TitleGuestBtn present")
+	assert_null(guest_btn, "Redundant TitleGuestBtn removed from TitleScreen")
 	var apple_btn = g.root.find_child("TitleAppleBtn", true, false)
 	assert_not_null(apple_btn, "TitleAppleBtn present")
 	var google_btn = g.root.find_child("TitleGoogleBtn", true, false)
@@ -816,6 +818,7 @@ func test_shield_retain_indicator():
 	g.combat = combat
 
 	var shield_box := Control.new()
+	add_child_autofree(shield_box)
 	combat.state.player["bastion_form_active"] = true
 	battle_screen._update_player_shield_retain_indicator(shield_box)
 	var badge = shield_box.get_node_or_null("ShieldRetainBadge")
@@ -839,6 +842,7 @@ func test_enemy_lethal_intent_warning():
 	g.combat = combat
 
 	var enemy_box := Control.new()
+	add_child_autofree(enemy_box)
 	enemy_box.size = Vector2(100, 100)
 	var enemy: Dictionary = {"intent": {"kind": "critical", "amount": 65}}
 	battle_screen._apply_threat_warning_ring(enemy_box, enemy)
@@ -965,6 +969,7 @@ func test_auto_battle_retains_configured_speed_across_consecutive_battles():
 	assert_eq(speed_btn_3.get_theme_color("font_color"), Color("a855f7"), "SpeedToggle has purple color in third battle")
 
 	g._leave_battle()
+	await get_tree().process_frame
 
 
 
