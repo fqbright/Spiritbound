@@ -1659,6 +1659,20 @@ func _build_audio() -> void:
 	battle_tension_music.finished.connect(func(): if not muted and battle_tension_music.volume_db > -40: battle_tension_music.play())
 	_build_sfx()
 
+func _exit_tree() -> void:
+	for player in [map_music, battle_music, battle_tension_music]:
+		if player != null and is_instance_valid(player):
+			player.stop()
+			player.stream = null
+	for sfx_player in _sfx_pool:
+		if sfx_player != null and is_instance_valid(sfx_player):
+			sfx_player.stop()
+			sfx_player.stream = null
+	_sfx_pool.clear()
+	map_music_streams.clear()
+	battle_music_streams.clear()
+	_sfx_cache.clear()
+
 func _build_sfx() -> void:
 	_sfx_pool.clear()
 	for i in range(SFX_POOL_SIZE):
@@ -4239,12 +4253,12 @@ func claim_idle_harvest() -> int:
 		if not profile.has("rune_inventory") or not profile.rune_inventory is Dictionary:
 			profile.rune_inventory = {}
 		profile.rune_inventory[r_id] = int(profile.rune_inventory.get(r_id, 0)) + 1
-		bonuses.append("+20 灵力尘 & 稀有符文")
+		bonuses.append(t("ui.idle_harvest_bonus_4h"))
 
-	if secs >= 28800: # 8 Hours: 10 Spirit Jade + Inscription Material
+	if secs >= 28800: # 8 Hours: 10 Spirit Jade + 30 Spirit Dust
 		profile.spirit_jade = int(profile.get("spirit_jade", 0)) + 10
 		profile.spirit_dust = int(profile.get("spirit_dust", 0)) + 30
-		bonuses.append("+10 灵玉 & 灵石")
+		bonuses.append(t("ui.idle_harvest_bonus_8h"))
 
 	if secs >= 43200: # 12 Hours: Guaranteed Capstone Gold Card
 		var hero_id: String = str(profile.get("hero_class", "fox_spirit"))
@@ -4255,7 +4269,7 @@ func claim_idle_harvest() -> int:
 			"miasma_witch": cap_id = "catalyst"
 			_: cap_id = "samadhiFire"
 		profile.collection[cap_id] = int(profile.collection.get(cap_id, 0)) + 1
-		bonuses.append("极道金卡: " + content.text(content.card(cap_id).get("nameKey", ""), lang))
+		bonuses.append(tf("ui.idle_harvest_bonus_12h", content.text(content.card(cap_id).get("nameKey", ""), lang)))
 
 	if gold_gain > 0 or not bonuses.is_empty():
 		profile.gold += gold_gain
@@ -4263,7 +4277,7 @@ func claim_idle_harvest() -> int:
 		_spawn_currency_flight(Vector2(195, 450), Vector2(60, 40), 8, GOLD)
 		var toast_text: String = tf("ui.idle_harvest_toast", gold_gain)
 		if not bonuses.is_empty():
-			toast_text += "\n✦ 闭关游历获宝: " + " | ".join(bonuses)
+			toast_text += "\n" + t("ui.idle_harvest_bonus_prefix") + " | ".join(bonuses)
 		_toast(toast_text, GOLD)
 	return gold_gain
 

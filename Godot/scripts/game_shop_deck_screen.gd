@@ -1044,10 +1044,10 @@ func _shop_card_tile(card: Dictionary, price: int, on_sale := false) -> Control:
 
 	if on_sale:
 		var sale_badge := PanelContainer.new()
-		sale_badge.custom_minimum_size = Vector2(40, 16)
+		sale_badge.custom_minimum_size = Vector2(44, 18)
 		sale_badge.position = Vector2(8, 40)
 		sale_badge.add_theme_stylebox_override("panel", g._panel(Color("a83232"), 8, Color("e06060")))
-		var sale_lbl := g._label(g.t("ui.shop_sale"), 8, g.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+		var sale_lbl := g._label(g.t("ui.shop_sale"), 9, g.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 		sale_badge.add_child(sale_lbl)
 		btn.add_child(sale_badge)
 
@@ -1074,7 +1074,7 @@ func _shop_card_tile(card: Dictionary, price: int, on_sale := false) -> Control:
 	name_lbl.add_theme_constant_override("outline_size", 2)
 	stack.add_child(name_lbl)
 
-	var kind_lbl := g._label(g._kind_element_line(card), 8, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	var kind_lbl := g._label(g._kind_element_line(card), 9, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	kind_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	kind_lbl.add_theme_constant_override("outline_size", 2)
 	stack.add_child(kind_lbl)
@@ -1101,7 +1101,7 @@ func _shop_card_tile(card: Dictionary, price: int, on_sale := false) -> Control:
 			dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			dot.add_theme_stylebox_override("panel", g._panel(g.JADE, 3))
 			dots.add_child(dot)
-		if owned > 6: owned_row.add_child(g._label("+%d" % (owned - 6), 8, g.JADE))
+		if owned > 6: owned_row.add_child(g._label("+%d" % (owned - 6), 9, g.JADE))
 	else:
 		owned_row.add_child(g._label(g.t("ui.loadout_unobtained"), 9, g.MUTED))
 
@@ -1158,10 +1158,10 @@ func _shop_card_tile(card: Dictionary, price: int, on_sale := false) -> Control:
 		next_row.add_theme_constant_override("separation", 3)
 		next_row.alignment = BoxContainer.ALIGNMENT_CENTER
 		next_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var next_lbl := g._label(g.t("ui.shop_next_price"), 8, Color("5e7278"))
+		var next_lbl := g._label(g.t("ui.shop_next_price"), 9, g.MUTED)
 		next_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		next_row.add_child(next_lbl)
-		next_row.add_child(g._currency_amount("gold", _shop_price(card, owned + 1), 11, Color("5e7278"), 8))
+		next_row.add_child(g._currency_amount("gold", _shop_price(card, owned + 1), 11, g.MUTED, 9))
 		price_row.add_child(next_row)
 
 	return btn
@@ -2201,7 +2201,7 @@ func _deck_card_tile(card: Dictionary, owned: int) -> Control:
 	name_lbl.add_theme_constant_override("outline_size", 2)
 	stack.add_child(name_lbl)
 
-	var kind_lbl := g._label(g._kind_element_line(card), 8, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	var kind_lbl := g._label(g._kind_element_line(card), 9, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	kind_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	kind_lbl.add_theme_constant_override("outline_size", 2)
 	stack.add_child(kind_lbl)
@@ -2587,7 +2587,7 @@ func _tab_bar(tabs: Array, active: String, on_pick: Callable) -> Control:
 		var font_sz: int = base_font_sz
 		if g.font_cjk:
 			btn.add_theme_font_override("font", g.font_cjk)
-			while font_sz > 8 and g.font_cjk.get_string_size(label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_sz).x > approx_tab_w - 6.0:
+			while font_sz > 9 and g.font_cjk.get_string_size(label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_sz).x > approx_tab_w - 6.0:
 				font_sz -= 1
 		btn.add_theme_font_size_override("font_size", font_sz)
 		btn.add_theme_color_override("font_color", Color("10242b") if is_active else g.MUTED)
@@ -2716,7 +2716,7 @@ func _build_equipment_tab(list: VBoxContainer) -> void:
 						var txt: String = g.content.inscription_text(aff, g.lang)
 						if not txt.is_empty(): aff_texts.append("✦ " + txt)
 				if not aff_texts.is_empty():
-					texts.add_child(g._label(" ".join(aff_texts), 8, Color("78e9ff"), HORIZONTAL_ALIGNMENT_LEFT, true))
+					texts.add_child(g._label(" ".join(aff_texts), 9, Color("78e9ff"), HORIZONTAL_ALIGNMENT_LEFT, true))
 
 		var btn_col := HBoxContainer.new()
 		btn_col.add_theme_constant_override("separation", 6)

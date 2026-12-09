@@ -2539,6 +2539,116 @@ func run() -> void:
 	real_recap.free()
 	m4_game.free()
 
+	# =========================================================================
+	# Milestone #008: Auth lifecycle, native OAuth deduplication, i18n & boss phase-2 quote
+	# =========================================================================
+	var m8_had_save := FileAccess.file_exists(SpiritSave.PATH)
+	var m8_saved_text := FileAccess.open(SpiritSave.PATH, FileAccess.READ).get_as_text() if m8_had_save else ""
+
+	# 1. Native OAuth signal deduplication helper prevents callback stacking on retries
+	var fake_plugin := FakeNativeAuthPlugin.new()
+	var fire_count := [0]
+	for attempt in 3:
+		var cb := Callable(fake_plugin, "_on_native_test_login").bind(fire_count, attempt)
+		SpiritAuth._connect_unique_native_signal(fake_plugin, "signin_completed", "_on_native_test_login", cb)
+	fake_plugin.emit_signal("signin_completed", {"status": "ok"})
+	check(fire_count[0] == 1,
+		"SpiritAuth._connect_unique_native_signal fires bound callback once after 3 retries (got %d)" % fire_count[0])
+	check(fake_plugin.last_attempt == 2,
+		"SpiritAuth._connect_unique_native_signal keeps the latest bound callback (attempt=%d)" % fake_plugin.last_attempt)
+	fake_plugin.free()
+
+	# 2. SpiritAuth.sign_out() and delete_account() preserve game.lang == "en" in game.profile.language
+	var m8_game := SpiritGame.new()
+	m8_game.content = content
+	m8_game.lang = "en"
+	m8_game.profile = SpiritSave.defaults(content)
+	m8_game.profile.language = "en"
+	SpiritSave.link_account(m8_game.profile, "apple", "apple_m8_test", "m8@example.com", "M8")
+	SpiritAuth.sign_out(m8_game)
+	check(str(m8_game.profile.get("language", "")) == "en",
+		"SpiritAuth.sign_out() preserves game.lang=='en' in profile.language (got '%s')" % str(m8_game.profile.get("language", "")))
+	m8_game.lang = "en"
+	m8_game.profile = SpiritSave.defaults(content)
+	m8_game.profile.language = "en"
+	SpiritAuth.delete_account(m8_game)
+	check(str(m8_game.profile.get("language", "")) == "en",
+		"SpiritAuth.delete_account() (guest path) preserves game.lang=='en' in profile.language (got '%s')" % str(m8_game.profile.get("language", "")))
+	m8_game.free()
+
+	# Restore save file modified by SpiritAuth tests
+	if m8_had_save and not m8_saved_text.is_empty():
+		var rf := FileAccess.open(SpiritSave.PATH, FileAccess.WRITE)
+		if rf: rf.store_string(m8_saved_text)
+	elif FileAccess.file_exists(SpiritSave.PATH):
+		DirAccess.remove_absolute(SpiritSave.PATH)
+
+	# 3. All new Milestone #008 UI_TEXT keys exist & are non-empty in BOTH zh-Hans and en
+	var m8_keys := [
+		"ui.breakthrough_header", "ui.breakthrough_realm_fmt",
+		"ui.breakthrough_perk_hp", "ui.breakthrough_perk_shield",
+		"ui.breakthrough_perk_qi", "ui.breakthrough_perk_cards",
+		"ui.breakthrough_boon_prompt", "ui.breakthrough_boon_attune",
+		"ui.breakthrough_confirm", "ui.destiny_boon_chosen",
+		"ui.idle_harvest_bonus_4h", "ui.idle_harvest_bonus_8h",
+		"ui.idle_harvest_bonus_12h", "ui.idle_harvest_bonus_prefix",
+		"ui.boss_phase2_enrage_quote",
+		"ui.auth_signin_cancelled", "ui.auth_apple_verify_failed",
+		"ui.auth_google_parse_failed", "ui.auth_google_cancelled",
+		"ui.auth_google_verify_failed", "ui.auth_sync_failed", "ui.auth_request_failed",
+		"ui.branch_picker_title", "ui.branch_picker_sub",
+		"ui.branch_picker_event_name", "ui.branch_picker_event_desc",
+		"ui.branch_picker_merchant_name", "ui.branch_picker_merchant_desc",
+		"ui.branch_picker_elite_name", "ui.branch_picker_elite_desc",
+		"ui.branch_picker_battle_name", "ui.branch_picker_battle_desc",
+		"ui.branch_picker_rest_name", "ui.branch_picker_rest_desc",
+		"ui.branch_picker_bonus_name", "ui.branch_picker_bonus_desc",
+		"ui.branch_picker_compass_gold",
+	]
+	for k in m8_keys:
+		var zh_val: String = content.ui(k, "zh-Hans")
+		var en_val: String = content.ui(k, "en")
+		check(not zh_val.is_empty() and zh_val != k, "UI_TEXT '%s' has zh-Hans translation" % k)
+		check(not en_val.is_empty() and en_val != k, "UI_TEXT '%s' has en translation" % k)
+	check(not ("灵力尘" in content.ui("ui.idle_harvest_bonus_4h", "zh-Hans")) and ("灵尘" in content.ui("ui.idle_harvest_bonus_4h", "zh-Hans")),
+		"idle_harvest_bonus_4h uses consistent 灵尘 terminology (no 灵力尘)")
+	check(not ("灵石" in content.ui("ui.idle_harvest_bonus_8h", "zh-Hans")) and ("灵尘" in content.ui("ui.idle_harvest_bonus_8h", "zh-Hans")),
+		"idle_harvest_bonus_8h uses consistent 灵尘 terminology (no deprecated 灵石)")
+	check(content.ui("ui.branch_picker_merchant_name", "zh-Hans") == "行商",
+		"branch_picker_merchant_name uses 行商 instead of deprecated 灵石商人")
+	check(content.ui("ui.compendium_tab_career", "en") == "Career" and content.ui("ui.compendium_tab_career", "zh-Hans") == "战绩",
+		"compendium_tab_career renamed from Codex/典籍 to Career/战绩")
+	check(content.ui("ui.compendium_tab_codex", "en") == "Career" and content.ui("ui.compendium_tab_codex", "zh-Hans") == "战绩",
+		"compendium_tab_codex renamed from Codex/典籍 to Career/战绩")
+	check(not ("🗿" in content.ui("ui.battle_arch_stone", "zh-Hans")) and not ("🗿" in content.ui("ui.battle_arch_stone", "en")),
+		"battle_arch_stone replaced raw moai emoji")
+	check(not ("💊" in content.ui("ui.combat_pill_modal_title", "zh-Hans")) and not ("💊" in content.ui("ui.combat_pill_modal_title", "en")),
+		"combat_pill_modal_title replaced raw pill emoji")
+
+	# 4. combat.gd boss phase-2 event emits enrage_quote_key (localized in both locales, no hardcoded Chinese quote)
+	var bp2_combat := SpiritCombat.new(content)
+	var bp2_events: Array = []
+	bp2_combat.event.connect(func(kind: String, payload: Dictionary):
+		if kind == "boss_phase_transition":
+			bp2_events.append(payload)
+	)
+	var boss_enc := content.encounters[4].duplicate(true)
+	boss_enc["boss"] = true
+	bp2_combat.create(123, boss_enc, content.raw.startingDeck, 60)
+	bp2_combat.state["is_boss"] = true
+	bp2_combat.state["is_great_boss"] = false
+	bp2_combat.state.enemies[0].max_health = 100
+	bp2_combat.state.enemies[0].health = 60
+	bp2_combat._damage_enemy(0, 20, true)
+	check(bp2_events.size() == 1, "boss crossing 50%% HP emits boss_phase_transition event")
+	if bp2_events.size() == 1:
+		var bp2_p: Dictionary = bp2_events[0]
+		var qk: String = str(bp2_p.get("enrage_quote_key", ""))
+		check(qk == "ui.boss_phase2_enrage_quote", "boss_phase_transition emits enrage_quote_key='ui.boss_phase2_enrage_quote'")
+		check(not bp2_p.has("enrage_quote"), "boss_phase_transition no longer emits hardcoded Chinese enrage_quote")
+		check(content.ui(qk, "zh-Hans") != qk and content.ui(qk, "en") != qk,
+			"enrage_quote_key resolves cleanly in both zh-Hans and en")
+
 	print("SPIRITBOUND TESTS: %d checks, %d failures" % [checks,failures])
 	quit(1 if failures else 0)
 
@@ -2581,3 +2691,11 @@ class FakeBillingProvider:
 
 	func purchase(_product_id: String) -> Dictionary:
 		return _result
+
+class FakeNativeAuthPlugin extends Object:
+	signal signin_completed(result: Dictionary)
+	var last_attempt: int = -1
+
+	func _on_native_test_login(_result: Dictionary, counter: Array, attempt: int) -> void:
+		counter[0] = int(counter[0]) + 1
+		last_attempt = attempt

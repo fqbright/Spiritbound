@@ -879,7 +879,7 @@ func _account_panel() -> Control:
 		, Color("1a3d34"), Vector2(0, 44))
 		cloud.name = "CampCloudSyncBtn"
 		stack.add_child(cloud)
-		stack.add_child(g._label(g.t("ui.auth_cloud_synced"), 8, g.JADE, HORIZONTAL_ALIGNMENT_LEFT, true))
+		stack.add_child(g._label(g.t("ui.auth_cloud_synced"), 9, g.JADE, HORIZONTAL_ALIGNMENT_LEFT, true))
 	else:
 		var cloud := g._button(g.t("ui.settings_account"), func():
 			g.show_settings()
@@ -988,8 +988,8 @@ func _seven_day_journey_section() -> Control:
 			var c_dict := g.content.card(card_id)
 			var c_name := g.content.text(c_dict.get("nameKey", ""), g.lang)
 			rew_row.add_child(g._label("★ " + c_name, 9, Color("ffd700")))
-		rew_row.add_child(g._label("◆%d" % int(task.gold), 9, g.GOLD))
-		rew_row.add_child(g._label("✧%d" % int(task.jade), 9, Color("78e9c0")))
+		rew_row.add_child(g._currency_amount("gold", int(task.gold), 13, g.GOLD, 9))
+		rew_row.add_child(g._currency_amount("jade", int(task.jade), 13, Color("78e9c0"), 9))
 		inner.add_child(rew_row)
 
 		if is_ready:
@@ -1102,9 +1102,9 @@ func _novice_journey_section() -> Control:
 
 		var rew_row := HBoxContainer.new()
 		rew_row.add_theme_constant_override("separation", 4)
-		rew_row.add_child(g._label("◆%d" % int(task.gold), 9, g.GOLD))
-		rew_row.add_child(g._label("✧%d" % int(task.jade), 9, Color("78e9c0")))
-		rew_row.add_child(g._label("❖%d" % int(task.dust), 9, Color("c79bff")))
+		rew_row.add_child(g._currency_amount("gold", int(task.gold), 13, g.GOLD, 9))
+		rew_row.add_child(g._currency_amount("jade", int(task.jade), 13, Color("78e9c0"), 9))
+		rew_row.add_child(g._currency_amount("dust", int(task.dust), 13, Color("c79bff"), 9))
 		inner.add_child(rew_row)
 
 		if is_ready:
@@ -1576,7 +1576,20 @@ func _herb_garden_and_cauldron_section() -> Control:
 
 		var info_box := VBoxContainer.new()
 		info_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		info_box.add_child(g._label("💊 %s (%s)" % [r_name, g.tf("ui.alchemy_stock_fmt", stock)], 11, Color("fef08a")))
+		var pill_title_row := HBoxContainer.new()
+		pill_title_row.add_theme_constant_override("separation", 5)
+		pill_title_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var pill_icon := TextureRect.new()
+		pill_icon.texture = load("res://assets/icons/pouch.png")
+		pill_icon.custom_minimum_size = Vector2(16, 16)
+		pill_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pill_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pill_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pill_title_row.add_child(pill_icon)
+		var pill_title_lbl := g._label("%s (%s)" % [r_name, g.tf("ui.alchemy_stock_fmt", stock)], 11, Color("fef08a"), HORIZONTAL_ALIGNMENT_LEFT, true)
+		pill_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		pill_title_row.add_child(pill_title_lbl)
+		info_box.add_child(pill_title_row)
 		info_box.add_child(g._label(r_desc, 9, Color("94a3b8"), HORIZONTAL_ALIGNMENT_LEFT, true))
 		r_row.add_child(info_box)
 
@@ -1616,7 +1629,7 @@ func _astral_roots_section() -> Control:
 	var roots_grid := GridContainer.new()
 	roots_grid.columns = 5
 	roots_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	roots_grid.add_theme_constant_override("h_separation", 4)
+	roots_grid.add_theme_constant_override("h_separation", 3)
 	vbox.add_child(roots_grid)
 
 	var root_keys := ["metal", "wood", "water", "fire", "earth"]
@@ -1627,12 +1640,17 @@ func _astral_roots_section() -> Control:
 		var r_col: Color = root_cols[i]
 		var root_card := PanelContainer.new()
 		root_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		root_card.add_theme_stylebox_override("panel", g._panel(Color("09131a"), 8, r_col if r_lvl > 0 else Color("1e313b")))
+		var rc_style := g._panel(Color("09131a"), 8, r_col if r_lvl > 0 else Color("1e313b"))
+		rc_style.content_margin_left = 4
+		rc_style.content_margin_right = 4
+		rc_style.content_margin_top = 6
+		rc_style.content_margin_bottom = 6
+		root_card.add_theme_stylebox_override("panel", rc_style)
 		var rc_box := VBoxContainer.new()
 		rc_box.alignment = BoxContainer.ALIGNMENT_CENTER
 		rc_box.add_theme_constant_override("separation", 2)
 		root_card.add_child(rc_box)
-		var root_lbl := g._label(g.t("ui.astral_root_%s" % r_k), 8, r_col, HORIZONTAL_ALIGNMENT_CENTER, true)
+		var root_lbl := g._label(g.t("ui.astral_root_%s" % r_k), 9, r_col, HORIZONTAL_ALIGNMENT_CENTER, true)
 		root_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		rc_box.add_child(root_lbl)
 		rc_box.add_child(g._label("Lv.%d" % r_lvl, 10, Color("f3e8cf"), HORIZONTAL_ALIGNMENT_CENTER))
@@ -1772,15 +1790,26 @@ func _hero_spotlight_section() -> Control:
 		var h_btn := Button.new()
 		h_btn.name = "HeroQuickSwitchBtn_%s" % str(other_h.id)
 		h_btn.custom_minimum_size = Vector2(44, 44)
-		var btn_style := g._panel(Color("162d35") if not is_cur else g.GOLD, 8, g.GOLD if is_cur else Color("2a4e58"))
+		h_btn.clip_contents = true
+		var btn_style := g._panel(Color("162d35") if not is_cur else Color("2b2410"), 8, g.GOLD if is_cur else Color("2a4e58"))
+		if is_cur:
+			btn_style.border_width_left = 2; btn_style.border_width_right = 2
+			btn_style.border_width_top = 2; btn_style.border_width_bottom = 2
 		h_btn.add_theme_stylebox_override("normal", btn_style)
 		h_btn.add_theme_stylebox_override("hover", btn_style)
 		h_btn.add_theme_stylebox_override("pressed", btn_style)
-		var icon_str := "🦊"
-		if other_h.id == "stone_sentinel": icon_str = "🗿"
-		elif other_h.id == "shadow_stalker": icon_str = "🗡️"
-		elif other_h.id == "miasma_witch": icon_str = "🧪"
-		h_btn.text = icon_str
+		h_btn.text = ""
+		var hero_port_path := "res://assets/characters/hero_%s.png" % str(other_h.id)
+		var port_tr := TextureRect.new()
+		port_tr.name = "HeroQuickPortrait"
+		port_tr.texture = load(hero_port_path) if ResourceLoader.exists(hero_port_path) else g._get_character_texture(str(other_h.get("sprite", "fox")))
+		port_tr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		port_tr.offset_left = 4; port_tr.offset_top = 4
+		port_tr.offset_right = -4; port_tr.offset_bottom = -4
+		port_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		port_tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		port_tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h_btn.add_child(port_tr)
 		h_btn.tooltip_text = g.content.hero_name(other_h, g.lang)
 		var target_hero: Dictionary = other_h
 		g._bind_touch_guard(h_btn, func(): _request_hero_switch(target_hero))
@@ -2425,7 +2454,7 @@ func _daily_trial_section() -> Control:
 	var unlocked := int(g.profile.unlocked) >= 5
 	var bg_col := Color("1e1710") if unlocked else Color("141210")
 	var border_col := Color("ffb765") if unlocked else Color("2a3d42")
-	var dt_banner := "" if g.lang == "en" else "res://assets/banners/banner_daily_trial.png"
+	var dt_banner := "res://assets/banners/banner_daily_trial.png"
 	var frame := _split_card_frame(dt_banner, unlocked, bg_col, border_col, 130.0)
 	var panel: PanelContainer = frame.panel
 	var left: VBoxContainer = frame.left
@@ -2527,7 +2556,7 @@ func _weekly_challenge_section() -> Control:
 	var unlocked := int(g.profile.unlocked) >= 5
 	var bg_col := Color("141c10") if unlocked else Color("141210")
 	var border_col := Color("c8e065") if unlocked else Color("2a3d42")
-	var wc_banner := "" if g.lang == "en" else "res://assets/banners/banner_weekly_challenge.png"
+	var wc_banner := "res://assets/banners/banner_weekly_challenge.png"
 	var frame := _split_card_frame(wc_banner, unlocked, bg_col, border_col, 130.0)
 	var panel: PanelContainer = frame.panel
 	var left: VBoxContainer = frame.left
@@ -2598,7 +2627,7 @@ func _hero_archetypes_section() -> Control:
 		panel.add_child(pad)
 
 		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 10)
+		row.add_theme_constant_override("separation", 8)
 		pad.add_child(row)
 
 		var portrait := PanelContainer.new()
@@ -2627,24 +2656,23 @@ func _hero_archetypes_section() -> Control:
 
 		var name_str: String = g.content.hero_name(h, g.lang)
 		var name_row := HBoxContainer.new()
-		name_row.add_theme_constant_override("separation", 6)
+		name_row.add_theme_constant_override("separation", 4)
 		name_row.add_child(g._label(name_str + ("  ✓" if is_selected else ""), 13, g.JADE if is_selected else g.TEXT))
 		if h.id == "fox_spirit":
 			var rec_badge := PanelContainer.new()
 			rec_badge.name = "BeginnerRecBadge"
 			rec_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			rec_badge.add_theme_stylebox_override("panel", g._panel(Color("2d2208"), 6, Color("ffd700")))
-			var rec_pad := MarginContainer.new()
-			rec_pad.add_theme_constant_override("margin_left", 6)
-			rec_pad.add_theme_constant_override("margin_right", 6)
-			rec_pad.add_theme_constant_override("margin_top", 1)
-			rec_pad.add_theme_constant_override("margin_bottom", 1)
-			rec_pad.add_child(g._label(g.t("ui.hero_rec_badge"), 8, Color("ffd700"), HORIZONTAL_ALIGNMENT_CENTER))
-			rec_badge.add_child(rec_pad)
+			var rec_style := g._panel(Color("2d2208"), 6, Color("ffd700"))
+			rec_style.content_margin_left = 5
+			rec_style.content_margin_right = 5
+			rec_style.content_margin_top = 1
+			rec_style.content_margin_bottom = 1
+			rec_badge.add_theme_stylebox_override("panel", rec_style)
+			rec_badge.add_child(g._label(g.t("ui.hero_rec_badge"), 9, Color("ffd700"), HORIZONTAL_ALIGNMENT_CENTER))
 			name_row.add_child(rec_badge)
 		texts.add_child(name_row)
 		if h.id == "fox_spirit":
-			texts.add_child(g._label(g.t("ui.hero_rec_desc"), 8, Color("ffd8a8"), HORIZONTAL_ALIGNMENT_LEFT, true))
+			texts.add_child(g._label(g.t("ui.hero_rec_desc"), 9, Color("ffd8a8"), HORIZONTAL_ALIGNMENT_LEFT, true))
 		texts.add_child(g._label(g.content.hero_desc(h, g.lang), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 		# This hero's mechanics and deck are fully implemented; only a unique painted portrait
 		# is missing (the character atlas is a fixed 3x3 grid and all 9 cells are already
@@ -2652,7 +2680,7 @@ func _hero_archetypes_section() -> Control:
 		# Docs/GROWTH_ROADMAP.md's D3 note for what a real fix needs). Surfacing that honestly
 		# in the UI beats silently reusing another hero's face and hoping nobody notices.
 		if art_pending:
-			texts.add_child(g._label(g.t("ui.hero_art_pending"), 8, Color("ff9868")))
+			texts.add_child(g._label(g.t("ui.hero_art_pending"), 9, Color("ff9868")))
 
 		var hero_xp: int = int(g.profile.get("hero_masteries", {}).get(h.id, {}).get("xp", 0))
 		var hero_level: int = g.content.mastery_level_for_xp(hero_xp)
@@ -2661,7 +2689,7 @@ func _hero_archetypes_section() -> Control:
 		texts.add_child(g._label(mastery_line, 9, g.GOLD))
 		var perk: Dictionary = g.content.mastery_perk(h.id, hero_level)
 		if not perk.is_empty():
-			texts.add_child(g._label("%s · %s" % [g.content.ui(perk.nameKey, g.lang), g.content.ui(perk.descKey, g.lang)], 8, Color("9fd8c9"), HORIZONTAL_ALIGNMENT_LEFT, true))
+			texts.add_child(g._label("%s · %s" % [g.content.ui(perk.nameKey, g.lang), g.content.ui(perk.descKey, g.lang)], 9, Color("9fd8c9"), HORIZONTAL_ALIGNMENT_LEFT, true))
 
 		var target_hero_arch: Dictionary = h
 		var sel_btn := g._button("✓" if is_selected else g.t("ui.hero_class_select"), func():
@@ -3357,7 +3385,7 @@ func _season_pass_banner() -> Control:
 	progress_row.add_child(xp_lbl)
 	left.add_child(progress_row)
 
-	var bar := g._stat_bar(130.0, 10.0, xp_in_level, xp_req, g.GOLD, "", 8)
+	var bar := g._stat_bar(130.0, 10.0, xp_in_level, xp_req, g.GOLD, "", 9)
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.add_child(bar)
 
@@ -4877,10 +4905,10 @@ func _show_realm_breakthrough_ceremony(realm_idx: int) -> void:
 
 	var realm_name: String = g.t("ui.cultivation_realm_%d" % clampi(realm_idx, 0, 4))
 
-	var head_lbl := g._label("☯ 仙道登临 · 破境圆满 ☯" if g.lang == "zh-Hans" else "☯ Celestial Realm Breakthrough ☯", 13, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	var head_lbl := g._label(g.t("ui.breakthrough_header"), 13, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 	vbox.add_child(head_lbl)
 
-	var title_lbl := g._label("【 %s 】" % realm_name, 22, Color("38bdf8"), HORIZONTAL_ALIGNMENT_CENTER)
+	var title_lbl := g._label(g.tf("ui.breakthrough_realm_fmt", realm_name), 22, Color("38bdf8"), HORIZONTAL_ALIGNMENT_CENTER)
 	vbox.add_child(title_lbl)
 
 	var desc_box := PanelContainer.new()
@@ -4893,15 +4921,10 @@ func _show_realm_breakthrough_ceremony(realm_idx: int) -> void:
 	d_pad.add_child(d_vbox)
 
 	var perks: Array = [
-		"✦ 初始气血上限 +%d 点" % (realm_idx * 15),
-		"✦ 初始护盾加持 +%d 点" % (realm_idx * 5),
-		"✦ 战斗灵气流转速度全面提升",
-		"✦ 参悟高阶天地奥义卡牌概率提升"
-	] if g.lang == "zh-Hans" else [
-		"✦ Max Health +%d" % (realm_idx * 15),
-		"✦ Initial Shield +%d" % (realm_idx * 5),
-		"✦ Combat Qi flow efficiency boosted",
-		"✦ Higher chance for Celestial card offerings"
+		g.tf("ui.breakthrough_perk_hp", realm_idx * 15),
+		g.tf("ui.breakthrough_perk_shield", realm_idx * 5),
+		g.t("ui.breakthrough_perk_qi"),
+		g.t("ui.breakthrough_perk_cards")
 	]
 
 	for p_text in perks:
@@ -4918,7 +4941,7 @@ func _show_realm_breakthrough_ceremony(realm_idx: int) -> void:
 	var boon_choices: Array = candidate_keys.slice(0, 3)
 
 	if not boon_choices.is_empty():
-		vbox.add_child(g._label("☯ 抉择本命仙命 (颠覆战局法则) ☯" if g.lang == "zh-Hans" else "☯ Choose Destiny Boon (Rule Bending) ☯", 12, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER))
+		vbox.add_child(g._label(g.t("ui.breakthrough_boon_prompt"), 12, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER))
 		var boons_box := VBoxContainer.new()
 		boons_box.name = "DestinyBoonsChoiceBox"
 		boons_box.add_theme_constant_override("separation", 6)
@@ -4946,11 +4969,11 @@ func _show_realm_breakthrough_ceremony(realm_idx: int) -> void:
 			b_info.add_child(g._label(b_desc, 9, Color("94a3b8"), HORIZONTAL_ALIGNMENT_LEFT, true))
 			b_row.add_child(b_info)
 
-			var pick_btn := g._button("契定" if g.lang == "zh-Hans" else "Attune", func():
+			var pick_btn := g._button(g.t("ui.breakthrough_boon_attune"), func():
 				if not g.profile.get("destiny_boons", []).has(b_id):
 					g.profile.destiny_boons.append(b_id)
 					SpiritSave.write(g.profile)
-				g._toast(g.tf("ui.destiny_boon_chosen", b_name) if g.content.has_method("tf") else ("✦ 契定本命仙命: " + b_name), g.GOLD)
+				g._toast(g.tf("ui.destiny_boon_chosen", b_name), g.GOLD)
 				g._haptic("heavy")
 				modal.queue_free()
 			, Color("059669"), Vector2(64, 44))
@@ -4959,7 +4982,7 @@ func _show_realm_breakthrough_ceremony(realm_idx: int) -> void:
 
 			boons_box.add_child(b_card)
 
-	var confirm_btn := g._button("纳气归元" if g.lang == "zh-Hans" else "Absorb Qi", func():
+	var confirm_btn := g._button(g.t("ui.breakthrough_confirm"), func():
 		modal.queue_free()
 	, g.GOLD, Vector2(0, 44))
 	confirm_btn.name = "BreakthroughConfirmBtn"

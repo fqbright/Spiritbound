@@ -5899,6 +5899,104 @@ func _milestone_003_checks(game: Control) -> void:
 		game._camp_screen._close_meridian_modal()
 		await process_frame
 
+	section("== milestone 8 art, icon, banner & currency polish ==")
+	# 1. Camp hero quick-switcher renders painted portrait TextureRects (no raw emojis)
+	game.lang = "en"
+	game.profile.language = "en"
+	game.camp_tab = "character"
+	game.show_camp()
+	await process_frame
+	for h_id: String in ["fox_spirit", "stone_sentinel", "shadow_stalker", "miasma_witch"]:
+		var h_btn: Button = game.root.find_child("HeroQuickSwitchBtn_%s" % h_id, true, false) as Button
+		check(h_btn != null, "Camp hero quick-switcher button HeroQuickSwitchBtn_%s exists" % h_id)
+		if h_btn != null:
+			check(h_btn.text.is_empty(), "HeroQuickSwitchBtn_%s has no raw emoji text (got '%s')" % [h_id, h_btn.text])
+			var port_tr: TextureRect = h_btn.find_child("HeroQuickPortrait", true, false) as TextureRect
+			check(port_tr != null and port_tr.texture != null, "HeroQuickSwitchBtn_%s renders painted portrait TextureRect" % h_id)
+
+	# 2. Battle FamiliarCompanion & CombatPillBtn render painted icons (no 🦊/💊 text)
+	game.begin_battle(0)
+	await process_frame
+	var fam_btn: Button = game.root.find_child("FamiliarCompanion", true, false) as Button
+	check(fam_btn != null and fam_btn.text.is_empty(), "Battle FamiliarCompanion uses no raw emoji text")
+	if fam_btn != null:
+		var fam_icon: TextureRect = fam_btn.find_child("FamiliarIcon", true, false) as TextureRect
+		check(fam_icon != null and fam_icon.texture != null, "Battle FamiliarCompanion renders FamiliarIcon texture")
+	var pill_btn: Button = game.root.find_child("CombatPillBtn", true, false) as Button
+	check(pill_btn != null and pill_btn.text.is_empty(), "Battle CombatPillBtn uses no raw emoji text")
+	if pill_btn != null:
+		var pill_icon: TextureRect = pill_btn.find_child("PillPouchIcon", true, false) as TextureRect
+		check(pill_icon != null and pill_icon.texture != null, "Battle CombatPillBtn renders PillPouchIcon texture")
+
+	# 2b. Battle 5-card hand info_box clears the 11.4px ornate card_frame_*.png border
+	var info_boxes: Array = game.root.find_children("CardInfoBox", "PanelContainer", true, false)
+	check(info_boxes.size() >= 5, "Battle 5-card hand renders CardInfoBox on each hand card (found %d)" % info_boxes.size())
+	var margins_ok := true
+	for ib in info_boxes:
+		var sb := (ib as PanelContainer).get_theme_stylebox("panel")
+		if sb == null or sb.content_margin_left < 13.0 or sb.content_margin_right < 13.0:
+			margins_ok = false
+	check(margins_ok, "Battle hand CardInfoBox horizontal margins >= 13px to clear ornate card frame border")
+
+	# 2c. Boss phase-2 enrage cinematic wraps English quote cleanly inside 390px viewport
+	game._battle_screen._show_boss_enrage_cinematic(0)
+	await process_frame
+	var enrage_cutin: Node = game.overlay.get_node_or_null("BossEnrageCutin")
+	check(enrage_cutin != null, "BossEnrageCutin renders on overlay")
+	if enrage_cutin != null:
+		var q_lbl: Label = enrage_cutin.find_child("BossEnrageQuoteLabel", true, false) as Label
+		check(q_lbl != null, "BossEnrageCutin includes BossEnrageQuoteLabel")
+		if q_lbl != null:
+			check(q_lbl.autowrap_mode != TextServer.AUTOWRAP_OFF,
+				"BossEnrageQuoteLabel enables word wrapping for long English enrage quote")
+			check(q_lbl.position.x >= 8.0 and q_lbl.position.x + q_lbl.size.x <= float(game.MAP_WIDTH) - 8.0,
+				"BossEnrageQuoteLabel stays horizontally inset inside MAP_WIDTH (x=%.1f, w=%.1f)" % [q_lbl.position.x, q_lbl.size.x])
+			check(q_lbl.size.y >= 34.0,
+				"BossEnrageQuoteLabel has enough height for 2 wrapped lines (h=%.1f)" % q_lbl.size.y)
+		enrage_cutin.queue_free()
+		await process_frame
+
+	# 3. Daily Trial & Weekly Challenge banners load non-null textures in BOTH zh-Hans and en
+	game.profile.unlocked = 10
+	for b_lang: String in ["zh-Hans", "en"]:
+		game.lang = b_lang
+		game.profile.language = b_lang
+		game.camp_tab = "challenges"
+		game.show_challenges()
+		await process_frame
+		check(_find_texture_rect_ending_with(game.root, "banner_daily_trial.png"),
+			"Daily Trial banner loads non-null texture in %s" % b_lang)
+		check(_find_texture_rect_ending_with(game.root, "banner_weekly_challenge.png"),
+			"Weekly Challenge banner loads non-null texture in %s" % b_lang)
+
+	# 4. Seven-Day & Novice Journey cards render currency icons with zero ◆/✧/❖ glyphs
+	game.profile.seven_day_journey = {"unlocked_day": 1, "claimed": [], "progress": {}}
+	game.profile.novice_journey = {"claimed": []}
+	game.show_quests()
+	await process_frame
+	for sec_name: String in ["SevenDayJourneySection", "NoviceJourneySection"]:
+		var sec_node: Node = game.root.find_child(sec_name, true, false)
+		check(sec_node != null, "%s renders on Quests screen" % sec_name)
+		if sec_node != null:
+			check(_find_texture_rect_ending_with(sec_node, "hud_gold.png"), "%s renders hud_gold.png currency icon" % sec_name)
+			check(_find_texture_rect_ending_with(sec_node, "hud_jade.png"), "%s renders hud_jade.png currency icon" % sec_name)
+			var bad_glyph_found := false
+			for lbl in sec_node.find_children("", "Label", true, false):
+				var lt: String = (lbl as Label).text
+				if "◆" in lt or "✧" in lt or "❖" in lt:
+					bad_glyph_found = true
+			check(not bad_glyph_found, "%s contains no substitute ◆/✧/❖ currency glyphs" % sec_name)
+
+	# 5. Merchant Purge button uses currency icon instead of ◆50 text
+	game.show_event(1, "merchant")
+	await process_frame
+	check(_find_texture_rect_ending_with(game.root, "hud_gold.png"), "Merchant event Purge button renders hud_gold.png icon")
+	var merchant_bad_glyph := false
+	for btn_n in game.root.find_children("", "Button", true, false):
+		if "◆" in (btn_n as Button).text:
+			merchant_bad_glyph = true
+	check(not merchant_bad_glyph, "Merchant event screen has no ◆ substitute glyph on buttons")
+
 	game.lang = m4_saved_lang
 	game.profile = m4_saved_prof
 

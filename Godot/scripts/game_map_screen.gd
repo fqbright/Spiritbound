@@ -870,7 +870,7 @@ func _add_map_chapter(chapter: int) -> void:
 	# Chapter name floats over the painted art. Tapping opens Chapter Quick-Jump modal.
 	var plaque := Control.new()
 	plaque.name = "ChapterPlaque"
-	plaque.position = Vector2(g.MAP_WIDTH / 2.0 - 130.0, 126.0)
+	plaque.position = Vector2(g.MAP_WIDTH / 2.0 - 130.0, 114.0)
 	plaque.size = Vector2(260, 52)
 	plaque.mouse_filter = Control.MOUSE_FILTER_STOP if not locked else Control.MOUSE_FILTER_IGNORE
 	if not locked:
@@ -888,17 +888,17 @@ func _add_map_chapter(chapter: int) -> void:
 	plaque.add_child(plaque_stack)
 
 	var plaque_eyebrow := g._label(g.tf("ui.chapter_title", chapter + 1), 11, tint if not locked else g.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	plaque_eyebrow.add_theme_color_override("font_outline_color", Color(0.03, 0.06, 0.08, 0.95))
-	plaque_eyebrow.add_theme_constant_override("outline_size", 4)
-	plaque_eyebrow.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.95))
+	plaque_eyebrow.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.06, 1.0))
+	plaque_eyebrow.add_theme_constant_override("outline_size", 5)
+	plaque_eyebrow.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 1.0))
 	plaque_eyebrow.add_theme_constant_override("shadow_offset_y", 1)
 	plaque_stack.add_child(plaque_eyebrow)
 
 	var plaque_title_text := g.content.chapter_name(chapter, g.lang) + (" ▾" if not locked else "")
-	var plaque_name := g._label(plaque_title_text, 15, g.TEXT if not locked else g.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	plaque_name.add_theme_color_override("font_outline_color", Color(0.03, 0.06, 0.08, 0.95))
-	plaque_name.add_theme_constant_override("outline_size", 4)
-	plaque_name.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.95))
+	var plaque_name := g._label(plaque_title_text, 15, Color("fff8eb") if not locked else g.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	plaque_name.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.06, 1.0))
+	plaque_name.add_theme_constant_override("outline_size", 5)
+	plaque_name.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 1.0))
 	plaque_name.add_theme_constant_override("shadow_offset_y", 1)
 	plaque_stack.add_child(plaque_name)
 
@@ -1280,7 +1280,7 @@ func _add_stage_pin(index: int) -> void:
 		label_pad.add_child(label_stack)
 		label_stack.add_child(g._label("%d-%d" % [encounter.chapter, encounter.level], 13 if is_boss else 11, g.TEXT, HORIZONTAL_ALIGNMENT_CENTER))
 		if is_boss:
-			label_stack.add_child(g._label(g.t("ui.node_greatboss") if is_great else g.t("ui.node_boss"), 8, border_color, HORIZONTAL_ALIGNMENT_CENTER))
+			label_stack.add_child(g._label(g.t("ui.node_greatboss") if is_great else g.t("ui.node_boss"), 9, border_color, HORIZONTAL_ALIGNMENT_CENTER))
 		pin_stack.add_child(label_strip)
 
 	if is_current and not locked:
@@ -1373,17 +1373,17 @@ func _add_stage_pin(index: int) -> void:
 		var aff: Dictionary = affixes[index % affixes.size()]
 		var aff_badge := Panel.new()
 		aff_badge.name = "AffixBadge_%d" % index
-		aff_badge.custom_minimum_size = Vector2(46, 14)
+		aff_badge.custom_minimum_size = Vector2(52, 16)
 		aff_badge.size = aff_badge.custom_minimum_size
 		var has_branches: bool = branch_options.size() == 2
-		var y_aff_pos: float = badge_bottom_y - pin_size.y - (72.0 if has_branches else 14.0)
-		aff_badge.position = Vector2(point.x - 23.0, y_aff_pos)
+		var y_aff_pos: float = badge_bottom_y - pin_size.y - (74.0 if has_branches else 16.0)
+		aff_badge.position = Vector2(point.x - 26.0, y_aff_pos)
 		var aff_style := g._panel(Color("101d22", 0.92), 4, aff["col"])
 		aff_style.border_width_left = 1; aff_style.border_width_right = 1
 		aff_style.border_width_top = 1; aff_style.border_width_bottom = 1
 		aff_badge.add_theme_stylebox_override("panel", aff_style)
 		aff_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var a_lbl := g._label(aff["name_en"] if g.lang == "en" else aff["name"], 8, aff["col"], HORIZONTAL_ALIGNMENT_CENTER)
+		var a_lbl := g._label(aff["name_en"] if g.lang == "en" else aff["name"], 9, aff["col"], HORIZONTAL_ALIGNMENT_CENTER)
 		a_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		a_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		a_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1808,17 +1808,15 @@ func _show_branch_picker(index: int, options: Array[String]) -> void:
 	var existing: Node = g.overlay.get_node_or_null("BranchPicker")
 	if existing: existing.queue_free()
 
-	# Metadata for each option type.
+	# Metadata for each option type (labels/descriptions live in UI_TEXT).
 	var meta := {
-		"event":    {"icon": "📖", "name_zh": "奇遇事件", "name_en": "Story Event",    "desc_zh": "随机触发奇遇，获得意外收益或面对风险。", "desc_en": "A random story event — rewards or risks await."},
-		"merchant": {"icon": "🛒", "name_zh": "灵石商人", "name_en": "Merchant",        "desc_zh": "用金币购买卡牌、遗物或符文。",             "desc_en": "Spend gold on cards, relics, or runes."},
-		"elite":    {"icon": "⚔️", "name_zh": "精英战斗", "name_en": "Elite Battle",    "desc_zh": "更强大的敌人，但击败可得稀有奖励。",       "desc_en": "A tougher foe with rare rewards on victory."},
-		"battle":   {"icon": "🗡️", "name_zh": "普通战斗", "name_en": "Normal Battle",   "desc_zh": "与普通敌人战斗，稳中求进。",               "desc_en": "A standard fight — steady progress."},
-		"rest":     {"icon": "🔥", "name_zh": "篝火休憩", "name_en": "Campfire Rest",   "desc_zh": "点燃篝火，恢复 25 点生命值。",             "desc_en": "Rest at a campfire and restore 25 HP."},
-		"bonus":    {"icon": "🎴", "name_zh": "额外奖励", "name_en": "Bonus Draft",     "desc_zh": "跳过休憩，从三张牌中再挑选一张加入牌组。", "desc_en": "Skip rest — draft one extra card instead."},
+		"event":    {"icon": "📖", "name_key": "ui.branch_picker_event_name",    "desc_key": "ui.branch_picker_event_desc"},
+		"merchant": {"icon": "🛒", "name_key": "ui.branch_picker_merchant_name", "desc_key": "ui.branch_picker_merchant_desc"},
+		"elite":    {"icon": "⚔️", "name_key": "ui.branch_picker_elite_name",    "desc_key": "ui.branch_picker_elite_desc"},
+		"battle":   {"icon": "🗡️", "name_key": "ui.branch_picker_battle_name",   "desc_key": "ui.branch_picker_battle_desc"},
+		"rest":     {"icon": "🔥", "name_key": "ui.branch_picker_rest_name",     "desc_key": "ui.branch_picker_rest_desc"},
+		"bonus":    {"icon": "🎴", "name_key": "ui.branch_picker_bonus_name",    "desc_key": "ui.branch_picker_bonus_desc"},
 	}
-	var lang := str(g.profile.get("language", "zh-Hans"))
-	var is_zh := lang.begins_with("zh")
 
 	# Bring overlay to top so modal receives all touches ahead of underlying map
 	if g.root and g.overlay:
@@ -1846,14 +1844,14 @@ func _show_branch_picker(index: int, options: Array[String]) -> void:
 
 	# Title.
 	var title := Label.new()
-	title.text = "选择路径" if is_zh else "Choose Your Path"
+	title.text = g.t("ui.branch_picker_title")
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 20)
 	title.add_theme_color_override("font_color", g.GOLD)
 	col.add_child(title)
 
 	var sub := Label.new()
-	sub.text = "两条路只能走一条，一旦选择无法更改" if is_zh else "Choose once — you cannot change later"
+	sub.text = g.t("ui.branch_picker_sub")
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.add_theme_font_size_override("font_size", 12)
 	sub.add_theme_color_override("font_color", Color(0.7, 0.7, 0.7))
@@ -1866,7 +1864,7 @@ func _show_branch_picker(index: int, options: Array[String]) -> void:
 	col.add_child(row)
 
 	for opt in options:
-		var m: Dictionary = meta.get(opt, {"icon":"❓","name_zh":opt,"name_en":opt,"desc_zh":"","desc_en":""})
+		var m: Dictionary = meta.get(opt, {"icon":"❓","name_key":"","desc_key":""})
 		var card := Button.new()
 		card.custom_minimum_size = Vector2(154, 196)
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1899,7 +1897,8 @@ func _show_branch_picker(index: int, options: Array[String]) -> void:
 		vbox.add_child(icon_lbl)
 
 		var name_lbl := Label.new()
-		name_lbl.text = m["name_zh"] if is_zh else m["name_en"]
+		var n_key: String = str(m.get("name_key", ""))
+		name_lbl.text = g.t(n_key) if not n_key.is_empty() else opt
 		name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		name_lbl.add_theme_font_size_override("font_size", 15)
 		name_lbl.add_theme_color_override("font_color", g.GOLD)
@@ -1908,7 +1907,8 @@ func _show_branch_picker(index: int, options: Array[String]) -> void:
 		vbox.add_child(name_lbl)
 
 		var desc_lbl := Label.new()
-		desc_lbl.text = m["desc_zh"] if is_zh else m["desc_en"]
+		var d_key: String = str(m.get("desc_key", ""))
+		desc_lbl.text = g.t(d_key) if not d_key.is_empty() else ""
 		desc_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		desc_lbl.add_theme_font_size_override("font_size", 11)
 		desc_lbl.add_theme_color_override("font_color", Color(0.75, 0.85, 0.85))
@@ -1925,7 +1925,7 @@ func _show_branch_picker(index: int, options: Array[String]) -> void:
 			g.make_map_choice(index, chosen_kind)
 			if g.profile.get("relics", []).has("spiritCompass"):
 				g.profile.gold = int(g.profile.get("gold", 0)) + 15
-				g._toast("寻灵罗盘：获得 15 金币！" if is_zh else "Spirit Compass: +15 Gold!", g.GOLD)
+				g._toast(g.t("ui.branch_picker_compass_gold"), g.GOLD)
 			if backdrop.is_inside_tree(): backdrop.queue_free()
 			# Re-render the map pin so it shows the resolved kind immediately.
 			g.show_map()

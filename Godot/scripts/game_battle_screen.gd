@@ -572,6 +572,8 @@ func show_battle() -> void:
 		top_sub.add_child(trib_badge)
 	if top_sub.get_child_count() > 0:
 		page.add_child(top_sub)
+	else:
+		top_sub.free()
 	if g.combat != null and g.combat.state.turn == 1 and not g.combat.state.get("relic_resonances", []).is_empty() and not bool(g.combat.state.get("resonance_toast_shown", false)):
 		g.combat.state["resonance_toast_shown"] = true
 		var first_res_id: String = str(g.combat.state.relic_resonances[0])
@@ -1180,7 +1182,7 @@ func _enemy_view(index: int, depth_t := 0.0) -> Control:
 
 	var element: String = enemy.get("element", "")
 	if not element.is_empty():
-		var el_lbl := g._label(g.t("element.%s" % element), 8, Color("8de7e0") if element == "water" else Color("ff9a6d"), HORIZONTAL_ALIGNMENT_CENTER)
+		var el_lbl := g._label(g.t("element.%s" % element), 9, Color("8de7e0") if element == "water" else Color("ff9a6d"), HORIZONTAL_ALIGNMENT_CENTER)
 		el_lbl.position = Vector2(4, 4)
 		unit.add_child(el_lbl)
 
@@ -1209,7 +1211,7 @@ func _enemy_view(index: int, depth_t := 0.0) -> Control:
 	var enemy_display_name: String = name_prefix + g._enemy_name(enemy)
 	var name_fs: int = 10
 	if g.font_cjk:
-		while name_fs > 8 and g.font_cjk.get_string_size(enemy_display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, name_fs).x > u_width - 14.0:
+		while name_fs > 9 and g.font_cjk.get_string_size(enemy_display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, name_fs).x > u_width - 14.0:
 			name_fs -= 1
 	var name_lbl := g._label(enemy_display_name, name_fs, name_color, HORIZONTAL_ALIGNMENT_CENTER)
 	name_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
@@ -1234,11 +1236,11 @@ func _enemy_view(index: int, depth_t := 0.0) -> Control:
 		var is_enraged: bool = bool(enemy.get("is_enraged", false))
 		var rage_color: Color = Color("ef4444") if is_enraged else Color("f97316")
 		var rage_text: String = g.t("ui.boss_rage_max") if is_enraged else g.tf("ui.boss_rage_fmt", rage_cur)
-		var rage_bar := g._stat_bar(hp_bar_w, 10.0, rage_cur, 100, rage_color, rage_text, 8)
+		var rage_bar := g._stat_bar(hp_bar_w, 12.0, rage_cur, 100, rage_color, rage_text, 9)
 		rage_bar.name = "BossRageBar"
 		rage_bar.position = Vector2(6.0, next_y)
 		unit.add_child(rage_bar)
-		next_y += 12.0
+		next_y += 14.0
 
 	var badges := HFlowContainer.new()
 	badges.name = "EnemyBadges"
@@ -1298,7 +1300,7 @@ func _build_player_stage() -> Control:
 	fam_btn.name = "FamiliarCompanion"
 	var fam_qi: int = int(g.combat.state.get("familiar_qi", 0)) if (g.combat and g.combat.state) else 0
 	var can_fam_ult: bool = (fam_qi >= 100)
-	fam_btn.text = "🦊" if not can_fam_ult else "🦊⚡"
+	fam_btn.text = ""
 	fam_btn.tooltip_text = g.t("ui.familiar_ultimate_ready") if can_fam_ult else g.tf("ui.familiar_ult_charge_tooltip", fam_qi)
 	fam_btn.custom_minimum_size = Vector2(44.0, 44.0)
 	fam_btn.size = fam_btn.custom_minimum_size
@@ -1307,6 +1309,25 @@ func _build_player_stage() -> Control:
 	fam_btn.add_theme_stylebox_override("normal", fam_style)
 	fam_btn.add_theme_stylebox_override("hover", fam_style)
 	fam_btn.add_theme_stylebox_override("pressed", fam_style)
+	var fam_icon := TextureRect.new()
+	fam_icon.name = "FamiliarIcon"
+	fam_icon.texture = load("res://assets/icons/relic_foxCharm.png")
+	fam_icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	fam_icon.offset_left = 5.0; fam_icon.offset_top = 5.0
+	fam_icon.offset_right = -5.0; fam_icon.offset_bottom = -5.0
+	fam_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	fam_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	fam_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fam_btn.add_child(fam_icon)
+	if can_fam_ult:
+		var fam_ready := g._label("✦", 11, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+		fam_ready.name = "FamiliarReadyBadge"
+		fam_ready.position = Vector2(26.0, -2.0)
+		fam_ready.size = Vector2(18.0, 16.0)
+		fam_ready.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
+		fam_ready.add_theme_constant_override("outline_size", 2)
+		fam_ready.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fam_btn.add_child(fam_ready)
 	fam_btn.pressed.connect(func():
 		if g.combat and can_fam_ult:
 			var res: Dictionary = g.combat.activate_familiar_ultimate()
@@ -1341,7 +1362,7 @@ func _build_player_stage() -> Control:
 	# Slot 1: Primary Pill or Quick Open
 	var pill_btn := Button.new()
 	pill_btn.name = "CombatPillBtn"
-	pill_btn.text = "💊" if not pill_used else "💊✕"
+	pill_btn.text = ""
 	pill_btn.tooltip_text = g.t("ui.pill_quick_use")
 	pill_btn.custom_minimum_size = Vector2(44.0, 44.0)
 	pill_btn.size = pill_btn.custom_minimum_size
@@ -1351,6 +1372,26 @@ func _build_player_stage() -> Control:
 	pill_btn.add_theme_stylebox_override("pressed", p_style)
 	pill_btn.disabled = pill_used or available_pill_types.is_empty()
 	pill_btn.pressed.connect(_show_combat_pill_modal)
+	var pill_icon := TextureRect.new()
+	pill_icon.name = "PillPouchIcon"
+	pill_icon.texture = load("res://assets/icons/pouch.png")
+	pill_icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pill_icon.offset_left = 6.0; pill_icon.offset_top = 6.0
+	pill_icon.offset_right = -6.0; pill_icon.offset_bottom = -6.0
+	pill_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pill_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pill_icon.modulate = Color(0.5, 0.5, 0.5, 0.55) if pill_used else Color.WHITE
+	pill_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill_btn.add_child(pill_icon)
+	if pill_used:
+		var used_lbl := g._label("✕", 14, Color("fca5a5"), HORIZONTAL_ALIGNMENT_CENTER)
+		used_lbl.name = "PillUsedOverlay"
+		used_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		used_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		used_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
+		used_lbl.add_theme_constant_override("outline_size", 2)
+		used_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pill_btn.add_child(used_lbl)
 	if total_pills > 0:
 		var cnt_badge := g._label(str(total_pills), 9, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
 		cnt_badge.name = "PillCountBadge"
@@ -1734,7 +1775,7 @@ func _pile_chip(count: int, caption: String, number_color: Color, on_tap: Callab
 	stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	chip.add_child(stack)
 	stack.add_child(g._label(str(count), 15, number_color, HORIZONTAL_ALIGNMENT_CENTER))
-	stack.add_child(g._label(caption, 8, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
+	stack.add_child(g._label(caption, 9, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
 
 	if on_tap.is_valid():
 		var btn := Button.new()
@@ -1809,7 +1850,7 @@ func _add_hand(page: VBoxContainer) -> void:
 	var energy_lbl := g._label(str(int(g.combat.state.energy)), 18, Color("cdf1ff"), HORIZONTAL_ALIGNMENT_CENTER)
 	energy_lbl.name = "EnergyValueLabel"
 	orb_stack.add_child(energy_lbl)
-	orb_stack.add_child(g._label(g.t("ui.energy_label"), 8, Color("8fd9f2"), HORIZONTAL_ALIGNMENT_CENTER))
+	orb_stack.add_child(g._label(g.t("ui.energy_label"), 9, Color("8fd9f2"), HORIZONTAL_ALIGNMENT_CENTER))
 	status.add_child(orb)
 
 	# Phase 13: Hero Ultimate Qi Meter Button
@@ -2792,14 +2833,14 @@ func _card_view(instance: Dictionary, index: int, count: int) -> HandCard:
 	if is_foil:
 		var foil_badge := Panel.new()
 		foil_badge.name = "FoilBadge"
-		foil_badge.custom_minimum_size = Vector2(36, 14)
+		foil_badge.custom_minimum_size = Vector2(38, 16)
 		foil_badge.size = foil_badge.custom_minimum_size
-		foil_badge.position = Vector2(116.0 - 40.0, 2.0)
+		foil_badge.position = Vector2(116.0 - 42.0, 2.0)
 		var f_style := g._panel(Color("2d2206", 0.95), 4, Color("ffd700"))
 		f_style.border_width_left = 1; f_style.border_width_right = 1
 		f_style.border_width_top = 1; f_style.border_width_bottom = 1
 		foil_badge.add_theme_stylebox_override("panel", f_style)
-		var f_lbl := g._label(g.t("ui.foil_inscribed_tag"), 8, Color("ffd700"), HORIZONTAL_ALIGNMENT_CENTER)
+		var f_lbl := g._label(g.t("ui.foil_inscribed_tag"), 9, Color("ffd700"), HORIZONTAL_ALIGNMENT_CENTER)
 		f_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		foil_badge.add_child(f_lbl)
 		card_clip.add_child(foil_badge)
@@ -2807,15 +2848,15 @@ func _card_view(instance: Dictionary, index: int, count: int) -> HandCard:
 	if is_capstone:
 		var cap_badge := Panel.new()
 		cap_badge.name = "CapstoneBadge"
-		cap_badge.custom_minimum_size = Vector2(52, 14)
+		cap_badge.custom_minimum_size = Vector2(56, 16)
 		cap_badge.size = cap_badge.custom_minimum_size
-		cap_badge.position = Vector2((116.0 - 52.0) / 2.0, 2.0)
+		cap_badge.position = Vector2((116.0 - 56.0) / 2.0, 2.0)
 		var b_style := g._panel(Color("261a06", 0.95), 4, g.GOLD)
 		b_style.border_width_left = 1; b_style.border_width_right = 1
 		b_style.border_width_top = 1; b_style.border_width_bottom = 1
 		cap_badge.add_theme_stylebox_override("panel", b_style)
 		cap_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var b_lbl := g._label("✦ CORE ✦" if g.lang == "en" else "✦ 核心 ✦", 8, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+		var b_lbl := g._label("✦ CORE ✦" if g.lang == "en" else "✦ 核心 ✦", 9, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 		b_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		b_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		b_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2825,10 +2866,10 @@ func _card_view(instance: Dictionary, index: int, count: int) -> HandCard:
 	if has_synergy:
 		var combo_badge := Panel.new()
 		combo_badge.name = "ComboBadge"
-		combo_badge.custom_minimum_size = Vector2(54, 14)
+		combo_badge.custom_minimum_size = Vector2(58, 16)
 		combo_badge.size = combo_badge.custom_minimum_size
-		var y_pos: float = 18.0 if is_capstone else 2.0
-		combo_badge.position = Vector2((116.0 - 54.0) / 2.0, y_pos)
+		var y_pos: float = 20.0 if is_capstone else 2.0
+		combo_badge.position = Vector2((116.0 - 58.0) / 2.0, y_pos)
 		var combo_style := g._panel(Color("082422", 0.95), 4, Color("5ffbe2"))
 		combo_style.border_width_left = 1; combo_style.border_width_right = 1
 		combo_style.border_width_top = 1; combo_style.border_width_bottom = 1
@@ -2844,7 +2885,7 @@ func _card_view(instance: Dictionary, index: int, count: int) -> HandCard:
 			if (p_n == "wood" and c_n == "fire") or (p_n == "fire" and c_n == "earth") or (p_n == "earth" and c_n == "metal") or (p_n == "metal" and c_n == "water") or (p_n == "water" and c_n == "wood"):
 				badge_txt = "☯ 相生" if g.lang != "en" else "☯ RESONANCE"
 
-		var c_lbl := g._label(badge_txt, 8, Color("5ffbe2"), HORIZONTAL_ALIGNMENT_CENTER)
+		var c_lbl := g._label(badge_txt, 9, Color("5ffbe2"), HORIZONTAL_ALIGNMENT_CENTER)
 		c_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		c_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		c_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2855,18 +2896,18 @@ func _card_view(instance: Dictionary, index: int, count: int) -> HandCard:
 	if mastery_plays >= 20:
 		var m_badge := Panel.new()
 		m_badge.name = "MasteryBadge"
-		m_badge.custom_minimum_size = Vector2(56, 14)
+		m_badge.custom_minimum_size = Vector2(60, 16)
 		m_badge.size = m_badge.custom_minimum_size
 		var y_pos: float = 2.0
-		if is_capstone and has_synergy: y_pos = 34.0
-		elif is_capstone or has_synergy: y_pos = 18.0
-		m_badge.position = Vector2((116.0 - 56.0) / 2.0, y_pos)
+		if is_capstone and has_synergy: y_pos = 38.0
+		elif is_capstone or has_synergy: y_pos = 20.0
+		m_badge.position = Vector2((116.0 - 60.0) / 2.0, y_pos)
 		var m_style := g._panel(Color("23122c", 0.95), 4, Color("e879f9"))
 		m_style.border_width_left = 1; m_style.border_width_right = 1
 		m_style.border_width_top = 1; m_style.border_width_bottom = 1
 		m_badge.add_theme_stylebox_override("panel", m_style)
 		m_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var m_lbl := g._label(g.t("ui.card_mastery_badge"), 8, Color("f5d0fe"), HORIZONTAL_ALIGNMENT_CENTER)
+		var m_lbl := g._label(g.t("ui.card_mastery_badge"), 9, Color("f5d0fe"), HORIZONTAL_ALIGNMENT_CENTER)
 		m_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		m_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		m_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2886,10 +2927,11 @@ func _card_view(instance: Dictionary, index: int, count: int) -> HandCard:
 	card_clip.add_child(art_vignette)
 
 	var info_box := PanelContainer.new()
+	info_box.name = "CardInfoBox"
 	info_box.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	info_box.anchor_left = 0.0
 	info_box.anchor_right = 1.0
-	info_box.anchor_top = 0.58
+	info_box.anchor_top = 0.54
 	info_box.anchor_bottom = 1.0
 	info_box.offset_left = 0
 	info_box.offset_right = 0
@@ -2900,8 +2942,9 @@ func _card_view(instance: Dictionary, index: int, count: int) -> HandCard:
 	info_style.bg_color = Color(0.04, 0.08, 0.11, 0.78)
 	info_style.corner_radius_top_left = 6; info_style.corner_radius_top_right = 6
 	info_style.border_width_top = 2; info_style.border_color = border_col
-	# ~8% of the card width, clearing the slender border g.overlay added below
-	info_style.content_margin_left = 10; info_style.content_margin_right = 10
+	# Clear the ornate card_frame_*.png border (~11.4 px on each side at 116 px card width)
+	# so left-aligned 5-card hand titles/kind labels never clip underneath the gold filigree.
+	info_style.content_margin_left = 14; info_style.content_margin_right = 14
 	info_style.content_margin_top = 2; info_style.content_margin_bottom = 2
 	info_box.add_theme_stylebox_override("panel", info_style)
 	card_clip.add_child(info_box)
@@ -2916,23 +2959,27 @@ func _card_view(instance: Dictionary, index: int, count: int) -> HandCard:
 
 	var info_stack := VBoxContainer.new()
 	info_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	info_stack.add_theme_constant_override("separation", 1)
+	info_stack.add_theme_constant_override("separation", 0)
 	info_box.add_child(info_stack)
 
+	# In a 5+ card fan, every card except the rightmost has its right half covered by the next
+	# card; left-aligning the title/kind keeps card names clearly legible in the exposed left strip.
+	var title_align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT if (count >= 5 and index < count - 1) else HORIZONTAL_ALIGNMENT_CENTER
+
 	var name_text: String = g.content.text(card.nameKey, g.lang) + (" +%d" % up_lvl if up_lvl > 0 else "")
-	var name_lbl := g._label(name_text, 10, Color("fff8eb"), HORIZONTAL_ALIGNMENT_CENTER)
+	var name_lbl := g._label(name_text, 10, Color("fff8eb"), title_align)
 	name_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
 	name_lbl.add_theme_constant_override("outline_size", 2)
 	name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info_stack.add_child(name_lbl)
 
-	var kind_lbl := g._label(g._kind_element_line(card), 7, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+	var kind_lbl := g._label(g._kind_element_line(card), 9, g.GOLD, title_align)
 	kind_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	kind_lbl.add_theme_constant_override("outline_size", 2)
 	kind_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info_stack.add_child(kind_lbl)
 
-	var desc_lbl := g._label(g._card_description(card), 8, Color("e4ede8"), HORIZONTAL_ALIGNMENT_CENTER, true)
+	var desc_lbl := g._label(g._card_description(card), 9, Color("e4ede8"), HORIZONTAL_ALIGNMENT_CENTER, true)
 	desc_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	desc_lbl.add_theme_constant_override("outline_size", 2)
 	desc_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3453,9 +3500,9 @@ func _pile_card_tile(card: Dictionary) -> Control:
 	info_box.add_child(stack)
 
 	stack.add_child(g._label(g.content.text(card.nameKey, g.lang) + (" +%d" % up_lvl if up_lvl > 0 else ""), 12, g.TEXT, HORIZONTAL_ALIGNMENT_CENTER))
-	stack.add_child(g._label(g._kind_element_line(card), 8, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER))
+	stack.add_child(g._label(g._kind_element_line(card), 9, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER))
 
-	var desc := g._label(g._card_description(card), 8, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER, true)
+	var desc := g._label(g._card_description(card), 9, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER, true)
 	desc.custom_minimum_size.y = 48
 	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	stack.add_child(desc)
@@ -3571,7 +3618,7 @@ func _spawn_touch_ripple(pos: Vector2) -> void:
 	tw.tween_method(func(a: float): alpha[0] = a; rip.queue_redraw(), 0.8, 0.0, 0.35)
 	tw.chain().tween_callback(rip.queue_free)
 
-func _show_boss_enrage_cinematic(enemy_idx: int = 0) -> void:
+func _show_boss_enrage_cinematic(enemy_idx: int = 0, quote_text: String = "") -> void:
 	if g.overlay == null: return
 	var cutin := Control.new()
 	cutin.name = "BossEnrageCutin"
@@ -3586,22 +3633,25 @@ func _show_boss_enrage_cinematic(enemy_idx: int = 0) -> void:
 	cutin.add_child(dim)
 
 	var slash_bar := Panel.new()
-	slash_bar.custom_minimum_size = Vector2(g.MAP_WIDTH, 84)
+	slash_bar.custom_minimum_size = Vector2(g.MAP_WIDTH, 96)
 	slash_bar.size = slash_bar.custom_minimum_size
-	slash_bar.position = Vector2(0, 360)
+	slash_bar.position = Vector2(0, 356)
 	var s_style := g._panel(Color(0.25, 0.04, 0.04, 0.95), 0, Color("ff2222"))
 	s_style.border_width_top = 3; s_style.border_width_bottom = 3
 	slash_bar.add_theme_stylebox_override("panel", s_style)
 	cutin.add_child(slash_bar)
 
 	var title_lbl := g._label(g.t("ui.boss_phase_2_banner"), 22, Color("ffd700"), HORIZONTAL_ALIGNMENT_CENTER)
-	title_lbl.position = Vector2(0, 372)
-	title_lbl.size = Vector2(g.MAP_WIDTH, 36)
+	title_lbl.position = Vector2(16, 366)
+	title_lbl.size = Vector2(g.MAP_WIDTH - 32, 34)
 	cutin.add_child(title_lbl)
 
-	var sub_lbl := g._label("⚡ BOSS ENRAGE AWAKENING ⚡", 12, Color("ff8a8a"), HORIZONTAL_ALIGNMENT_CENTER)
-	sub_lbl.position = Vector2(0, 408)
-	sub_lbl.size = Vector2(g.MAP_WIDTH, 24)
+	var sub_text: String = quote_text if not quote_text.is_empty() else g.t("ui.boss_phase2_enrage_quote")
+	var sub_lbl := g._label(sub_text, 11, Color("ff8a8a"), HORIZONTAL_ALIGNMENT_CENTER, true)
+	sub_lbl.name = "BossEnrageQuoteLabel"
+	sub_lbl.position = Vector2(16, 402)
+	sub_lbl.size = Vector2(g.MAP_WIDTH - 32, 42)
+	sub_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	cutin.add_child(sub_lbl)
 
 	var box: Control = null
@@ -5203,7 +5253,8 @@ func _combat_event(kind: String, payload: Dictionary) -> void:
 		_shake_screen(18.0, 0.6)
 		g.play_sfx("attack_heavy")
 		g._haptic("crit")
-		_show_boss_enrage_cinematic(0)
+		var quote_key: String = str(payload.get("enrage_quote_key", "ui.boss_phase2_enrage_quote"))
+		_show_boss_enrage_cinematic(0, g.t(quote_key))
 		_spawn_enemy_floating_text(0, g.t("ui.combat_boss_phase_banner"), Color("ef4444"), 32, true)
 
 	elif kind == "boss_weakpoint_broken":
