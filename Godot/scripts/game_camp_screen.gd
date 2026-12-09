@@ -147,30 +147,26 @@ func _build_compendium_cards(list: VBoxContainer) -> void:
 	# way to ever complete it.
 	for card in g.content.cards.filter(func(c): return c.get("rarity", "") != "Curse"):
 		var discovered := g._card_discovered(card.id)
-		var badge: Control = _compendium_locked_badge()
-		if discovered: badge = g._card_art_panel(card.id, Vector2(44, 60))
+		var badge: Control = g._card_art_panel(card.id, Vector2(44, 60)) if discovered else _compendium_locked_badge()
 		var detail := "%s · %s" % [g.t("kind.%s" % card.get("kind", "Skill")), g._card_description(card)]
 		list.add_child(_compendium_row(badge, g.content.text(card.nameKey, g.lang), detail, discovered, g._card_color(card)))
 
 func _build_compendium_equipment(list: VBoxContainer) -> void:
 	for item in SpiritContent.EQUIPMENT:
 		var discovered := g._equip_discovered(item.id)
-		var badge: Control = _compendium_locked_badge()
-		if discovered: badge = g._equip_icon_badge(item, g.GOLD, 46)
+		var badge: Control = g._equip_icon_badge(item, g.GOLD, 46) if discovered else _compendium_locked_badge()
 		list.add_child(_compendium_row(badge, g._equip_name(item), g._equip_detail(item), discovered, g.GOLD))
 
 func _build_compendium_runes(list: VBoxContainer) -> void:
 	for rune in SpiritContent.RUNES:
 		var discovered := g._rune_discovered(rune.id)
-		var badge: Control = _compendium_locked_badge()
-		if discovered: badge = g._rune_icon_badge(rune, Color(rune.color), 46)
+		var badge: Control = g._rune_icon_badge(rune, Color(rune.color), 46) if discovered else _compendium_locked_badge()
 		list.add_child(_compendium_row(badge, g._rune_name(rune), g._rune_detail(rune), discovered, Color(rune.color)))
 
 func _build_compendium_relics(list: VBoxContainer) -> void:
 	for relic in SpiritContent.RELICS:
 		var discovered := g._relic_discovered(relic.id)
-		var badge: Control = _compendium_locked_badge()
-		if discovered: badge = g._relic_icon_badge(relic, Color(relic.color), 46)
+		var badge: Control = g._relic_icon_badge(relic, Color(relic.color), 46) if discovered else _compendium_locked_badge()
 		list.add_child(_compendium_row(badge, g._relic_name(relic), g._relic_detail(relic), discovered, Color(relic.color)))
 	list.add_child(g._spacer(8))
 	list.add_child(g._label(g.t("ui.relic_resonance_codex"), 13, g.GOLD, HORIZONTAL_ALIGNMENT_LEFT))
@@ -704,9 +700,14 @@ func _build_compendium_codex(list: VBoxContainer) -> void:
 				st_name = g.t("tutorial.daily_trial.title")
 			else:
 				st_name = g.content.stage_name(stage_idx, g.lang) if (stage_idx >= 0 and stage_idx < g.content.encounters.size()) else ("Stage %d" % (stage_idx + 1))
-			var r_title := g._label("👑 " + st_name, 12, g.GOLD)
+			var r_title_row := HBoxContainer.new()
+			r_title_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			r_title_row.add_theme_constant_override("separation", 5)
+			r_title_row.add_child(g._inline_icon("res://assets/icons/crown.png", 14.0))
+			var r_title := g._label(st_name, 12, g.GOLD)
 			r_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			r_head.add_child(r_title)
+			r_title_row.add_child(r_title)
+			r_head.add_child(r_title_row)
 
 			var rec_hero_id: String = str(rec.get("hero", "fox_spirit"))
 			var rec_hero_data: Dictionary = {}
@@ -870,8 +871,8 @@ func _account_panel() -> Control:
 
 	var created: int = int(account.get("created_at", 0))
 	var created_text := Time.get_datetime_string_from_unix_time(created).split("T")[0] if created > 0 else "—"
-	stack.add_child(g._label(g.tf("ui.account_created", created_text), 9, g.MUTED))
-	stack.add_child(g._label("%s · %s" % [g.t("ui.account_id"), str(account.get("id", "—")).substr(0, 13)], 9, g.MUTED))
+	stack.add_child(g._label(g.tf("ui.account_created", created_text), 10, g.MUTED))
+	stack.add_child(g._label("%s · %s" % [g.t("ui.account_id"), str(account.get("id", "—")).substr(0, 13)], 10, g.MUTED))
 
 	if is_linked:
 		var cloud := g._button(g.t("ui.auth_cloud_sync_now"), func():
@@ -879,7 +880,7 @@ func _account_panel() -> Control:
 		, Color("1a3d34"), Vector2(0, 44))
 		cloud.name = "CampCloudSyncBtn"
 		stack.add_child(cloud)
-		stack.add_child(g._label(g.t("ui.auth_cloud_synced"), 9, g.JADE, HORIZONTAL_ALIGNMENT_LEFT, true))
+		stack.add_child(g._label(g.t("ui.auth_cloud_synced"), 10, g.JADE, HORIZONTAL_ALIGNMENT_LEFT, true))
 	else:
 		var cloud := g._button(g.t("ui.settings_account"), func():
 			g.show_settings()
@@ -890,7 +891,7 @@ func _account_panel() -> Control:
 		# line explaining what linking an account even does was the least readable text on the
 		# screen, and it also spilled 9px below the panel because 8pt wrapping to two lines needs
 		# more height than the row gave it. MUTED at 9pt clears AA and fits.
-		stack.add_child(g._label(g.t("ui.settings_account_desc"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+		stack.add_child(g._label(g.t("ui.settings_account_desc"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	return panel
 
 func show_quests() -> void:
@@ -1289,7 +1290,11 @@ func _prestige_titles_section() -> Control:
 	tag_style.content_margin_left = 6; tag_style.content_margin_right = 6
 	tag_style.content_margin_top = 2; tag_style.content_margin_bottom = 2
 	cur_tag.add_theme_stylebox_override("panel", tag_style)
-	cur_tag.add_child(g._label("👑 " + cur_title_str, 10, g.GOLD))
+	var cur_tag_row := HBoxContainer.new()
+	cur_tag_row.add_theme_constant_override("separation", 4)
+	cur_tag_row.add_child(g._inline_icon("res://assets/icons/crown.png", 13.0))
+	cur_tag_row.add_child(g._label(cur_title_str, 10, g.GOLD))
+	cur_tag.add_child(cur_tag_row)
 	head.add_child(cur_tag)
 	vbox.add_child(head)
 
@@ -1368,11 +1373,15 @@ func _sanctuary_garden_section() -> Control:
 
 	var head := HBoxContainer.new()
 	head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var head_title := g._label("🌿 " + g.t("ui.sanctuary_garden_title"), 13, Color("a7f3d0"))
+	var head_title := g._label(g.t("ui.sanctuary_garden_title"), 13, Color("a7f3d0"))
 	head_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(head_title)
 	var dust_val: int = int(g.profile.get("spirit_dust", 0))
-	head.add_child(g._label("✨ %s: %d" % [g.t("ui.card_dust"), dust_val], 10, g.GOLD))
+	var dust_row := HBoxContainer.new()
+	dust_row.add_theme_constant_override("separation", 4)
+	dust_row.add_child(g._inline_icon("res://assets/icons/hud_dust.png", 14.0))
+	dust_row.add_child(g._label("%s: %d" % [g.t("ui.card_dust"), dust_val], 10, g.GOLD))
+	head.add_child(dust_row)
 	vbox.add_child(head)
 
 	var fam_stg: int = clampi(int(g.profile.get("familiar_stage", 0)), 0, 3)
@@ -1393,7 +1402,7 @@ func _sanctuary_garden_section() -> Control:
 		stg_info.add_child(g._label(g.t("ui.familiar_max_stage"), 9, Color("ffd700")))
 	vbox.add_child(stg_info)
 
-	var perk_lbl := g._label(perk_desc, 9, Color("93c5fd"), HORIZONTAL_ALIGNMENT_LEFT, true)
+	var perk_lbl := g._label(perk_desc, 10, Color("93c5fd"), HORIZONTAL_ALIGNMENT_LEFT, true)
 	perk_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	perk_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vbox.add_child(perk_lbl)
@@ -1533,9 +1542,11 @@ func _herb_garden_and_cauldron_section() -> Control:
 	panel.add_child(vbox)
 
 	var head := HBoxContainer.new()
-	head.add_child(g._label("🌿 " + g.t("ui.herb_garden_title"), 13, Color("6ee7b7")))
+	head.add_theme_constant_override("separation", 6)
+	head.add_child(g._inline_icon("res://assets/icons/ancientSeed.png", 16.0))
+	head.add_child(g._label(g.t("ui.herb_garden_title"), 13, Color("6ee7b7")))
 	vbox.add_child(head)
-	vbox.add_child(g._label(g.t("ui.herb_garden_sub"), 9, Color("94a3b8"), HORIZONTAL_ALIGNMENT_LEFT, true))
+	vbox.add_child(g._label(g.t("ui.herb_garden_sub"), 10, Color("94a3b8"), HORIZONTAL_ALIGNMENT_LEFT, true))
 
 	var herbs: Dictionary = g.profile.get("herb_garden", {})
 	var herb_row := HBoxContainer.new()
@@ -1545,14 +1556,18 @@ func _herb_garden_and_cauldron_section() -> Control:
 	var s_grass: int = int(herbs.get("sun_grass", 0))
 	var f_flower: int = int(herbs.get("frost_flower", 0))
 
-	herb_row.add_child(g._label("🍄 %s: %d" % [g.t("ui.herb_purple_lingzhi"), p_lingzhi], 10, Color("c084fc")))
-	herb_row.add_child(g._label("🌾 %s: %d" % [g.t("ui.herb_sun_grass"), s_grass], 10, Color("facc15")))
-	herb_row.add_child(g._label("❄️ %s: %d" % [g.t("ui.herb_frost_flower"), f_flower], 10, Color("67e8f9")))
+	herb_row.add_child(g._label("%s: %d" % [g.t("ui.herb_purple_lingzhi"), p_lingzhi], 10, Color("c084fc")))
+	herb_row.add_child(g._label("%s: %d" % [g.t("ui.herb_sun_grass"), s_grass], 10, Color("facc15")))
+	herb_row.add_child(g._label("%s: %d" % [g.t("ui.herb_frost_flower"), f_flower], 10, Color("67e8f9")))
 	vbox.add_child(herb_row)
 
 	var on_harvest := func():
 		var harvested: Dictionary = SpiritSave.harvest_herbs(g.profile)
-		var h_str: String = "🍄+%d 🌾+%d ❄️+%d" % [int(harvested.get("purple_lingzhi", 0)), int(harvested.get("sun_grass", 0)), int(harvested.get("frost_flower", 0))]
+		var h_str: String = "%s+%d · %s+%d · %s+%d" % [
+			g.t("ui.herb_purple_lingzhi"), int(harvested.get("purple_lingzhi", 0)),
+			g.t("ui.herb_sun_grass"), int(harvested.get("sun_grass", 0)),
+			g.t("ui.herb_frost_flower"), int(harvested.get("frost_flower", 0)),
+		]
 		g._toast("✦ " + g.t("ui.harvest_btn") + " " + h_str, g.JADE)
 		show_camp()
 
@@ -1590,7 +1605,7 @@ func _herb_garden_and_cauldron_section() -> Control:
 		pill_title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		pill_title_row.add_child(pill_title_lbl)
 		info_box.add_child(pill_title_row)
-		info_box.add_child(g._label(r_desc, 9, Color("94a3b8"), HORIZONTAL_ALIGNMENT_LEFT, true))
+		info_box.add_child(g._label(r_desc, 10, Color("94a3b8"), HORIZONTAL_ALIGNMENT_LEFT, true))
 		r_row.add_child(info_box)
 
 		var craft_btn := g._button(g.t("ui.craft_pill_btn"), func():
@@ -1621,7 +1636,9 @@ func _astral_roots_section() -> Control:
 	panel.add_child(vbox)
 
 	var head := HBoxContainer.new()
-	head.add_child(g._label("🌌 " + g.t("ui.astral_roots_title"), 13, Color("bae6fd")))
+	head.add_theme_constant_override("separation", 6)
+	head.add_child(g._inline_icon("res://assets/icons/star.png", 15.0))
+	head.add_child(g._label(g.t("ui.astral_roots_title"), 13, Color("bae6fd")))
 	var sparks: int = int(g.profile.get("astral_sparks", 0))
 	head.add_child(g._label(g.tf("ui.astral_sparks_label", sparks), 10, g.GOLD))
 	vbox.add_child(head)
@@ -2154,7 +2171,7 @@ func _relics_section() -> Control:
 		texts.add_theme_constant_override("separation", 1)
 		relic_row.add_child(texts)
 		texts.add_child(g._label(g._relic_name(relic), 12, g.TEXT))
-		texts.add_child(g._label(g._relic_detail(relic), 9, color, HORIZONTAL_ALIGNMENT_LEFT, true))
+		texts.add_child(g._label(g._relic_detail(relic), 10, color, HORIZONTAL_ALIGNMENT_LEFT, true))
 	var active_resonances: Array[Dictionary] = g.content.active_relic_resonances(g.profile.relics)
 	if not active_resonances.is_empty():
 		section.add_child(g._spacer(4))
@@ -2190,7 +2207,7 @@ func _relics_section() -> Control:
 			res_row.add_child(res_texts)
 
 			res_texts.add_child(g._label(g._relic_resonance_name(res) + "  ✦", 12, g.GOLD))
-			res_texts.add_child(g._label(g._relic_resonance_detail(res), 9, res_color, HORIZONTAL_ALIGNMENT_LEFT, true))
+			res_texts.add_child(g._label(g._relic_resonance_detail(res), 10, res_color, HORIZONTAL_ALIGNMENT_LEFT, true))
 	return section
 
 func _compendium_section() -> Control:
@@ -2340,7 +2357,7 @@ func _phantom_arena_section() -> Control:
 	var left: VBoxContainer = frame.left
 
 	left.add_child(g._label(g.t("ui.phantom_arena_title"), 15, g.JADE, HORIZONTAL_ALIGNMENT_LEFT))
-	left.add_child(g._label(g.t("ui.phantom_arena_sub"), 9, Color("bde8df"), HORIZONTAL_ALIGNMENT_LEFT, true))
+	left.add_child(g._label(g.t("ui.phantom_arena_sub"), 10, Color("bde8df"), HORIZONTAL_ALIGNMENT_LEFT, true))
 
 	var stats := HBoxContainer.new()
 	stats.alignment = BoxContainer.ALIGNMENT_BEGIN
@@ -2417,9 +2434,9 @@ func _world_event_section() -> Control:
 	var left: VBoxContainer = frame.left
 
 	left.add_child(g._label(g.content.ui(str(ev.get("nameKey", "")), g.lang), 15, ev_color, HORIZONTAL_ALIGNMENT_LEFT))
-	left.add_child(g._label(g.t("ui.world_event_sub"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
-	left.add_child(g._label(g.content.ui(str(ev.get("descKey", "")), g.lang), 9, Color("d8c8ff"), HORIZONTAL_ALIGNMENT_LEFT, true))
-	left.add_child(g._label(g.tf("ui.world_event_badges_fmt", badges.size()), 9, Color("ff6b9d")))
+	left.add_child(g._label(g.t("ui.world_event_sub"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	left.add_child(g._label(g.content.ui(str(ev.get("descKey", "")), g.lang), 10, Color("d8c8ff"), HORIZONTAL_ALIGNMENT_LEFT, true))
+	left.add_child(g._label(g.tf("ui.world_event_badges_fmt", badges.size()), 10, Color("ff6b9d")))
 
 	var enter_btn := g._button(g.t("ui.world_event_enter"), begin_world_event_battle, ev_color.darkened(0.5), Vector2(140, 44))
 	enter_btn.name = "WorldEventEnterBtn"
@@ -2473,7 +2490,7 @@ func _daily_trial_section() -> Control:
 	var tag_names: Array = []
 	for tag in tags: tag_names.append(g.content.ui(tag.nameKey, g.lang))
 	var sep: String = ", " if g.lang == "en" else "、"
-	left.add_child(g._label("%s: %s" % [g.t("ui.daily_trial_modifiers_title"), sep.join(tag_names)], 9, Color("ffd8a8"), HORIZONTAL_ALIGNMENT_LEFT, true))
+	left.add_child(g._label("%s: %s" % [g.t("ui.daily_trial_modifiers_title"), sep.join(tag_names)], 10, Color("ffd8a8"), HORIZONTAL_ALIGNMENT_LEFT, true))
 
 	var stage_num: int = int(g.profile.daily_trial_record.stage)
 	var stats := HBoxContainer.new()
@@ -2513,7 +2530,8 @@ func _daily_trial_trend_chart() -> Control:
 	var box := VBoxContainer.new()
 	box.name = "DailyTrialTrendChart"
 	box.add_theme_constant_override("separation", 4)
-	var title_lbl := g._label(g.t("ui.daily_trial_trend_title"), 9, Color("d8e6ea"), HORIZONTAL_ALIGNMENT_CENTER)
+	var title_lbl := g._label(g.t("ui.daily_trial_trend_title"), 10, Color("d8e6ea"), HORIZONTAL_ALIGNMENT_LEFT)
+	title_lbl.name = "DailyTrialTrendTitle"
 	title_lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.75))
 	title_lbl.add_theme_constant_override("shadow_offset_x", 1)
 	title_lbl.add_theme_constant_override("shadow_offset_y", 1)
@@ -2521,7 +2539,8 @@ func _daily_trial_trend_chart() -> Control:
 
 	var history: Array = g.profile.daily_trial_record.get("history", [])
 	if history.is_empty():
-		var empty_lbl := g._label(g.t("ui.daily_trial_trend_empty"), 9, Color("d8e6ea"), HORIZONTAL_ALIGNMENT_CENTER, true)
+		var empty_lbl := g._label(g.t("ui.daily_trial_trend_empty"), 10, Color("d8e6ea"), HORIZONTAL_ALIGNMENT_LEFT, true)
+		empty_lbl.name = "DailyTrialTrendEmpty"
 		empty_lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.75))
 		empty_lbl.add_theme_constant_override("shadow_offset_x", 1)
 		empty_lbl.add_theme_constant_override("shadow_offset_y", 1)
@@ -2531,7 +2550,7 @@ func _daily_trial_trend_chart() -> Control:
 	var recent: Array = history.slice(maxi(0, history.size() - 14))
 	var row := HBoxContainer.new()
 	row.name = "DailyTrialTrendRow"
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.alignment = BoxContainer.ALIGNMENT_BEGIN
 	row.add_theme_constant_override("separation", 3)
 	var chart_height := 28.0
 	for entry in recent:
@@ -2573,7 +2592,7 @@ func _weekly_challenge_section() -> Control:
 
 	var week: int = int(g.profile.weekly_challenge_record.week)
 	var tag: Dictionary = g.content.weekly_challenge_tag(week)
-	left.add_child(g._label("%s: %s" % [g.t("ui.weekly_challenge_modifier_title"), g.content.ui(tag.nameKey, g.lang)], 9, Color("e0f0a8"), HORIZONTAL_ALIGNMENT_LEFT, true))
+	left.add_child(g._label("%s: %s" % [g.t("ui.weekly_challenge_modifier_title"), g.content.ui(tag.nameKey, g.lang)], 10, Color("e0f0a8"), HORIZONTAL_ALIGNMENT_LEFT, true))
 
 	var stage_num: int = int(g.profile.weekly_challenge_record.stage)
 	var stats := HBoxContainer.new()
@@ -2672,8 +2691,8 @@ func _hero_archetypes_section() -> Control:
 			name_row.add_child(rec_badge)
 		texts.add_child(name_row)
 		if h.id == "fox_spirit":
-			texts.add_child(g._label(g.t("ui.hero_rec_desc"), 9, Color("ffd8a8"), HORIZONTAL_ALIGNMENT_LEFT, true))
-		texts.add_child(g._label(g.content.hero_desc(h, g.lang), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+			texts.add_child(g._label(g.t("ui.hero_rec_desc"), 10, Color("ffd8a8"), HORIZONTAL_ALIGNMENT_LEFT, true))
+		texts.add_child(g._label(g.content.hero_desc(h, g.lang), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 		# This hero's mechanics and deck are fully implemented; only a unique painted portrait
 		# is missing (the character atlas is a fixed 3x3 grid and all 9 cells are already
 		# spoken for by the other 3 heroes and their shared enemy pool — see
@@ -2686,10 +2705,10 @@ func _hero_archetypes_section() -> Control:
 		var hero_level: int = g.content.mastery_level_for_xp(hero_xp)
 		var mastery_line: String = g.tf("ui.mastery_level_fmt", hero_level)
 		mastery_line += "  " + (g.t("ui.mastery_maxed") if hero_level >= 5 else g.tf("ui.mastery_progress_fmt", [hero_xp, g.content.mastery_xp_for_level(hero_level + 1)]))
-		texts.add_child(g._label(mastery_line, 9, g.GOLD))
+		texts.add_child(g._label(mastery_line, 10, g.GOLD))
 		var perk: Dictionary = g.content.mastery_perk(h.id, hero_level)
 		if not perk.is_empty():
-			texts.add_child(g._label("%s · %s" % [g.content.ui(perk.nameKey, g.lang), g.content.ui(perk.descKey, g.lang)], 9, Color("9fd8c9"), HORIZONTAL_ALIGNMENT_LEFT, true))
+			texts.add_child(g._label("%s · %s" % [g.content.ui(perk.nameKey, g.lang), g.content.ui(perk.descKey, g.lang)], 10, Color("9fd8c9"), HORIZONTAL_ALIGNMENT_LEFT, true))
 
 		var target_hero_arch: Dictionary = h
 		var sel_btn := g._button("✓" if is_selected else g.t("ui.hero_class_select"), func():
@@ -2721,7 +2740,7 @@ func _abyss_section() -> Control:
 		left.add_child(enter_btn)
 		return panel
 
-	left.add_child(g._label(g.t("ui.abyss_sub"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	left.add_child(g._label(g.t("ui.abyss_sub"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
 	var floor_num: int = int(g.profile.get("abyss_floor", 1))
 	var record_num: int = int(g.profile.get("abyss_record", 0))
@@ -2768,7 +2787,7 @@ func _boss_rush_section() -> Control:
 		left.add_child(enter_btn)
 		return panel
 
-	left.add_child(g._label(g.t("ui.boss_rush_sub"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	left.add_child(g._label(g.t("ui.boss_rush_sub"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
 	var floor_num: int = int(g.profile.get("boss_rush_floor", 1))
 	var record_num: int = int(g.profile.get("boss_rush_record", 0))
@@ -2844,7 +2863,7 @@ func _curse_run_section() -> Control:
 		left.add_child(enter_btn)
 		return panel
 
-	left.add_child(g._label(g.t("ui.curse_run_sub"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	left.add_child(g._label(g.t("ui.curse_run_sub"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
 	var curse_run: Dictionary = g.profile.get("curse_run", {})
 	var selected_id: String = str(curse_run.get("selected", ""))
@@ -2868,7 +2887,7 @@ func _curse_run_section() -> Control:
 		left.add_child(g._label(g.t("ui.curse_run_choose"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	else:
 		var sel: Dictionary = g.content.mutator(selected_id)
-		left.add_child(g._label(g.content.ui(str(sel.get("descKey", "")), g.lang), 9, Color("d8c8ff"), HORIZONTAL_ALIGNMENT_LEFT, true))
+		left.add_child(g._label(g.content.ui(str(sel.get("descKey", "")), g.lang), 10, Color("d8c8ff"), HORIZONTAL_ALIGNMENT_LEFT, true))
 		var floor_num: int = int(curse_run.get("floors", {}).get(selected_id, 1))
 		var record_num: int = int(curse_run.get("records", {}).get(selected_id, 0))
 		var stats := HBoxContainer.new()
@@ -2877,7 +2896,7 @@ func _curse_run_section() -> Control:
 		stats.add_child(g._label(g.tf("ui.curse_run_record_fmt", record_num), 10, g.JADE))
 		left.add_child(stats)
 
-	left.add_child(g._label(g.tf("ui.curse_run_cleared_fmt", cleared.size()), 9, Color("ff6b9d")))
+	left.add_child(g._label(g.tf("ui.curse_run_cleared_fmt", cleared.size()), 10, Color("ff6b9d")))
 
 	var enter_btn := g._button(g.t("ui.curse_run_enter"), begin_curse_run_battle, Color("4a285d"), Vector2(160, 44))
 	enter_btn.name = "CurseRunEnterBtn"
@@ -2950,7 +2969,7 @@ func _sandbox_section() -> Control:
 	var left: VBoxContainer = frame.left
 
 	left.add_child(g._label(g.t("ui.sandbox_title"), 15, Color("7fe3ee"), HORIZONTAL_ALIGNMENT_LEFT))
-	left.add_child(g._label(g.t("ui.sandbox_sub"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	left.add_child(g._label(g.t("ui.sandbox_sub"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
 	var max_stage: int = int(g.profile.unlocked)
 	g.sandbox_stage = clampi(g.sandbox_stage, 0, max_stage)
@@ -3183,11 +3202,11 @@ func _show_player_deck_inspector_modal(player_name: String, char_id: String, cat
 		elif el in ["storm", "lightning", "thunder"]: storm_c += 1
 		elif el in ["earth", "stone"]: earth_c += 1
 		elif el in ["toxic", "poison", "miasma"]: toxin_c += 1
-	if fire_c > 0: elem_box.add_child(g._label("🔥%d" % fire_c, 10, Color("ff8a8a")))
-	if water_c > 0: elem_box.add_child(g._label("❄️%d" % water_c, 10, Color("67e8f9")))
-	if storm_c > 0: elem_box.add_child(g._label("⚡%d" % storm_c, 10, Color("facc15")))
-	if earth_c > 0: elem_box.add_child(g._label("🪨%d" % earth_c, 10, Color("d97706")))
-	if toxin_c > 0: elem_box.add_child(g._label("☠️%d" % toxin_c, 10, Color("a3e635")))
+	if fire_c > 0: elem_box.add_child(g._label(g.tf("ui.elem_pill_fire", fire_c), 10, Color("ff8a8a")))
+	if water_c > 0: elem_box.add_child(g._label(g.tf("ui.elem_pill_frost", water_c), 10, Color("67e8f9")))
+	if storm_c > 0: elem_box.add_child(g._label(g.tf("ui.elem_pill_thunder", storm_c), 10, Color("facc15")))
+	if earth_c > 0: elem_box.add_child(g._label(g.tf("ui.elem_pill_stone", earth_c), 10, Color("d97706")))
+	if toxin_c > 0: elem_box.add_child(g._label(g.tf("ui.elem_pill_poison", toxin_c), 10, Color("a3e635")))
 	var avg_cost: float = float(total_c) / float(maxi(1, num_c))
 	elem_box.add_child(g._label("%s: %.1f" % [g.t("ui.avg_cost"), avg_cost], 10, g.GOLD))
 	vbox.add_child(elem_box)
@@ -3625,17 +3644,17 @@ func _season_pass_tier_row(tier: int, current_lvl: int, claimed_free: Array, cla
 	var free_box := VBoxContainer.new()
 	free_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	free_box.add_theme_constant_override("separation", 2)
-	free_box.add_child(g._label(g.t("ui.season_pass_free"), 9, g.MUTED))
+	free_box.add_child(g._label(g.t("ui.season_pass_free"), 10, g.MUTED))
 	free_box.add_child(g._label(str(r.free.desc), 11, g.TEXT))
 	var free_claimed: bool = claimed_free.has(tier)
 	if free_claimed:
-		free_box.add_child(g._label("✓ " + g.t("ui.season_pass_claimed"), 9, g.JADE))
+		free_box.add_child(g._label("✓ " + g.t("ui.season_pass_claimed"), 10, g.JADE))
 	elif unlocked:
 		var btn_f := g._button(g.t("ui.season_pass_claim"), func(): _claim_season_pass_tier(tier, false), g.EMBER, Vector2(0, 44))
 		btn_f.name = "ClaimFreeTierBtn_%d" % tier
 		free_box.add_child(btn_f)
 	else:
-		free_box.add_child(g._label("🔒 " + g.t("ui.season_pass_locked"), 9, g.MUTED))
+		free_box.add_child(g._label("🔒 " + g.t("ui.season_pass_locked"), 10, g.MUTED))
 	row.add_child(free_box)
 
 	# Premium Track Reward (only shown when billing provider is available or player owns premium)
@@ -3644,17 +3663,17 @@ func _season_pass_tier_row(tier: int, current_lvl: int, claimed_free: Array, cla
 		prem_box.name = "SeasonPassPremCol_%d" % tier
 		prem_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		prem_box.add_theme_constant_override("separation", 2)
-		prem_box.add_child(g._label(g.t("ui.season_pass_premium"), 9, g.GOLD))
+		prem_box.add_child(g._label(g.t("ui.season_pass_premium"), 10, g.GOLD))
 		prem_box.add_child(g._label(str(r.premium.desc), 11, Color("ffd794")))
 		var prem_claimed: bool = claimed_premium.has(tier)
 		if prem_claimed:
-			prem_box.add_child(g._label("✓ " + g.t("ui.season_pass_claimed"), 9, g.JADE))
+			prem_box.add_child(g._label("✓ " + g.t("ui.season_pass_claimed"), 10, g.JADE))
 		elif unlocked and is_premium:
 			var btn_p := g._button(g.t("ui.season_pass_claim"), func(): _claim_season_pass_tier(tier, true), Color("9e6b28"), Vector2(0, 44))
 			btn_p.name = "ClaimPremTierBtn_%d" % tier
 			prem_box.add_child(btn_p)
 		else:
-			prem_box.add_child(g._label("🔒 " + g.t("ui.season_pass_locked"), 9, g.MUTED))
+			prem_box.add_child(g._label("🔒 " + g.t("ui.season_pass_locked"), 10, g.MUTED))
 		row.add_child(prem_box)
 
 	return card
@@ -3678,7 +3697,7 @@ func _draft_arena_section() -> Control:
 	var left: VBoxContainer = frame.left
 
 	left.add_child(g._label(g.t("ui.draft_arena_title"), 14, g.GOLD))
-	left.add_child(g._label(g.t("ui.draft_arena_sub"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	left.add_child(g._label(g.t("ui.draft_arena_sub"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	if is_active:
 		left.add_child(g._label(g.tf("ui.draft_win_fmt", [wins, losses]), 11, g.JADE))
 
@@ -4188,7 +4207,11 @@ func show_leaderboard(default_category: String = "abyss") -> void:
 	var title_box := VBoxContainer.new()
 	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_box.add_theme_constant_override("separation", 2)
-	title_box.add_child(g._label(g.t("ui.leaderboard_title") + " 🏆", 15, g.GOLD, HORIZONTAL_ALIGNMENT_LEFT))
+	var lb_title_row := HBoxContainer.new()
+	lb_title_row.add_theme_constant_override("separation", 6)
+	lb_title_row.add_child(g._inline_icon("res://assets/icons/crown.png", 16.0))
+	lb_title_row.add_child(g._label(g.t("ui.leaderboard_title"), 15, g.GOLD, HORIZONTAL_ALIGNMENT_LEFT))
+	title_box.add_child(lb_title_row)
 	title_box.add_child(g._label(g.t("ui.leaderboard_sub"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	header_row.add_child(title_box)
 
@@ -4503,8 +4526,8 @@ func _meridian_cultivation_section() -> Control:
 	var title_box := VBoxContainer.new()
 	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_box.add_theme_constant_override("separation", 2)
-	title_box.add_child(g._label(g.t("ui.meridian_title") + " 🎋", 14, g.GOLD, HORIZONTAL_ALIGNMENT_LEFT))
-	title_box.add_child(g._label(g.t("ui.meridian_sub"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	title_box.add_child(g._label(g.t("ui.meridian_title"), 14, g.GOLD, HORIZONTAL_ALIGNMENT_LEFT))
+	title_box.add_child(g._label(g.t("ui.meridian_sub"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	top_row.add_child(title_box)
 
 	var unlocked: bool = int(g.profile.unlocked) >= 15
@@ -4631,8 +4654,8 @@ func show_meridian_modal() -> void:
 	var title_box := VBoxContainer.new()
 	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_box.add_theme_constant_override("separation", 2)
-	title_box.add_child(g._label(g.t("ui.meridian_title") + " 🎋", 16, g.GOLD, HORIZONTAL_ALIGNMENT_LEFT))
-	title_box.add_child(g._label(g.t("ui.meridian_sub"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	title_box.add_child(g._label(g.t("ui.meridian_title"), 16, g.GOLD, HORIZONTAL_ALIGNMENT_LEFT))
+	title_box.add_child(g._label(g.t("ui.meridian_sub"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	header_row.add_child(title_box)
 
 	var close_btn := g._button("✕", func(): _close_meridian_modal(), Color("223640"), Vector2(44, 44))
@@ -4675,7 +4698,6 @@ func show_meridian_modal() -> void:
 		"du": g.t("ui.meridian_du"),
 		"chong": g.t("ui.meridian_chong")
 	}
-	var current_branch: Array = ["ren"]
 	var tab_buttons: Dictionary = {}
 
 	var constellation_box := VBoxContainer.new()
@@ -4696,95 +4718,18 @@ func show_meridian_modal() -> void:
 	nodes_list.add_theme_constant_override("separation", 8)
 	scroll.add_child(nodes_list)
 
-	# Refresh function for node tree and labels
-	var refresh_meridian_ui: Array = [Callable()]
-	refresh_meridian_ui[0] = func(branch: String) -> void:
-		current_branch[0] = branch
-		cur_dust_lbl.text = g.tf("ui.meridian_dust_cost", int(g.profile.get("spirit_dust", 0)))
-		for b in branches:
-			var btn_obj: Button = tab_buttons.get(b)
-			if btn_obj != null:
-				var active: bool = (b == branch)
-				var b_col: Color = g.JADE if b == "ren" else (g.EMBER if b == "du" else g.GOLD)
-				btn_obj.add_theme_stylebox_override("normal", g._panel(Color("162a2d") if active else Color("0f191b"), 6, b_col if active else Color("233c42")))
-
-		for ch in constellation_box.get_children():
-			constellation_box.remove_child(ch)
-			ch.queue_free()
-
-		var allocated: Dictionary = g.profile.get("meridians", {})
-		constellation_box.add_child(_build_meridian_constellation(branch, allocated))
-
-		for ch in nodes_list.get_children():
-			nodes_list.remove_child(ch)
-			ch.queue_free()
-
-		var branch_nodes: Array[String] = []
-		if branch == "ren": branch_nodes = ["ren_1", "ren_2", "ren_3"]
-		elif branch == "du": branch_nodes = ["du_1", "du_2", "du_3"]
-		elif branch == "chong": branch_nodes = ["chong_1", "chong_2", "chong_3"]
-
-		for node_id in branch_nodes:
-			var node_data: Dictionary = g.content.meridian_node(node_id)
-			if node_data.is_empty(): continue
-			var max_rank: int = int(node_data.get("max_rank", 5))
-			var cur_rank: int = int(allocated.get(node_id, 0))
-			var is_max: bool = (cur_rank >= max_rank)
-			var cost: int = g.content.meridian_cost(node_id, cur_rank)
-			var cur_dust: int = int(g.profile.get("spirit_dust", 0))
-
-			var card := PanelContainer.new()
-			card.name = "MeridianCard_" + node_id
-			var branch_col: Color = g.JADE if branch == "ren" else (g.EMBER if branch == "du" else g.GOLD)
-			card.add_theme_stylebox_override("panel", g._panel(Color("0f1d22"), 8, branch_col if cur_rank > 0 else Color("1a353c")))
-
-			var card_pad := MarginContainer.new()
-			for s in ["left", "right"]: card_pad.add_theme_constant_override("margin_%s" % s, 10)
-			for s in ["top", "bottom"]: card_pad.add_theme_constant_override("margin_%s" % s, 8)
-			card.add_child(card_pad)
-
-			var card_v := VBoxContainer.new()
-			card_v.add_theme_constant_override("separation", 6)
-			card_pad.add_child(card_v)
-
-			# Title row
-			var c_top := HBoxContainer.new()
-			c_top.add_theme_constant_override("separation", 6)
-			var name_lbl := g._label(g.content.meridian_name(node_id, g.lang), 12, g.GOLD if cur_rank > 0 else Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT)
-			name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			c_top.add_child(name_lbl)
-
-			var rank_lbl := g._label(g.tf("ui.meridian_rank_fmt", [cur_rank, max_rank]), 10, branch_col if cur_rank > 0 else g.MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
-			c_top.add_child(rank_lbl)
-			card_v.add_child(c_top)
-
-			# Desc & Action row
-			var c_bot := HBoxContainer.new()
-			c_bot.add_theme_constant_override("separation", 8)
-
-			var desc_text := g.content.meridian_desc(node_id, cur_rank if cur_rank > 0 else 1, g.lang)
-			var desc_lbl := g._label(desc_text, 9, g.TEXT if cur_rank > 0 else g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true)
-			desc_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			c_bot.add_child(desc_lbl)
-
-			var btn_text := g.t("ui.meridian_maxed") if is_max else (g.t("ui.meridian_upgrade") + (" (%d)" % cost))
-			var up_btn := g._button(btn_text, Callable(), Color("225046") if not is_max else Color("1c2b2e"), Vector2(96, 44))
-			up_btn.name = "MeridianUpgradeBtn_" + node_id
-			up_btn.disabled = is_max or (cur_dust < cost)
-			var target_id: String = node_id
-			up_btn.pressed.connect(func():
-				var ok: bool = g.upgrade_meridian_node(target_id)
-				if ok:
-					refresh_meridian_ui[0].call(current_branch[0])
-			)
-			c_bot.add_child(up_btn)
-			card_v.add_child(c_bot)
-
-			nodes_list.add_child(card)
+	var meridian_state: Dictionary = {
+		"current_branch": "ren",
+		"cur_dust_lbl": cur_dust_lbl,
+		"branches": branches,
+		"tab_buttons": tab_buttons,
+		"constellation_box": constellation_box,
+		"nodes_list": nodes_list,
+	}
 
 	reset_btn.pressed.connect(func():
-		var total_refunded: int = g.reset_meridians()
-		refresh_meridian_ui[0].call(current_branch[0])
+		g.reset_meridians()
+		_refresh_meridian_modal(str(meridian_state["current_branch"]), meridian_state)
 	)
 
 	for b in branches:
@@ -4792,11 +4737,101 @@ func show_meridian_modal() -> void:
 		var tab_b := g._button(tab_names[branch_key], Callable(), Color("0f191b"), Vector2(0, 44))
 		tab_b.name = "MeridianTab_" + branch_key
 		tab_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		tab_b.pressed.connect(func(): refresh_meridian_ui[0].call(branch_key))
+		tab_b.pressed.connect(func(): _refresh_meridian_modal(branch_key, meridian_state))
 		tab_buttons[branch_key] = tab_b
 		tab_row.add_child(tab_b)
 
-	refresh_meridian_ui[0].call("ren")
+	_refresh_meridian_modal("ren", meridian_state)
+
+func _refresh_meridian_modal(branch: String, state: Dictionary) -> void:
+	state["current_branch"] = branch
+	var cur_dust_lbl: Label = state["cur_dust_lbl"]
+	var branches: Array = state["branches"]
+	var tab_buttons: Dictionary = state["tab_buttons"]
+	var constellation_box: VBoxContainer = state["constellation_box"]
+	var nodes_list: VBoxContainer = state["nodes_list"]
+
+	cur_dust_lbl.text = g.tf("ui.meridian_dust_cost", int(g.profile.get("spirit_dust", 0)))
+	for b in branches:
+		var btn_obj: Button = tab_buttons.get(b)
+		if btn_obj != null:
+			var active: bool = (b == branch)
+			var b_col: Color = g.JADE if b == "ren" else (g.EMBER if b == "du" else g.GOLD)
+			btn_obj.add_theme_stylebox_override("normal", g._panel(Color("162a2d") if active else Color("0f191b"), 6, b_col if active else Color("233c42")))
+
+	for ch in constellation_box.get_children():
+		constellation_box.remove_child(ch)
+		ch.queue_free()
+
+	var allocated: Dictionary = g.profile.get("meridians", {})
+	constellation_box.add_child(_build_meridian_constellation(branch, allocated))
+
+	for ch in nodes_list.get_children():
+		nodes_list.remove_child(ch)
+		ch.queue_free()
+
+	var branch_nodes: Array[String] = []
+	if branch == "ren": branch_nodes = ["ren_1", "ren_2", "ren_3"]
+	elif branch == "du": branch_nodes = ["du_1", "du_2", "du_3"]
+	elif branch == "chong": branch_nodes = ["chong_1", "chong_2", "chong_3"]
+
+	for node_id in branch_nodes:
+		var node_data: Dictionary = g.content.meridian_node(node_id)
+		if node_data.is_empty(): continue
+		var max_rank: int = int(node_data.get("max_rank", 5))
+		var cur_rank: int = int(allocated.get(node_id, 0))
+		var is_max: bool = (cur_rank >= max_rank)
+		var cost: int = g.content.meridian_cost(node_id, cur_rank)
+		var cur_dust: int = int(g.profile.get("spirit_dust", 0))
+
+		var card := PanelContainer.new()
+		card.name = "MeridianCard_" + node_id
+		var branch_col: Color = g.JADE if branch == "ren" else (g.EMBER if branch == "du" else g.GOLD)
+		card.add_theme_stylebox_override("panel", g._panel(Color("0f1d22"), 8, branch_col if cur_rank > 0 else Color("1a353c")))
+
+		var card_pad := MarginContainer.new()
+		for s in ["left", "right"]: card_pad.add_theme_constant_override("margin_%s" % s, 10)
+		for s in ["top", "bottom"]: card_pad.add_theme_constant_override("margin_%s" % s, 8)
+		card.add_child(card_pad)
+
+		var card_v := VBoxContainer.new()
+		card_v.add_theme_constant_override("separation", 6)
+		card_pad.add_child(card_v)
+
+		# Title row
+		var c_top := HBoxContainer.new()
+		c_top.add_theme_constant_override("separation", 6)
+		var name_lbl := g._label(g.content.meridian_name(node_id, g.lang), 12, g.GOLD if cur_rank > 0 else Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT)
+		name_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		c_top.add_child(name_lbl)
+
+		var rank_lbl := g._label(g.tf("ui.meridian_rank_fmt", [cur_rank, max_rank]), 10, branch_col if cur_rank > 0 else g.MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
+		c_top.add_child(rank_lbl)
+		card_v.add_child(c_top)
+
+		# Desc & Action row
+		var c_bot := HBoxContainer.new()
+		c_bot.add_theme_constant_override("separation", 8)
+
+		var desc_text := g.content.meridian_desc(node_id, cur_rank if cur_rank > 0 else 1, g.lang)
+		var desc_lbl := g._label(desc_text, 9, g.TEXT if cur_rank > 0 else g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true)
+		desc_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		c_bot.add_child(desc_lbl)
+
+		var btn_text := g.t("ui.meridian_maxed") if is_max else (g.t("ui.meridian_upgrade") + (" (%d)" % cost))
+		var up_btn := g._button(btn_text, Callable(), Color("225046") if not is_max else Color("1c2b2e"), Vector2(96, 44))
+		up_btn.name = "MeridianUpgradeBtn_" + node_id
+		up_btn.disabled = is_max or (cur_dust < cost)
+		var target_id: String = node_id
+		up_btn.pressed.connect(func():
+			var ok: bool = g.upgrade_meridian_node(target_id)
+			if ok:
+				_refresh_meridian_modal(str(state["current_branch"]), state)
+		)
+		c_bot.add_child(up_btn)
+		card_v.add_child(c_bot)
+
+		nodes_list.add_child(card)
 
 func begin_tribulation_battle() -> void:
 	var cur_realm: int = int(g.profile.get("cultivation_realm", 0))
@@ -5069,7 +5104,7 @@ func _spiritual_roots_section() -> Control:
 	var pts_lbl := g._label(pts_text, 11, g.GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
 	title_row.add_child(pts_lbl)
 	vbox.add_child(title_row)
-	vbox.add_child(g._label(g.t("ui.spiritual_roots_sub"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	vbox.add_child(g._label(g.t("ui.spiritual_roots_sub"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 2)
@@ -5151,7 +5186,7 @@ func _endless_pagoda_section() -> Control:
 	enter_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_row.add_child(enter_btn)
 
-	var pact_btn := g._button("📜 " + g.t("ui.pact_title"), _show_soul_pacts_modal, Color("581c87"), Vector2(0, 44))
+	var pact_btn := g._button(g.t("ui.pact_title"), _show_soul_pacts_modal, Color("581c87"), Vector2(0, 44))
 	pact_btn.name = "PagodaPactBtn"
 	pact_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_row.add_child(pact_btn)
@@ -5190,7 +5225,7 @@ func _show_soul_pacts_modal() -> void:
 	panel.add_child(pad)
 
 	var hdr := HBoxContainer.new()
-	var title_lbl := g._label("📜 " + g.t("ui.pact_title"), 16, Color("e9d5ff"))
+	var title_lbl := g._label(g.t("ui.pact_title"), 16, Color("e9d5ff"))
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hdr.add_child(title_lbl)
 	var close_btn := g._button("✕", func():
@@ -5849,10 +5884,10 @@ func _show_run_history_modal() -> void:
 			row.add_theme_constant_override("separation", 8)
 			card_p.add_child(row)
 
-			var icon_lbl := Label.new()
-			icon_lbl.text = "🏆" if is_vic else "💀"
-			icon_lbl.add_theme_font_size_override("font_size", 16)
-			row.add_child(icon_lbl)
+			var icon_tr := g._inline_icon("res://assets/icons/crown.png" if is_vic else "res://assets/icons/swords.png", 18.0)
+			if not is_vic:
+				icon_tr.modulate = Color("ef4444")
+			row.add_child(icon_tr)
 
 			var details := VBoxContainer.new()
 			details.size_flags_horizontal = Control.SIZE_EXPAND_FILL

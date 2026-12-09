@@ -155,6 +155,51 @@ func _run() -> void:
 	check(combat_node_delta <= 15, "Combat entry/exit cleans up all battle UI and monster nodes (delta: %d nodes, allowed <= 15)" % combat_node_delta)
 	check(combat_orphan_delta <= 0, "Combat entry/refresh/exit leaks zero orphan nodes (delta: %d orphans, allowed <= 0)" % combat_orphan_delta)
 
+	# -------------------------------------------------------------------------
+	# TEST 4: AuthModal Open/Dismiss Churn (6 cycles) — 0 orphan delta
+	# -------------------------------------------------------------------------
+	print("\nTest 4: AuthModal Open/Dismiss Lifecycle (6 cycles)...")
+	game.show_map()
+	await _settle()
+	var pre_auth_orphans: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	var pre_auth_nodes: int = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	for i in 6:
+		game.show_auth_modal()
+		await process_frame
+		game._close_auth_modal()
+		await process_frame
+	await _settle()
+	var post_auth_orphans: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	var post_auth_nodes: int = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	check(post_auth_orphans - pre_auth_orphans <= 0,
+		"AuthModal open/close leaks zero orphan nodes (delta: %d)" % (post_auth_orphans - pre_auth_orphans))
+	check(post_auth_nodes - pre_auth_nodes <= 5,
+		"AuthModal open/close returns cleanly to baseline node count (delta: %d)" % (post_auth_nodes - pre_auth_nodes))
+
+	# -------------------------------------------------------------------------
+	# TEST 5: Shop / Rewards / Camp Transitions Churn (4 cycles) — 0 orphan delta
+	# -------------------------------------------------------------------------
+	print("\nTest 5: Shop / Rewards / Camp Transition Lifecycle (4 cycles)...")
+	var pre_src_orphans: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	for i in 4:
+		game.show_shop()
+		await process_frame
+		game.pending_rewards = {"gold": 50, "streak_bonus_gold": 10, "cards": ["strike", "ward", "emberClaw"]}
+		game.show_reward_details()
+		await process_frame
+		game.camp_tab = "character"
+		game.show_camp()
+		await process_frame
+		game.camp_tab = "challenges"
+		game.show_challenges()
+		await process_frame
+		game.show_map()
+		await process_frame
+	await _settle()
+	var post_src_orphans: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	check(post_src_orphans - pre_src_orphans <= 0,
+		"Shop/Rewards/Camp transitions leak zero orphan nodes (delta: %d)" % (post_src_orphans - pre_src_orphans))
+
 	var final_nodes: int = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
 	var final_orphans: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	var final_objects: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
@@ -174,6 +219,12 @@ func _run() -> void:
 		f.store_string(saved_profile)
 	elif FileAccess.file_exists(SpiritSave.PATH):
 		DirAccess.remove_absolute(SpiritSave.PATH)
+
+	game.shutdown_for_exit()
+	game.queue_free()
+	await process_frame
+	await create_timer(0.1).timeout
+	await process_frame
 
 	if failures == 0:
 		print("\n🏆 LEAK PROFILER: ALL CHECKS PASSED (0 UNBOUNDED LEAKS)\n")

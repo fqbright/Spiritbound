@@ -154,16 +154,18 @@ func test_localized_default_names_and_starter_prestige_title() -> void:
 		var game := _create_mounted_game(lang_code)
 		await _settle_frames(2)
 
-		# Guest start on TitleScreen
+		# Primary start CTA on TitleScreen initializes localized guest default player name
 		game.profile.account = SpiritSave.new_account()
 		game.show_title_screen()
 		await _settle_frames(2)
-		var guest_btn: Button = game.root.find_child("TitleGuestBtn", true, false) as Button
-		assert_not_null(guest_btn, "[%s] TitleGuestBtn exists" % lang_code)
-		guest_btn.pressed.emit()
+		assert_null(game.root.find_child("TitleGuestBtn", true, false),
+			"[%s] Redundant TitleGuestBtn is absent on TitleScreen" % lang_code)
+		var start_btn: Button = game.root.find_child("TitleStartBtn", true, false) as Button
+		assert_not_null(start_btn, "[%s] TitleStartBtn exists" % lang_code)
+		start_btn.pressed.emit()
 		await _settle_frames(2)
 		assert_eq(str(game.profile.account.name), expected_name,
-			"[%s] TitleGuestBtn creates localized default player name" % lang_code)
+			"[%s] TitleStartBtn creates localized default player name for guests" % lang_code)
 
 		# Apple simulate with empty name
 		SpiritAuth.simulate_mode = true
@@ -276,6 +278,7 @@ func test_title_screen_version_parity_with_project_and_export_presets() -> void:
 			assert_true(icon.size.x <= 18.0 and icon.size.y <= 18.0,
 				"%s OAuthIcon stays 16x16 (got %.1fx%.1f)" % [btn_name, icon.size.x, icon.size.y])
 	game._close_auth_modal()
+	await _settle_frames(1)
 
 func test_dot_damage_accounting_mvp_exclusion_and_recap_card_autosize() -> void:
 	var game := _create_mounted_game("en")

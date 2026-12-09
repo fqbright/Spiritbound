@@ -1225,12 +1225,12 @@ func _enemy_view(index: int, depth_t := 0.0) -> Control:
 	unit.add_child(name_plate)
 
 	var hp_bar_w := u_width - 12.0
-	var hp_bar := g._stat_bar(hp_bar_w, 17.0, int(enemy.health), int(enemy.max_health), Color("c93838"), "%d/%d" % [enemy.health, enemy.max_health], 10, 2)
+	var hp_bar := g._stat_bar(hp_bar_w, 20.0, int(enemy.health), int(enemy.max_health), Color("c93838"), "%d/%d" % [enemy.health, enemy.max_health], 11, 2)
 	hp_bar.name = "HealthBar"
 	hp_bar.position = Vector2(6.0, content_y + 18.0)
 	unit.add_child(hp_bar)
 
-	var next_y: float = content_y + 37.0
+	var next_y: float = content_y + 40.0
 	if tier >= 2:
 		var rage_cur: int = int(enemy.get("rage", 0))
 		var is_enraged: bool = bool(enemy.get("is_enraged", false))
@@ -1591,8 +1591,9 @@ func _build_player_stage() -> Control:
 
 	var max_hp: int = int(g.combat.state.player.get("max_health", 60))
 	var hp_bar_w := 148.0
-	var hp_bar := g._stat_bar(hp_bar_w, 18.0, int(g.combat.state.player.health), max_hp, Color("1e7e57"), "%s  ♥ %d/%d" % [g.t("ui.spirit_name"), g.combat.state.player.health, max_hp], 10, 2)
-	hp_bar.position = Vector2(player_x - hp_bar_w / 2.0, 106.0)
+	var hp_bar := g._stat_bar(hp_bar_w, 21.0, int(g.combat.state.player.health), max_hp, Color("1e7e57"), "%s  ♥ %d/%d" % [g.t("ui.spirit_name"), g.combat.state.player.health, max_hp], 11, 2)
+	hp_bar.name = "PlayerHealthBar"
+	hp_bar.position = Vector2(player_x - hp_bar_w / 2.0, 105.0)
 	stage.add_child(hp_bar)
 
 	var max_hp_val: int = maxi(1, max_hp)
@@ -2856,7 +2857,7 @@ func _card_view(instance: Dictionary, index: int, count: int) -> HandCard:
 		b_style.border_width_top = 1; b_style.border_width_bottom = 1
 		cap_badge.add_theme_stylebox_override("panel", b_style)
 		cap_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var b_lbl := g._label("✦ CORE ✦" if g.lang == "en" else "✦ 核心 ✦", 9, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+		var b_lbl := g._label("CORE" if g.lang == "en" else "核心", 9, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 		b_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		b_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		b_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2931,7 +2932,7 @@ func _card_view(instance: Dictionary, index: int, count: int) -> HandCard:
 	info_box.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	info_box.anchor_left = 0.0
 	info_box.anchor_right = 1.0
-	info_box.anchor_top = 0.54
+	info_box.anchor_top = 0.50
 	info_box.anchor_bottom = 1.0
 	info_box.offset_left = 0
 	info_box.offset_right = 0
@@ -2963,25 +2964,41 @@ func _card_view(instance: Dictionary, index: int, count: int) -> HandCard:
 	info_box.add_child(info_stack)
 
 	# In a 5+ card fan, every card except the rightmost has its right half covered by the next
-	# card; left-aligning the title/kind keeps card names clearly legible in the exposed left strip.
-	var title_align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT if (count >= 5 and index < count - 1) else HORIZONTAL_ALIGNMENT_CENTER
+	# card; left-aligning the title/kind/description and using compact stat lead-ins keeps card
+	# names and values clearly legible in the exposed left strip without mid-word slicing.
+	var is_covered_fan: bool = (count >= 5 and index < count - 1)
+	var title_align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT if is_covered_fan else HORIZONTAL_ALIGNMENT_CENTER
+	var use_compact_fan: bool = is_covered_fan and index != g.selected_card
 
 	var name_text: String = g.content.text(card.nameKey, g.lang) + (" +%d" % up_lvl if up_lvl > 0 else "")
-	var name_lbl := g._label(name_text, 10, Color("fff8eb"), title_align)
+	var name_fs: int = 10
+	if use_compact_fan and g.lang == "en" and " " in name_text:
+		name_fs = 9
+		if g.font_cjk == null or g.font_cjk.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, name_fs).x > 43.0:
+			var sp_idx := name_text.find(" ")
+			if sp_idx > 0:
+				name_text = name_text.substr(0, sp_idx) + "\n" + name_text.substr(sp_idx + 1)
+	var name_lbl := g._label(name_text, name_fs, Color("fff8eb"), title_align)
+	name_lbl.name = "CardNameLabel"
 	name_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
 	name_lbl.add_theme_constant_override("outline_size", 2)
+	name_lbl.add_theme_constant_override("line_spacing", -2)
 	name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info_stack.add_child(name_lbl)
 
 	var kind_lbl := g._label(g._kind_element_line(card), 9, g.GOLD, title_align)
+	kind_lbl.name = "CardKindLabel"
 	kind_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	kind_lbl.add_theme_constant_override("outline_size", 2)
 	kind_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	info_stack.add_child(kind_lbl)
 
-	var desc_lbl := g._label(g._card_description(card), 9, Color("e4ede8"), HORIZONTAL_ALIGNMENT_CENTER, true)
+	var desc_text: String = g._card_compact_description(card) if use_compact_fan else g._card_description(card)
+	var desc_lbl := g._label(desc_text, 9, Color("e4ede8"), title_align, true)
+	desc_lbl.name = "CardDescLabel"
 	desc_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	desc_lbl.add_theme_constant_override("outline_size", 2)
+	desc_lbl.add_theme_constant_override("line_spacing", -1)
 	desc_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	desc_lbl.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	desc_lbl.clip_text = true
@@ -3012,21 +3029,29 @@ func _card_view(instance: Dictionary, index: int, count: int) -> HandCard:
 
 	var center_idx: float = (count - 1) / 2.0
 	var distance: float = float(index) - center_idx
-	var spacing: float = minf(64.0, 250.0 / maxf(1.0, float(count - 1)))
-	var center_x: float = 366.0 / 2.0
 	var one_handed: String = str(g.profile.get("one_handed_mode", "off"))
-	if one_handed == "left": center_x -= 22.0
-	elif one_handed == "right": center_x += 22.0
+	var home_x: float
+	if count >= 5:
+		# Uniform distribution across the safe horizontal span [min_x, max_x] so Card 0 keeps its
+		# cost badge (offset x=-5) cleanly inside hand_zone without losing 10px relative to Cards 1..3.
+		var span_min: float = 10.0
+		var span_max: float = 366.0 - 116.0 - 6.0 # 244.0 -> 58.5px uniform step for 5 cards
+		if one_handed == "left":
+			span_max -= 16.0
+		elif one_handed == "right":
+			span_min += 16.0
+		var step: float = (span_max - span_min) / float(count - 1)
+		home_x = span_min + float(index) * step
+	else:
+		var spacing: float = minf(64.0, 250.0 / maxf(1.0, float(count - 1)))
+		var center_x: float = 366.0 / 2.0
+		if one_handed == "left": center_x -= 22.0
+		elif one_handed == "right": center_x += 22.0
+		var first_x: float = center_x - center_idx * spacing - 58.0
+		var shift: float = maxf(0.0, 10.0 - first_x)
+		home_x = center_x + distance * spacing - 58.0 + shift
 	tile.home_rot = deg_to_rad(distance * 2.8)
-	tile.home_pos = Vector2(center_x + distance * spacing - 58.0, 4.0 + absf(distance) * 3.5)
-	# The cost badge is offset 10px up-and-left of the tile (see its position below), so a full
-	# five-card fan -- which already spans the whole 366px hand area edge to edge -- pushes the
-	# leftmost badge to x=-10 and the clip rounds its left half away. Clamping the tile rather than
-	# narrowing the fan keeps every card the same size; for four or fewer cards the fan is narrower
-	# and this never triggers. Asserted in ui_smoke.gd, because "half a cost pip" is exactly the
-	# kind of thing that renders fine on top of a dark background and is invisible in a headless
-	# existence check.
-	tile.home_pos.x = maxf(10.0, tile.home_pos.x)
+	tile.home_pos = Vector2(home_x, 4.0 + absf(distance) * 3.5)
 	tile.position = tile.home_pos
 	tile.rotation = tile.home_rot
 	tile.z_index = index
@@ -5628,6 +5653,8 @@ func _show_boss_intro_banner(encounter: Dictionary) -> void:
 			tags_row.add_child(mut_badge)
 	if tags_row.get_child_count() > 0:
 		vbox.add_child(tags_row)
+	else:
+		tags_row.free()
 
 	g.overlay.add_child(root_modal)
 
@@ -5922,9 +5949,7 @@ func _show_retreat_confirm_modal() -> void:
 
 	var close := func():
 		var stale: Node = g.overlay.get_node_or_null(modal_name)
-		if stale != null:
-			if stale.get_parent() != null: stale.get_parent().remove_child(stale)
-			stale.queue_free()
+		g._free_node_safe(stale)
 
 	var modal := g._modal_dialog(modal_name, close)
 	var center := CenterContainer.new()

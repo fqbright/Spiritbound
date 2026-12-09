@@ -78,8 +78,13 @@ func show_reward() -> void:
 		s_style.content_margin_left = 14; s_style.content_margin_right = 14
 		s_style.content_margin_top = 4; s_style.content_margin_bottom = 4
 		streak_box.add_theme_stylebox_override("panel", s_style)
-		var s_lbl := g._label("🔥 " + g.tf("ui.win_streak_badge", cur_streak) + " (" + g.t("ui.win_streak_bonus") + " +%d%%)" % mini(cur_streak * 5, 25), 11, Color("ffd700"), HORIZONTAL_ALIGNMENT_CENTER)
-		streak_box.add_child(s_lbl)
+		var s_row := HBoxContainer.new()
+		s_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		s_row.add_theme_constant_override("separation", 5)
+		s_row.add_child(g._inline_icon("res://assets/icons/rune_burning.png", 14.0))
+		var s_lbl := g._label(g.tf("ui.win_streak_badge", cur_streak) + " (" + g.t("ui.win_streak_bonus") + " +%d%%)" % mini(cur_streak * 5, 25), 11, Color("ffd700"), HORIZONTAL_ALIGNMENT_CENTER)
+		s_row.add_child(s_lbl)
+		streak_box.add_child(s_row)
 		page.add_child(streak_box)
 
 	var chest := TextureRect.new()
@@ -677,9 +682,14 @@ func show_reward_details() -> void:
 	spoils.add_child(gold_row)
 	var s_bonus: int = int(g.pending_rewards.get("streak_bonus_gold", 0))
 	if s_bonus > 0:
-		var streak_pill := g._label("🔥 " + g.t("ui.win_streak_bonus") + " (+%d)" % s_bonus, 12, Color("ffa94d"))
+		var streak_row := HBoxContainer.new()
+		streak_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		streak_row.add_theme_constant_override("separation", 4)
+		streak_row.add_child(g._inline_icon("res://assets/icons/rune_burning.png", 14.0))
+		var streak_pill := g._label(g.t("ui.win_streak_bonus") + " (+%d)" % s_bonus, 12, Color("ffa94d"))
 		streak_pill.name = "RewardStreakBonusLabel"
-		spoils.add_child(streak_pill)
+		streak_row.add_child(streak_pill)
+		spoils.add_child(streak_row)
 
 	var scroll := TouchScrollContainer.new()
 	scroll.allow_vertical = true
@@ -1439,9 +1449,19 @@ func _show_victory_card_modal() -> void:
 	cb_vbox.add_theme_constant_override("separation", 6)
 	card_box.add_child(cb_vbox)
 
-	cb_vbox.add_child(g._label("👑 %s: %s" % [g.t("ui.title_label"), title_str], 12, Color("e9d5ff")))
-	cb_vbox.add_child(g._label("⚔️ %s" % enc_name, 13, Color("fef08a")))
-	cb_vbox.add_child(g._label("⏱️ %d %s | 💥 %d %s | 🛡️ %d %s" % [
+	var title_row := HBoxContainer.new()
+	title_row.add_theme_constant_override("separation", 6)
+	title_row.add_child(g._inline_icon("res://assets/icons/crown.png", 15.0))
+	title_row.add_child(g._label("%s: %s" % [g.t("ui.title_label"), title_str], 12, Color("e9d5ff")))
+	cb_vbox.add_child(title_row)
+
+	var enc_row := HBoxContainer.new()
+	enc_row.add_theme_constant_override("separation", 6)
+	enc_row.add_child(g._inline_icon("res://assets/icons/swords.png", 15.0))
+	enc_row.add_child(g._label(enc_name, 13, Color("fef08a")))
+	cb_vbox.add_child(enc_row)
+
+	cb_vbox.add_child(g._label("%d %s · %d %s · %d %s" % [
 		turns_val, "回合" if g.lang != "en" else "Turns",
 		dmg_val, "伤害" if g.lang != "en" else "DMG",
 		blk_val, "抵御" if g.lang != "en" else "Shield"
@@ -1462,7 +1482,7 @@ func _show_victory_card_modal() -> void:
 
 	vbox.add_child(card_box)
 
-	var copy_btn := g._button("📋 " + g.t("ui.share"), func():
+	var copy_btn := g._button(g.t("ui.share"), func():
 		var share_text := g.tf("ui.victory_card_share_fmt", [
 			title_str, enc_name, turns_val, dmg_val, blk_val, mvp_card_name
 		])
@@ -1839,7 +1859,7 @@ func _show_victory_scroll_modal() -> void:
 	vbox.add_theme_constant_override("separation", 10)
 	p_pad.add_child(vbox)
 
-	var header_lbl := g._label("📜 " + g.t("ui.victory_scroll_title"), 18, Color("4a2810"), HORIZONTAL_ALIGNMENT_CENTER)
+	var header_lbl := g._label(g.t("ui.victory_scroll_title"), 18, Color("4a2810"), HORIZONTAL_ALIGNMENT_CENTER)
 	vbox.add_child(header_lbl)
 
 	var sub_lbl := g._label(g.t("ui.victory_scroll_sub"), 10, Color("8c6239"), HORIZONTAL_ALIGNMENT_CENTER)

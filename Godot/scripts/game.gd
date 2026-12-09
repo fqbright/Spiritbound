@@ -122,6 +122,7 @@ var battle_music: AudioStreamPlayer
 var battle_tension_music: AudioStreamPlayer
 var battle_music_streams: Array[AudioStream] = []
 var sfx_muted := false
+var _shutting_down := false
 var _sfx_pool: Array[AudioStreamPlayer] = []
 var _sfx_pool_index: int = 0
 var _sfx_cache: Dictionary = {}
@@ -929,8 +930,9 @@ func show_title_screen() -> void:
 	acc_top_row.add_theme_constant_override("separation", 6)
 	acc_top_row.alignment = BoxContainer.ALIGNMENT_CENTER
 
-	var acc_icon_lbl := _label("☁️" if is_linked else "👤", 11, JADE if is_linked else GOLD)
-	acc_top_row.add_child(acc_icon_lbl)
+	var acc_icon := _inline_icon("res://assets/icons/star.png" if is_linked else "res://assets/icons/profile.png", 14.0)
+	acc_icon.name = "TitleAccountStatusIcon"
+	acc_top_row.add_child(acc_icon)
 
 	var display_label := acc_name
 	if is_linked and not acc_email.is_empty():
@@ -972,7 +974,7 @@ func show_title_screen() -> void:
 	var auth_row := HBoxContainer.new()
 	auth_row.add_theme_constant_override("separation", 6)
 	if not is_linked:
-		var dev_label: String = "⚡ " + t("ui.auth_btn_device")
+		var dev_label: String = t("ui.auth_btn_device")
 		var device_btn := _button(dev_label, func():
 			SpiritAuth.sign_in_with_device(self, func(ok, _p):
 				if ok:
@@ -989,7 +991,7 @@ func show_title_screen() -> void:
 			device_btn.add_theme_stylebox_override(st, s)
 		auth_row.add_child(device_btn)
 
-	var auth_label: String = "☁️ " + (t("ui.auth_switch_account") if is_linked else t("ui.auth_cloud_account"))
+	var auth_label: String = (t("ui.auth_switch_account") if is_linked else t("ui.auth_cloud_account"))
 	var auth_btn := _button(auth_label, func():
 		show_auth_modal(func(): show_map())
 	, Color("1a4049") if not is_linked else JADE, Vector2(0, 44))
@@ -1020,26 +1022,12 @@ func show_title_screen() -> void:
 
 		page.add_child(oauth_stack)
 
-	# Bottom utility row: Guest (unlinked only), Language & Settings (44pt Apple HIG) + centered Version row below
+	# Bottom utility row: Language & Settings (44pt Apple HIG) + centered Version row below
+	# TitleStartBtn already serves as the primary guest/adventure CTA, avoiding duplicate guest entry points.
 	var bot_row := HBoxContainer.new()
 	bot_row.name = "TitleBotRow"
 	bot_row.add_theme_constant_override("separation", 8)
 	bot_row.alignment = BoxContainer.ALIGNMENT_CENTER
-
-	if not is_linked:
-		var guest_btn := _button(t("ui.auth_guest_short"), func():
-			if not SpiritSave.has_account_name(profile):
-				_create_account(t("ui.default_player_name"))
-			show_map()
-		, Color("17363e"), Vector2(104, 44))
-		guest_btn.name = "TitleGuestBtn"
-		if font_cjk: guest_btn.add_theme_font_override("font", font_cjk)
-		guest_btn.add_theme_font_size_override("font_size", 11)
-		for st in ["normal", "hover", "pressed"]:
-			var s := _button_style(Color("17363e"), 8, Color("2a4e58"), st)
-			s.content_margin_left = 6; s.content_margin_right = 6
-			guest_btn.add_theme_stylebox_override(st, s)
-		bot_row.add_child(guest_btn)
 
 	var lang_btn := _button("中 / EN", func():
 		lang = "en" if lang == "zh-Hans" else "zh-Hans"
@@ -1252,13 +1240,24 @@ func _now_unix() -> int:
 
 func _clear() -> void:
 	screen_generation += 1
+	var in_tree := is_inside_tree()
 	for child in get_children():
 		if child is AudioStreamPlayer: continue
+		if not in_tree:
+			remove_child(child)
 		child.queue_free()
 	_back_action = Callable()
 	_swipe_tracking = false
 	root = Control.new(); root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); add_child(root)
 	overlay = Control.new(); overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE; overlay.z_index = 500; root.add_child(overlay)
+
+func _free_node_safe(node: Node) -> void:
+	if node == null or not is_instance_valid(node):
+		return
+	var p := node.get_parent()
+	if p != null:
+		p.remove_child(node)
+	node.queue_free()
 
 # iOS-style interactive back: a drag that starts on the left screen edge pops the page.
 func _input(event: InputEvent) -> void:
@@ -1406,6 +1405,9 @@ func _stat_bar(bar_width: float, bar_height: float, value: int, max_value: int, 
 		lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
 		lbl.add_theme_constant_override("outline_size", outline_size)
+		lbl.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.72))
+		lbl.add_theme_constant_override("shadow_offset_x", 0)
+		lbl.add_theme_constant_override("shadow_offset_y", 1)
 		lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bar.add_child(lbl)
 	return bar
@@ -1454,6 +1456,41 @@ func _icon_badge(glyph: String, color: Color, diameter := 42, glyph_size := 20) 
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	badge.add_child(lbl)
 	return badge
+
+func _icon_texture_badge(icon_path: String, color: Color, diameter := 32, fallback_glyph := "★") -> Panel:
+	if not icon_path.is_empty() and ResourceLoader.exists(icon_path):
+		var badge := Panel.new()
+		badge.custom_minimum_size = Vector2(diameter, diameter)
+		badge.size = badge.custom_minimum_size
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var style := _panel(Color(color.r, color.g, color.b, 0.20), int(diameter / 2.0), color)
+		style.border_width_left = 2; style.border_width_right = 2; style.border_width_top = 2; style.border_width_bottom = 2
+		style.shadow_color = Color(0, 0, 0, 0.35)
+		style.shadow_size = 2
+		style.shadow_offset = Vector2(0, 1)
+		badge.add_theme_stylebox_override("panel", style)
+		var tr := TextureRect.new()
+		tr.texture = load(icon_path)
+		tr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var inset := float(diameter) * 0.14
+		tr.offset_left += inset; tr.offset_top += inset; tr.offset_right -= inset; tr.offset_bottom -= inset
+		badge.add_child(tr)
+		return badge
+	return _icon_badge(fallback_glyph, color, diameter, int(float(diameter) * 0.48))
+
+func _inline_icon(icon_path: String, icon_size := 14.0) -> TextureRect:
+	var tr := TextureRect.new()
+	if not icon_path.is_empty() and ResourceLoader.exists(icon_path):
+		tr.texture = load(icon_path)
+	tr.custom_minimum_size = Vector2(icon_size, icon_size)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return tr
 
 # Same medallion frame as _icon_badge, but drawing a GameIcon (a real little sword/shield/
 # pendant silhouette) instead of a Unicode glyph in a label.
@@ -1654,12 +1691,13 @@ func _build_audio() -> void:
 	]
 	if battle_music_streams.size() > 0:
 		battle_tension_music.stream = battle_music_streams[0]
-	map_music.finished.connect(func(): if not muted: map_music.play())
-	battle_music.finished.connect(func(): if not muted: battle_music.play())
-	battle_tension_music.finished.connect(func(): if not muted and battle_tension_music.volume_db > -40: battle_tension_music.play())
+	map_music.finished.connect(func(): if not muted and not _shutting_down and is_inside_tree(): map_music.play())
+	battle_music.finished.connect(func(): if not muted and not _shutting_down and is_inside_tree(): battle_music.play())
+	battle_tension_music.finished.connect(func(): if not muted and not _shutting_down and is_inside_tree() and battle_tension_music.volume_db > -40: battle_tension_music.play())
 	_build_sfx()
 
-func _exit_tree() -> void:
+func _stop_and_clear_audio() -> void:
+	_shutting_down = true
 	for player in [map_music, battle_music, battle_tension_music]:
 		if player != null and is_instance_valid(player):
 			player.stop()
@@ -1672,6 +1710,26 @@ func _exit_tree() -> void:
 	map_music_streams.clear()
 	battle_music_streams.clear()
 	_sfx_cache.clear()
+
+func shutdown_for_exit() -> void:
+	screen_generation += 1
+	battle_session += 1
+	auto_battle_active = false
+	_stop_and_clear_audio()
+	var in_tree := is_inside_tree()
+	for child in get_children():
+		if child is AudioStreamPlayer:
+			continue
+		if not in_tree:
+			remove_child(child)
+			child.free()
+		else:
+			child.queue_free()
+	root = null
+	overlay = null
+
+func _exit_tree() -> void:
+	_stop_and_clear_audio()
 
 func _build_sfx() -> void:
 	_sfx_pool.clear()
@@ -1694,7 +1752,7 @@ func _build_sfx() -> void:
 			_sfx_cache[sfx_name] = load(path)
 
 func play_sfx(sfx_name: String, pitch_range: float = 0.06, volume_db: float = 0.0) -> void:
-	if muted or sfx_muted: return
+	if _shutting_down or muted or sfx_muted: return
 	var stream: AudioStream = _sfx_cache.get(sfx_name, null)
 	if stream == null:
 		var path := "res://assets/audio/sfx/sfx_%s.wav" % sfx_name
@@ -1728,7 +1786,7 @@ func play_sfx(sfx_name: String, pitch_range: float = 0.06, volume_db: float = 0.
 	player.play()
 
 func _play_music(battle := false, stage_or_chapter: int = -1) -> void:
-	if muted: return
+	if _shutting_down or muted: return
 	var mus_vol: float = float(profile.get("music_volume", 1.0))
 	var target_db: float = 0.0 if mus_vol >= 0.99 else linear_to_db(maxf(mus_vol, 0.01))
 	if map_music != null: map_music.volume_db = target_db
@@ -2434,9 +2492,7 @@ func _show_feature_unlock_modal(entry: Dictionary) -> void:
 
 	var modal := _modal_dialog(modal_name, func():
 		var ex: Node = overlay.get_node_or_null(modal_name)
-		if ex:
-			if ex.get_parent(): ex.get_parent().remove_child(ex)
-			ex.queue_free()
+		_free_node_safe(ex)
 	)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -2477,9 +2533,7 @@ func _show_feature_unlock_modal(entry: Dictionary) -> void:
 
 	var btn := _button(t("ui.unlock_modal_confirm"), func():
 		var ex: Node = overlay.get_node_or_null(modal_name)
-		if ex:
-			if ex.get_parent(): ex.get_parent().remove_child(ex)
-			ex.queue_free()
+		_free_node_safe(ex)
 	, JADE, Vector2(180, 44))
 	btn.name = "UnlockConfirmBtn"
 	btn.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -3823,17 +3877,11 @@ func play_intro_cutscene(on_done: Callable = Callable()) -> IntroCutscene:
 
 func _close_settings() -> void:
 	if overlay == null: return
-	var existing: Node = overlay.get_node_or_null("SettingsModal")
-	if existing:
-		if existing.get_parent(): existing.get_parent().remove_child(existing)
-		existing.queue_free()
+	_free_node_safe(overlay.get_node_or_null("SettingsModal"))
 
 func show_auth_modal(on_success: Callable = Callable()) -> void:
 	if overlay == null: return
-	var existing: Node = overlay.get_node_or_null("AuthModal")
-	if existing != null:
-		if existing.get_parent(): existing.get_parent().remove_child(existing)
-		existing.queue_free()
+	_free_node_safe(overlay.get_node_or_null("AuthModal"))
 
 	var modal := _modal_dialog("AuthModal", func(): _close_auth_modal())
 
@@ -4088,10 +4136,7 @@ func show_auth_modal(on_success: Callable = Callable()) -> void:
 
 func _close_auth_modal() -> void:
 	if overlay == null: return
-	var existing: Node = overlay.get_node_or_null("AuthModal")
-	if existing != null:
-		if existing.get_parent(): existing.get_parent().remove_child(existing)
-		existing.queue_free()
+	_free_node_safe(overlay.get_node_or_null("AuthModal"))
 
 func _change_language(new_lang: String) -> void:
 	lang = new_lang
@@ -5018,16 +5063,16 @@ func _card_synergy_tags(card: Dictionary) -> String:
 	for effect in card.get("effects", []):
 		var op: String = str(effect.get("operation", ""))
 		if op == "status":
-			var glyph: String = {"burn":"🔥","poison":"☣","vulnerable":"💢","weak":"🌀","strength":"💪","focus":"✨"}.get(str(effect.get("status", "")), "")
+			var glyph: String = {"burn":"▲","poison":"☣","vulnerable":"▼","weak":"●","strength":"★","focus":"◉"}.get(str(effect.get("status", "")), "")
 			if not glyph.is_empty() and not tags.has(glyph): tags.append(glyph)
-		elif op == "draw" and not tags.has("🃏"):
-			tags.append("🃏")
+		elif op == "draw" and not tags.has("»"):
+			tags.append("»")
 	var special: String = str(card.get("special", ""))
-	var special_glyph: String = {"cleave":"⚔","critical":"✹","pierce":"🗡","stun":"⚡","recycleDiscard":"♻","recoverExhaust":"⚚"}.get(special, "")
+	var special_glyph: String = {"cleave":"⚔","critical":"✹","pierce":"†","stun":"ϟ","recycleDiscard":"♻","recoverExhaust":"⚚"}.get(special, "")
 	if not special_glyph.is_empty() and not tags.has(special_glyph): tags.append(special_glyph)
-	if card.get("boomerang", false) and not tags.has("🪃"): tags.append("🪃")
-	if card.get("reverb", false) and not tags.has("🔊"): tags.append("🔊")
-	if int(card.get("overload", 0)) > 0 and not tags.has("⚡"): tags.append("⚡")
+	if card.get("boomerang", false) and not tags.has("↺"): tags.append("↺")
+	if card.get("reverb", false) and not tags.has("≈"): tags.append("≈")
+	if int(card.get("overload", 0)) > 0 and not tags.has("ϟ"): tags.append("ϟ")
 	return " ".join(tags)
 
 # Appends the synergy-tag glyphs to an existing "Kind · Element" line, with no trailing
@@ -5065,3 +5110,26 @@ func _card_description(card: Dictionary) -> String:
 	if overload_amt > 0: parts.append(content.ui("desc.overload", lang) % overload_amt)
 	var sep := " · " if lang == "en" else "，"
 	return sep.join(parts)
+
+func _card_compact_description(card: Dictionary) -> String:
+	if card.get("kind", "") == "Curse":
+		return content.ui("desc.%s" % card.id, lang)
+	var parts: Array[String] = []
+	for effect in card.get("effects", []):
+		var op: String = str(effect.get("operation", ""))
+		match op:
+			"damage": parts.append(content.ui("desc.short.damage", lang) % int(effect.amount))
+			"shield": parts.append(content.ui("desc.short.shield", lang) % int(effect.amount))
+			"heal": parts.append(content.ui("desc.short.heal", lang) % int(effect.amount))
+			"draw": parts.append(content.ui("desc.short.draw", lang) % int(effect.amount))
+			"energy": parts.append(content.ui("desc.short.energy", lang) % int(effect.amount))
+			"status":
+				var st: String = str(effect.get("status", ""))
+				var skey := "desc.short.%s" % st
+				if SpiritContent.UI_TEXT.has(skey):
+					parts.append(content.ui(skey, lang) % int(effect.amount))
+				else:
+					parts.append(content.ui("desc.%s" % st, lang) % int(effect.amount))
+	if parts.is_empty():
+		return _card_description(card)
+	return "\n".join(parts.slice(0, 2))

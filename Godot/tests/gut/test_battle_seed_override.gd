@@ -14,11 +14,13 @@ func test_battle_seed_defaults_to_wall_clock_when_override_disabled():
 	assert_eq(game.test_seed_override, -1, "test_seed_override defaults to -1 (disabled) so real gameplay is unaffected")
 	var seed: int = game._battle_seed()
 	assert_true(seed >= 0 and seed <= 0x7fffffff, "wall-clock-derived seed stays within combat.gd's expected positive-int range (got %d)" % seed)
+	game.free()
 
 func test_battle_seed_returns_the_override_verbatim_when_set():
 	var game := SpiritGame.new()
 	game.test_seed_override = 12345
 	assert_eq(game._battle_seed(), 12345, "a set override is returned exactly, bypassing the wall clock entirely")
+	game.free()
 
 func test_battle_seed_is_reproducible_across_calls_once_overridden():
 	var game := SpiritGame.new()
@@ -26,8 +28,10 @@ func test_battle_seed_is_reproducible_across_calls_once_overridden():
 	var first: int = game._battle_seed()
 	var second: int = game._battle_seed()
 	assert_eq(first, second, "repeated calls with the same override must return the identical seed — this is the whole point")
+	game.free()
 
 func test_battle_seed_zero_is_a_valid_override_not_treated_as_disabled():
 	var game := SpiritGame.new()
 	game.test_seed_override = 0
 	assert_eq(game._battle_seed(), 0, "0 is a legitimate seed value; only -1 means disabled, so this must not fall through to the wall clock")
+	game.free()

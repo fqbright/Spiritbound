@@ -14,6 +14,10 @@ func before_all() -> void:
 	if had_real_save:
 		real_save_text = FileAccess.open(SpiritSave.PATH, FileAccess.READ).get_as_text()
 
+func after_each() -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+
 func after_all() -> void:
 	if had_real_save:
 		FileAccess.open(SpiritSave.PATH, FileAccess.WRITE).store_string(real_save_text)
@@ -110,17 +114,20 @@ func test_rewards_screen_card_choices_and_items_alignment():
 		if not blade.is_empty():
 			var plaque: Control = rew_screen._reward_item("Ember Blade", "First attack deals +3 damage", g.GOLD)
 			assert_true(plaque.custom_minimum_size.x <= 366.0, "[%s] Reward item plaque fits in 366px screen" % lang)
+			plaque.free()
 
 		# Check card row layout & Capstone highlight
 		var capstone_card: Dictionary = content.card("samadhiFire")
 		if not capstone_card.is_empty():
 			var cap_row: Control = rew_screen._reward_card_row(capstone_card)
 			assert_true(cap_row.get_combined_minimum_size().x <= 366.0, "[%s] Capstone card row fits in 366px" % lang)
+			cap_row.free()
 
 		var normal_card: Dictionary = content.card("strike")
 		if not normal_card.is_empty():
 			var norm_row: Control = rew_screen._reward_card_row(normal_card)
 			assert_true(norm_row.get_combined_minimum_size().x <= 366.0, "[%s] Normal card row fits in 366px" % lang)
+			norm_row.free()
 
 		g.free()
 
@@ -229,8 +236,9 @@ func test_title_login_screen_buttons_and_labels_no_overflow():
 
 		var apple_btn: Control = g.root.find_child("TitleAppleBtn", true, false)
 		var google_btn: Control = g.root.find_child("TitleGoogleBtn", true, false)
-		var guest_btn: Button = g.root.find_child("TitleGuestBtn", true, false) as Button
-		if apple_btn and google_btn and guest_btn:
+		var guest_btn: Node = g.root.find_child("TitleGuestBtn", true, false)
+		assert_null(guest_btn, "[%s] Redundant TitleGuestBtn removed (TitleStartBtn handles guest entry)" % lang)
+		if apple_btn and google_btn:
 			var oauth_stack: VBoxContainer = apple_btn.get_parent() as VBoxContainer
 			assert_not_null(oauth_stack, "[%s] TitleOAuthStack VBoxContainer exists" % lang)
 			if oauth_stack:
@@ -239,14 +247,11 @@ func test_title_login_screen_buttons_and_labels_no_overflow():
 				var oauth_w: float = oauth_stack.get_combined_minimum_size().x
 				assert_true(oauth_w <= 366.0,
 					"[%s] Title TitleOAuthStack width (%f) must be <= 366.0" % [lang, oauth_w])
-			var bot_row: HBoxContainer = guest_btn.get_parent() as HBoxContainer
-			assert_not_null(bot_row, "[%s] TitleGuestBtn resides in bottom utility HBoxContainer" % lang)
-			if bot_row:
-				assert_true(bot_row.get_combined_minimum_size().x <= 366.0,
-					"[%s] Title bot_row width (%f) must be <= 366.0" % [lang, bot_row.get_combined_minimum_size().x])
-			# Assert guest button has concise label, avoiding the unlinked paragraph
-			assert_true(guest_btn.text == "游客账号" or guest_btn.text == "Guest",
-				"[%s] TitleGuestBtn has concise label '%s'" % [lang, guest_btn.text])
+		var bot_row: HBoxContainer = g.root.find_child("TitleBotRow", true, false) as HBoxContainer
+		assert_not_null(bot_row, "[%s] TitleBotRow utility HBoxContainer exists" % lang)
+		if bot_row:
+			assert_true(bot_row.get_combined_minimum_size().x <= 366.0,
+				"[%s] Title bot_row width (%f) must be <= 366.0" % [lang, bot_row.get_combined_minimum_size().x])
 
 		# Verify all controls on the title page fit within 366.0
 		if start_btn:

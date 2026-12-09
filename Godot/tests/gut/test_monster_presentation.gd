@@ -9,6 +9,10 @@ var content: SpiritContent
 func before_all():
 	content = SpiritContent.new()
 
+func after_each():
+	await get_tree().process_frame
+	await get_tree().process_frame
+
 func _create_game() -> SpiritGame:
 	var g := SpiritGame.new()
 	g.content = content

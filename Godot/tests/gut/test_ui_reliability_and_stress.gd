@@ -14,6 +14,10 @@ func before_all():
 	if had_real_save:
 		real_save_text = FileAccess.open(SpiritSave.PATH, FileAccess.READ).get_as_text()
 
+func after_each():
+	await get_tree().process_frame
+	await get_tree().process_frame
+
 func after_all():
 	if had_real_save:
 		FileAccess.open(SpiritSave.PATH, FileAccess.WRITE).store_string(real_save_text)

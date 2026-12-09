@@ -24,6 +24,10 @@ func _create_game(lang := "zh-Hans") -> SpiritGame:
 	g.add_child(g.overlay)
 	return g
 
+func after_each():
+	await get_tree().process_frame
+	await get_tree().process_frame
+
 # ------------------------------------------------------------------------------
 # 1. Top Header Row: Truncation & Badges Sub-Row Never Exceed Screen Width (366px)
 # ------------------------------------------------------------------------------
@@ -76,7 +80,7 @@ func test_top_header_never_overflows_in_chinese_and_english():
 			assert_true(sub_row.get_combined_minimum_size().x <= 366.0,
 				"[%s] sub_row with %s weather <= 366.0" % [lang, affix])
 
-		game.queue_free()
+		game.free()
 
 # ------------------------------------------------------------------------------
 # 2. Combat Action & Resource Bar: All 7 Buttons Fit Without Overflow (< 366px)
@@ -150,7 +154,7 @@ func test_combat_action_bar_all_buttons_never_overflow():
 		assert_true(total_calc_w <= 366.0,
 			"[%s] Total calculated action bar width (%f) must be <= 366.0" % [lang, total_calc_w])
 
-		game.queue_free()
+		game.free()
 
 # ------------------------------------------------------------------------------
 # 3. Enemy Status Badges: Wraps Cleanly in HFlowContainer Without Exceeding Unit Width
@@ -199,7 +203,7 @@ func test_enemy_status_badges_never_overflow_unit_width():
 		assert_true(badges_container.custom_minimum_size.x <= unit_w,
 			"Enemy_%d badges_container width (%f) <= unit_w (%f)" % [i, badges_container.custom_minimum_size.x, unit_w])
 
-	game.queue_free()
+	game.free()
 
 # ------------------------------------------------------------------------------
 # 4. Player Side Panel: Clamped to Max 4 Columns and Stays Within Screen Margin
@@ -249,7 +253,7 @@ func test_player_side_panel_never_overflows_screen():
 		assert_true(right_edge <= 366.0,
 			"[%s] PlayerSidePanel right edge (%f) must not exceed screen page width (366.0)" % [lang, right_edge])
 
-		game.queue_free()
+		game.free()
 
 # ------------------------------------------------------------------------------
 # 5. Retreat Confirmation Modal & Progressive Speed / Auto Unlocks
@@ -343,7 +347,7 @@ func test_retreat_confirmation_modal_and_progressive_unlocks():
 	assert_false(speed_btn.text.begins_with("🔒"), "Speed unlocked at Chapter 4")
 	assert_eq(game.get_max_allowed_speed(), 4.0, "Max allowed speed is 4x at Chapter 4")
 
-	game.queue_free()
+	game.free()
 
 func test_title_screen_long_email_and_layout_bounds():
 	var game := _create_game("zh-Hans")
@@ -370,4 +374,4 @@ func test_title_screen_long_email_and_layout_bounds():
 			break
 	assert_not_null(acc_card, "Account status card found")
 
-	game.queue_free()
+	game.free()

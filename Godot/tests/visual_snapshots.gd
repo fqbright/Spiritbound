@@ -215,15 +215,15 @@ func _run() -> void:
 	print("  SPIRITBOUND MOBILE VISUAL SNAPSHOTTER (390x844, ZH+EN)")
 	print("========================================================\n")
 
-	var extended := false
+	var extended := true
 	var cli_args: PackedStringArray = OS.get_cmdline_user_args()
 	for a: String in cli_args:
-		if a == "--extended":
-			extended = true
-	if not extended:
+		if a == "--core-only":
+			extended = false
+	if extended:
 		for a: String in OS.get_cmdline_args():
-			if a == "--extended":
-				extended = true
+			if a == "--core-only":
+				extended = false
 
 	var scene: PackedScene = load("res://Main.tscn")
 	var game: Control = scene.instantiate()
@@ -235,6 +235,12 @@ func _run() -> void:
 	if extended:
 		await _capture_extended_screens(game, "zh-Hans", AUDIT_DIR_ZH)
 		await _capture_extended_screens(game, "en", AUDIT_DIR_EN)
+
+	game.shutdown_for_exit()
+	game.queue_free()
+	await process_frame
+	await create_timer(0.1).timeout
+	await process_frame
 
 	print("\n========================================================")
 	print("  🎉 ALL %d BILINGUAL SCREENSHOTS CAPTURED (ZH + EN)" % (28 if extended else 18))

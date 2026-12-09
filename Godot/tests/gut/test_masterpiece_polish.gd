@@ -67,12 +67,14 @@ func test_evaluate_deck_archetype():
 	# Fire deck
 	var fire_deck := ["cinder_slash", "samadhiFire", "foxfire", "defend", "strike"]
 	var fire_arch: Dictionary = shop_deck._evaluate_deck_archetype(fire_deck)
-	assert_eq(fire_arch.icon, "🔥", "Fire deck produces fire icon")
+	assert_eq(fire_arch.icon, "▲", "Fire deck produces clean Xianxia fire glyph")
+	assert_eq(str(fire_arch.get("icon_path", "")), "res://assets/icons/rune_burning.png", "Fire deck exposes painted icon_path")
 
 	# Poison deck
 	var poison_deck := ["venom_fang", "catalyst", "corrosive_acid", "defend", "strike"]
 	var poison_arch: Dictionary = shop_deck._evaluate_deck_archetype(poison_deck)
-	assert_eq(poison_arch.icon, "☠️", "Poison deck produces poison icon")
+	assert_eq(poison_arch.icon, "☠", "Poison deck produces clean Xianxia poison glyph")
+	assert_eq(str(poison_arch.get("icon_path", "")), "res://assets/icons/rune_siphon.png", "Poison deck exposes painted icon_path")
 
 	# Balanced deck
 	var balanced_deck := ["strike", "defend", "cinder_slash", "venom_fang", "glacial_barrier"]

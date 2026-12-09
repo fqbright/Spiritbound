@@ -666,4 +666,9 @@ func _run() -> void:
 		game.show_deck()
 		await _audit_screen(game, "14_deck_expanded", lang_code)
 
+	game.shutdown_for_exit()
+	game.queue_free()
+	await process_frame
+	await create_timer(0.1).timeout
+	await process_frame
 	_report_and_quit(0)
