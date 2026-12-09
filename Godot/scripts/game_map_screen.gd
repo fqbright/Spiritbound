@@ -1350,9 +1350,15 @@ func _add_stage_pin(index: int) -> void:
 
 func _show_chapter_jump_modal() -> void:
 	if g.overlay == null: return
+	var existing: Node = g.overlay.get_node_or_null("ChapterJumpModal")
+	if existing != null:
+		if existing.get_parent(): existing.get_parent().remove_child(existing)
+		existing.queue_free()
 	var modal := g._modal_dialog("ChapterJumpModal", func():
 		var ex: Node = g.overlay.get_node_or_null("ChapterJumpModal")
-		if ex: ex.queue_free()
+		if ex != null:
+			if ex.get_parent(): ex.get_parent().remove_child(ex)
+			ex.queue_free()
 	)
 
 	var center := CenterContainer.new()
@@ -1376,16 +1382,18 @@ func _show_chapter_jump_modal() -> void:
 	panel.add_child(list)
 
 	var head := HBoxContainer.new()
-	var title_text := "行历画卷 · 快速跳转" if g.lang == "zh-Hans" else "Chronicle · Quick Jump"
-	head.add_child(g._label(title_text, 16, g.GOLD))
-	var close_btn := g._button("✕", func(): modal.queue_free(), Color("17363e"), Vector2(30, 30))
+	head.add_child(g._label(g.t("ui.chapter_jump_title"), 16, g.GOLD))
+	var close_btn := g._button("✕", func():
+		if is_instance_valid(modal):
+			if modal.get_parent(): modal.get_parent().remove_child(modal)
+			modal.queue_free()
+	, Color("17363e"), Vector2(30, 30))
 	close_btn.name = "ChapterJumpCloseBtn"
 	close_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 	head.add_child(close_btn)
 	list.add_child(head)
 
-	var sub_text := "点击已解锁章节，快速穿梭画卷" if g.lang == "zh-Hans" else "Tap an unlocked chapter to travel"
-	list.add_child(g._label(sub_text, 11, g.MUTED))
+	list.add_child(g._label(g.t("ui.chapter_jump_sub"), 11, g.MUTED))
 
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(298, 320)
@@ -1402,12 +1410,14 @@ func _show_chapter_jump_modal() -> void:
 	for ch_idx in range(max_unlocked_ch + 1):
 		var ch_name := g.content.chapter_name(ch_idx, g.lang)
 		var is_cur := (ch_idx == g.current_map_chapter)
-		var btn_text := "第 %d 章 · %s%s" % [ch_idx + 1, ch_name, (" ★" if is_cur else "")]
+		var btn_text := g.tf("ui.chapter_jump_item_fmt", [ch_idx + 1, ch_name, (" ★" if is_cur else "")])
 		var btn_color := g.JADE if is_cur else Color("15262c")
 		var target_ch := ch_idx
 		var ch_btn := g._button(btn_text, func():
 			g.current_map_chapter = target_ch
-			modal.queue_free()
+			if is_instance_valid(modal):
+				if modal.get_parent(): modal.get_parent().remove_child(modal)
+				modal.queue_free()
 			show_map()
 			g._haptic("light")
 		, btn_color, Vector2(0, 34))

@@ -512,6 +512,7 @@ func run() -> void:
 
 	# === DATA & TRANSLATION INTEGRITY ===
 	var missing_i18n := 0
+	var placeholder_mismatches := 0
 	for key in content.UI_TEXT:
 		var item: Dictionary = content.UI_TEXT[key]
 		var zh: String = str(item.get("zh-Hans", ""))
@@ -519,7 +520,13 @@ func run() -> void:
 		if zh.strip_edges().is_empty() or en.strip_edges().is_empty():
 			missing_i18n += 1
 			push_error("Missing translation for key: %s (zh='%s', en='%s')" % [key, zh, en])
+		var zh_ph := _extract_placeholders(zh)
+		var en_ph := _extract_placeholders(en)
+		if zh_ph != en_ph:
+			placeholder_mismatches += 1
+			push_error("Placeholder mismatch for key '%s': zh=%s vs en=%s" % [key, str(zh_ph), str(en_ph)])
 	check(missing_i18n == 0, "all %d UI_TEXT keys have valid zh-Hans and en strings" % content.UI_TEXT.size())
+	check(placeholder_mismatches == 0, "all %d UI_TEXT keys have matching printf placeholders between zh-Hans and en" % content.UI_TEXT.size())
 
 	var invalid_cards := 0
 	for c in content.cards:
@@ -575,6 +582,37 @@ func run() -> void:
 	var loaded_save := SpiritSave.load_profile(content)
 	check(loaded_save.deck.size() == 25, "corrupted save deck auto-repairs to 25 cards on load")
 	check(loaded_save.get("battle_speed", 0.0) == 1.0, "save defaults battle_speed to 1.0")
+
+	# Fused cards persistence schema: defaults is Dictionary, legacy Array migrates to {}, populated Dict survives round-trip
+	var default_fc: Variant = SpiritSave.defaults(content).get("fused_cards")
+	check(default_fc is Dictionary, "SpiritSave.defaults().fused_cards is a Dictionary")
+	var legacy_fc_save := SpiritSave.defaults(content)
+	legacy_fc_save["fused_cards"] = []
+	var legacy_f := FileAccess.open(SpiritSave.PATH, FileAccess.WRITE)
+	legacy_f.store_string(JSON.stringify(legacy_fc_save))
+	legacy_f.close()
+	var loaded_legacy_fc := SpiritSave.load_profile(content)
+	check(loaded_legacy_fc.get("fused_cards") is Dictionary and (loaded_legacy_fc.get("fused_cards") as Dictionary).is_empty(),
+		"SpiritSave.load_profile() migrates legacy Array fused_cards to an empty Dictionary")
+	var populated_fc_save := SpiritSave.defaults(content)
+	populated_fc_save["fused_cards"] = {
+		"fused_strike_ward": {
+			"id": "fused_strike_ward",
+			"nameKey": "card.fused_strike_ward",
+			"name": "打击·护盾",
+			"name_en": "Strike / Ward",
+			"cost": 1,
+			"damage": 6,
+			"shield": 5,
+			"effects": [{"operation": "damage", "target": "opponent", "amount": 6}, {"operation": "shield", "target": "actor", "amount": 5}]
+		}
+	}
+	var pop_f := FileAccess.open(SpiritSave.PATH, FileAccess.WRITE)
+	pop_f.store_string(JSON.stringify(populated_fc_save))
+	pop_f.close()
+	var loaded_pop_fc := SpiritSave.load_profile(content)
+	check(loaded_pop_fc.get("fused_cards") is Dictionary and (loaded_pop_fc.get("fused_cards") as Dictionary).has("fused_strike_ward"),
+		"SpiritSave.load_profile() preserves populated fused_cards Dictionary entries across save round-trip")
 
 	# Keyword glossary bilingual completeness
 	var expected_keywords: Array[String] = [
@@ -2325,6 +2363,25 @@ func run() -> void:
 
 	print("SPIRITBOUND TESTS: %d checks, %d failures" % [checks,failures])
 	quit(1 if failures else 0)
+
+func _extract_placeholders(s: String) -> Array[String]:
+	var out: Array[String] = []
+	var i := 0
+	var n := s.length()
+	while i < n:
+		if s[i] == "%":
+			if i + 1 < n and s[i + 1] == "%":
+				i += 2
+				continue
+			var j := i + 1
+			while j < n and s[j] in "-+#0123456789.*":
+				j += 1
+			if j < n and s[j] in "sdifoxXeEgGc":
+				out.append(s.substr(i, j - i + 1))
+				i = j + 1
+				continue
+		i += 1
+	return out
 
 func _unique_count(values: Array) -> int:
 	var seen := {}

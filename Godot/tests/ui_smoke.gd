@@ -4480,6 +4480,7 @@ func _run() -> void:
 		check(str(enc.get("add_name", "")) == expected_minion_name, "stage %d adds share chapter %d minion name '%s'" % [s_idx, chapter, expected_minion_name])
 	check(all_stage_arts.size() == 250, "all 250 small stages have 100% unique main enemy arts")
 
+	await _english_localization_and_modal_checks(game)
 	_ui_readability_checks(game)
 
 	_restore_save()
@@ -4503,6 +4504,246 @@ func _run() -> void:
 #   4. the leftmost hand card's cost badge stays inside the hand's clip (it was half cut off)
 #   5. no repeated glyph stands in for a currency icon (the ◆/✧/◈ regression, kept from the
 #      shop rework so the two guards live together)
+func _collect_cjk_texts(node: Node, ignore_names: Array = []) -> Array:
+	var found: Array = []
+	if node == null or not is_instance_valid(node):
+		return found
+	if node is Control:
+		var ctrl := node as Control
+		if not ctrl.is_visible_in_tree():
+			return found
+		if str(ctrl.name) in ignore_names:
+			return found
+		if ctrl is Label or ctrl is Button:
+			var txt: String = (ctrl as Label).text if ctrl is Label else (ctrl as Button).text
+			var stripped := txt.strip_edges()
+			var allowed_lang_btn: bool = (stripped == "中 / EN" or stripped == "简体中文" or stripped == "🌐 中 / EN")
+			if not allowed_lang_btn:
+				for i in range(stripped.length()):
+					var code: int = stripped.unicode_at(i)
+					if code >= 0x4E00 and code <= 0x9FFF:
+						found.append("%s (%s): %s" % [ctrl.name, ctrl.get_class(), stripped])
+						break
+	for child in node.get_children():
+		found.append_array(_collect_cjk_texts(child, ignore_names))
+	return found
+
+func _english_localization_and_modal_checks(game: Control) -> void:
+	section("== English zero-CJK & modal clickability ==")
+	var saved_lang: String = game.lang
+	var saved_prof: Dictionary = game.profile.duplicate(true)
+	var saved_seed: int = int(game.test_seed_override)
+
+	game.profile = SpiritSave.defaults(game.content)
+	game.profile.account.name = "SpiritTester"
+	game.profile.language = "en"
+	game.profile.unlocked = 10
+	game.profile.gold = 500
+	game.lang = "en"
+
+	# Test 1 — Core Screens Zero-CJK in en
+	game.show_map()
+	await process_frame
+	var map_cjk := _collect_cjk_texts(game.root)
+	check(map_cjk.is_empty(), "en Map screen has zero CJK leaks (%s)" % str(map_cjk))
+
+	game.show_camp()
+	await process_frame
+	var camp_cjk := _collect_cjk_texts(game.root)
+	check(camp_cjk.is_empty(), "en Camp screen has zero CJK leaks (%s)" % str(camp_cjk))
+
+	game.show_deck()
+	await process_frame
+	var deck_cjk := _collect_cjk_texts(game.root)
+	check(deck_cjk.is_empty(), "en Deck screen has zero CJK leaks (%s)" % str(deck_cjk))
+
+	game.show_shop()
+	await process_frame
+	var shop_cjk := _collect_cjk_texts(game.root)
+	check(shop_cjk.is_empty(), "en Shop screen has zero CJK leaks (%s)" % str(shop_cjk))
+
+	game.test_seed_override = 101
+	game.begin_battle(0)
+	await process_frame
+	game.combat.state.phase = "won"
+	game.show_reward()
+	await process_frame
+	var reward_cjk := _collect_cjk_texts(game.root)
+	check(reward_cjk.is_empty(), "en Reward screen has zero CJK leaks (%s)" % str(reward_cjk))
+
+	# Test 2 — Battle Screen (tier >= 2 BossRageBar) + CombatPillModal in en
+	game.profile.alchemy_pills = {"qi_pill": 1, "iron_shield_pill": 1, "nine_turn_pill": 0}
+	game.test_seed_override = 101
+	game.begin_battle(4)
+	await process_frame
+	game.combat.state.enemies[0]["tier"] = 3
+	game.combat.state.enemies[0]["rage"] = 45
+	game.combat.state.enemies[0]["is_enraged"] = false
+	game.show_battle()
+	await process_frame
+	var rage_bar: Node = game.root.find_child("BossRageBar", true, false)
+	check(rage_bar != null, "BossRageBar renders on tier>=2 boss in en mode")
+	var battle_cjk := _collect_cjk_texts(game.root)
+	check(battle_cjk.is_empty(), "en Battle screen with BossRageBar (calm) has zero CJK leaks (%s)" % str(battle_cjk))
+
+	game.combat.state.enemies[0]["is_enraged"] = true
+	game.show_battle()
+	await process_frame
+	var enraged_bar: Node = game.root.find_child("BossRageBar", true, false)
+	check(enraged_bar != null, "BossRageBar renders in enraged state")
+	var battle_enraged_cjk := _collect_cjk_texts(game.root)
+	check(battle_enraged_cjk.is_empty(), "en Battle screen with BossRageBar (enraged) has zero CJK leaks (%s)" % str(battle_enraged_cjk))
+
+	game._battle_screen._show_combat_pill_modal()
+	await process_frame
+	var pill_modal: Node = game.overlay.get_node_or_null("CombatPillModal")
+	check(pill_modal != null, "CombatPillModal opens in overlay")
+	if pill_modal != null:
+		var pill_cjk := _collect_cjk_texts(pill_modal)
+		check(pill_cjk.is_empty(), "en CombatPillModal has zero CJK leaks (%s)" % str(pill_cjk))
+		var qi_use_btn := pill_modal.find_child("CombatPillUseBtn_qi_pill", true, false) as Button
+		var cancel_btn := pill_modal.find_child("CombatPillCancelBtn", true, false) as Button
+		check_clickable(qi_use_btn, "CombatPillUseBtn_qi_pill")
+		check_clickable(cancel_btn, "CombatPillCancelBtn")
+	# Same-frame reopen must keep exact name "CombatPillModal"
+	game._battle_screen._show_combat_pill_modal()
+	game._battle_screen._show_combat_pill_modal()
+	var pill_modal_reopen: Node = game.overlay.get_node_or_null("CombatPillModal")
+	check(pill_modal_reopen != null, "CombatPillModal same-frame reopen preserves exact node name")
+	await process_frame
+	if pill_modal_reopen != null:
+		var qi_use_btn2 := pill_modal_reopen.find_child("CombatPillUseBtn_qi_pill", true, false) as Button
+		check(qi_use_btn2 != null, "CombatPillUseBtn_qi_pill exists after same-frame reopen")
+		if qi_use_btn2 != null:
+			qi_use_btn2.pressed.emit()
+			await process_frame
+			check(bool(game.combat.state.get("pill_used_this_combat", false)) == true, "using qi_pill marks pill_used_this_combat = true")
+			check(int(game.profile.alchemy_pills.get("qi_pill", -1)) == 0, "using qi_pill decrements alchemy_pills.qi_pill to 0")
+			check(game.overlay.get_node_or_null("CombatPillModal") == null, "CombatPillModal closes cleanly after using pill")
+
+	# Test 3 — CardFusionModal in en + End-to-End Synthesis + Persistence
+	game.show_camp()
+	await process_frame
+	game._camp_screen.show_card_fusion_modal()
+	await process_frame
+	var fusion_modal: Node = game.overlay.get_node_or_null("CardFusionModal")
+	check(fusion_modal != null, "CardFusionModal opens in overlay")
+	if fusion_modal != null:
+		var fusion_cjk := _collect_cjk_texts(fusion_modal)
+		check(fusion_cjk.is_empty(), "en CardFusionModal has zero CJK leaks (%s)" % str(fusion_cjk))
+		var opt0 := fusion_modal.find_child("CardFusionOptBtn_0", true, false) as Button
+		var opt1 := fusion_modal.find_child("CardFusionOptBtn_1", true, false) as Button
+		var preview_lbl := fusion_modal.find_child("CardFusionPreviewLabel", true, false) as Label
+		var synth_btn := fusion_modal.find_child("CardFusionSynthesizeBtn", true, false) as Button
+		check_clickable(opt0, "CardFusionOptBtn_0")
+		check_clickable(opt1, "CardFusionOptBtn_1")
+		check(synth_btn != null and synth_btn.disabled, "CardFusionSynthesizeBtn exists and starts disabled")
+		if opt0 != null and opt1 != null and preview_lbl != null and synth_btn != null:
+			opt0.pressed.emit()
+			opt1.pressed.emit()
+			await process_frame
+			check(not preview_lbl.text.strip_edges().is_empty() and not ("✦ · ✦" in preview_lbl.text) and not ("✦  /  ✦" in preview_lbl.text),
+				"CardFusionPreviewLabel displays non-empty English card names: %s" % preview_lbl.text.replace("\n", " | "))
+			var fusion_preview_cjk := _collect_cjk_texts(fusion_modal)
+			check(fusion_preview_cjk.is_empty(), "en CardFusionModal preview has zero CJK leaks (%s)" % str(fusion_preview_cjk))
+			check(not synth_btn.disabled, "CardFusionSynthesizeBtn enables after picking 2 cards")
+			check_clickable(synth_btn, "CardFusionSynthesizeBtn")
+			synth_btn.pressed.emit()
+			await process_frame
+			check(game.profile.get("fused_cards") is Dictionary and (game.profile.get("fused_cards") as Dictionary).size() >= 1,
+				"CardFusion synthesis stores fused card in profile.fused_cards Dictionary")
+			var has_fused_in_deck := false
+			var fused_key := ""
+			for cid in game.profile.deck:
+				if str(cid).begins_with("fused_"):
+					has_fused_in_deck = true
+					fused_key = str(cid)
+					break
+			check(has_fused_in_deck, "synthesized fused_* card id is added to profile.deck")
+			var reloaded := SpiritSave.load_profile(game.content)
+			check(reloaded.get("fused_cards") is Dictionary and (reloaded.get("fused_cards") as Dictionary).has(fused_key),
+				"SpiritSave.load_profile() preserves synthesized fused card '%s'" % fused_key)
+
+	# Test 4 — ChapterJumpModal, VictoryScrollModal, BattleChronicleModal & DeckLensModal in en
+	game.profile.unlocked = 10
+	game.show_map()
+	await process_frame
+	game._map_screen._show_chapter_jump_modal()
+	await process_frame
+	var cj_modal: Node = game.overlay.get_node_or_null("ChapterJumpModal")
+	check(cj_modal != null, "ChapterJumpModal opens in overlay")
+	if cj_modal != null:
+		var cj_cjk := _collect_cjk_texts(cj_modal)
+		check(cj_cjk.is_empty(), "en ChapterJumpModal has zero CJK leaks (%s)" % str(cj_cjk))
+		var cj_btn0 := cj_modal.find_child("ChapterJumpBtn_0", true, false) as Button
+		var cj_close := cj_modal.find_child("ChapterJumpCloseBtn", true, false) as Button
+		check_clickable(cj_btn0, "ChapterJumpBtn_0")
+		check_clickable(cj_close, "ChapterJumpCloseBtn")
+		if cj_close != null:
+			cj_close.pressed.emit()
+			await process_frame
+			check(game.overlay.get_node_or_null("ChapterJumpModal") == null, "ChapterJumpModal closes cleanly")
+
+	game.battle_telemetry = {"turns": 3, "dmg_dealt": 42, "dmg_blocked": 15, "card_impact": {"strike": 24}}
+	game._rewards_screen._show_victory_scroll_modal()
+	await process_frame
+	var vs_modal: Node = game.overlay.get_node_or_null("VictoryScrollModal")
+	check(vs_modal != null, "VictoryScrollModal opens in overlay")
+	if vs_modal != null:
+		var vs_cjk := _collect_cjk_texts(vs_modal)
+		check(vs_cjk.is_empty(), "en VictoryScrollModal has zero CJK leaks (%s)" % str(vs_cjk))
+		var copy_scroll := vs_modal.find_child("CopyScrollBtn", true, false) as Button
+		var close_scroll := vs_modal.find_child("CloseScrollBtn", true, false) as Button
+		check_clickable(copy_scroll, "CopyScrollBtn")
+		check_clickable(close_scroll, "CloseScrollBtn")
+	game._rewards_screen._show_victory_scroll_modal()
+	game._rewards_screen._show_victory_scroll_modal()
+	var vs_reopen: Node = game.overlay.get_node_or_null("VictoryScrollModal")
+	check(vs_reopen != null, "VictoryScrollModal same-frame reopen preserves exact node name")
+	await process_frame
+	if vs_reopen != null:
+		var close_scroll2 := vs_reopen.find_child("CloseScrollBtn", true, false) as Button
+		if close_scroll2 != null:
+			close_scroll2.pressed.emit()
+			await process_frame
+			check(game.overlay.get_node_or_null("VictoryScrollModal") == null, "VictoryScrollModal closes cleanly")
+
+	game._rewards_screen._show_battle_chronicle_modal()
+	await process_frame
+	var bc_modal: Node = game.overlay.get_node_or_null("BattleChronicleModal")
+	check(bc_modal != null, "BattleChronicleModal opens in overlay")
+	if bc_modal != null:
+		var bc_cjk := _collect_cjk_texts(bc_modal)
+		check(bc_cjk.is_empty(), "en BattleChronicleModal has zero CJK leaks (%s)" % str(bc_cjk))
+		var bc_close := bc_modal.find_child("BattleChronicleCloseBtn", true, false) as Button
+		check_clickable(bc_close, "BattleChronicleCloseBtn")
+		if bc_close != null:
+			bc_close.pressed.emit()
+			await process_frame
+			check(game.overlay.get_node_or_null("BattleChronicleModal") == null, "BattleChronicleModal closes cleanly")
+
+	game.show_deck()
+	await process_frame
+	game._shop_deck_screen._show_deck_lens_modal()
+	await process_frame
+	var dl_modal: Node = game.overlay.get_node_or_null("DeckLensModal")
+	check(dl_modal != null, "DeckLensModal opens in overlay")
+	if dl_modal != null:
+		var dl_cjk := _collect_cjk_texts(dl_modal)
+		check(dl_cjk.is_empty(), "en DeckLensModal has zero CJK leaks (%s)" % str(dl_cjk))
+		var dl_close := dl_modal.find_child("DeckLensCloseBtn", true, false) as Button
+		check_clickable(dl_close, "DeckLensCloseBtn")
+		if dl_close != null:
+			dl_close.pressed.emit()
+			await process_frame
+			check(game.overlay.get_node_or_null("DeckLensModal") == null, "DeckLensModal closes cleanly")
+
+	# Restore clean state for subsequent checks
+	game.lang = saved_lang
+	game.profile = saved_prof
+	game.test_seed_override = saved_seed
+	SpiritSave.write(game.profile)
+
 func _ui_readability_checks(game: Control) -> void:
 	section("== ui readability ==")
 

@@ -416,8 +416,13 @@ func tf(key: String, args) -> String:
 
 func _enemy_name(enemy: Dictionary) -> String:
 	if lang == "en":
-		return str(enemy.get("name_en", enemy.name))
-	return str(enemy.name)
+		return str(enemy.get("name_en", enemy.get("name", t("ui.enemy_default_name"))))
+	return str(enemy.get("name", t("ui.enemy_default_name")))
+
+func _card_name(card_data: Dictionary, fallback_id := "") -> String:
+	if card_data.has("nameKey") and not str(card_data.nameKey).is_empty():
+		return content.text(str(card_data.nameKey), lang)
+	return str(card_data.get("name_en" if lang == "en" else "name", fallback_id))
 
 func _equip_name(item: Dictionary) -> String:
 	return content.equip_name(item, lang)
@@ -3675,18 +3680,18 @@ func show_cloud_conflict_modal(local_p: Dictionary, cloud_p: Dictionary, on_reso
 	var local_card := VBoxContainer.new()
 	local_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	local_card.add_child(_label(t("ui.cloud_conflict_local"), 12, JADE, HORIZONTAL_ALIGNMENT_CENTER))
-	local_card.add_child(_label("关卡: %d" % int(local_p.get("unlocked", 0)), 10, TEXT, HORIZONTAL_ALIGNMENT_CENTER))
-	local_card.add_child(_label("雷劫: T%d" % int(local_p.get("highest_ascension", 0)), 10, Color("fef08a"), HORIZONTAL_ALIGNMENT_CENTER))
-	local_card.add_child(_label("灵石: %d" % int(local_p.get("spirit_jade", 0)), 10, GOLD, HORIZONTAL_ALIGNMENT_CENTER))
+	local_card.add_child(_label(tf("ui.cloud_stat_stage", int(local_p.get("unlocked", 0))), 10, TEXT, HORIZONTAL_ALIGNMENT_CENTER))
+	local_card.add_child(_label(tf("ui.cloud_stat_ascension", int(local_p.get("highest_ascension", 0))), 10, Color("fef08a"), HORIZONTAL_ALIGNMENT_CENTER))
+	local_card.add_child(_label(tf("ui.cloud_stat_jade", int(local_p.get("spirit_jade", 0))), 10, GOLD, HORIZONTAL_ALIGNMENT_CENTER))
 	compare_row.add_child(local_card)
 
 	# Cloud card
 	var cloud_card := VBoxContainer.new()
 	cloud_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cloud_card.add_child(_label(t("ui.cloud_conflict_cloud"), 12, Color("38bdf8"), HORIZONTAL_ALIGNMENT_CENTER))
-	cloud_card.add_child(_label("关卡: %d" % int(cloud_p.get("unlocked", 0)), 10, TEXT, HORIZONTAL_ALIGNMENT_CENTER))
-	cloud_card.add_child(_label("雷劫: T%d" % int(cloud_p.get("highest_ascension", 0)), 10, Color("fef08a"), HORIZONTAL_ALIGNMENT_CENTER))
-	cloud_card.add_child(_label("灵石: %d" % int(cloud_p.get("spirit_jade", 0)), 10, GOLD, HORIZONTAL_ALIGNMENT_CENTER))
+	cloud_card.add_child(_label(tf("ui.cloud_stat_stage", int(cloud_p.get("unlocked", 0))), 10, TEXT, HORIZONTAL_ALIGNMENT_CENTER))
+	cloud_card.add_child(_label(tf("ui.cloud_stat_ascension", int(cloud_p.get("highest_ascension", 0))), 10, Color("fef08a"), HORIZONTAL_ALIGNMENT_CENTER))
+	cloud_card.add_child(_label(tf("ui.cloud_stat_jade", int(cloud_p.get("spirit_jade", 0))), 10, GOLD, HORIZONTAL_ALIGNMENT_CENTER))
 	compare_row.add_child(cloud_card)
 
 	list.add_child(compare_row)
