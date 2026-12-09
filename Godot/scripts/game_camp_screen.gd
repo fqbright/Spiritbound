@@ -77,7 +77,7 @@ func _build_compendium_milestones_bar(pct: int) -> Control:
 		var is_claimed: bool = claimed.has(target)
 		var is_ready: bool = pct >= target and not is_claimed
 		var text_str: String = "✓ %d%%" % target if is_claimed else (g.tf("ui.compendium_milestone_btn_fmt", target) if is_ready else "🔒 %d%%" % target)
-		var btn := g._button(text_str, func(): _claim_compendium_milestone(target), g.GOLD if is_ready else Color("1a352c"), Vector2(0, 26))
+		var btn := g._button(text_str, func(): _claim_compendium_milestone(target), g.GOLD if is_ready else Color("1a352c"), Vector2(0, 44))
 		btn.name = "MilestoneBtn_%d" % target
 		btn.disabled = not is_ready
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -864,7 +864,7 @@ func _account_panel() -> Control:
 	if is_linked:
 		status_text = g.tf("ui.auth_status_linked", "Apple" if provider == "apple" else "Google")
 	names.add_child(g._label(status_text, 9, g.JADE if is_linked else Color("e09c48")))
-	var rename_btn := g._button(g.t("ui.account_rename"), func(): g.show_account_setup(true), Color("17363e"), Vector2(52, 34))
+	var rename_btn := g._button(g.t("ui.account_rename"), func(): g.show_account_setup(true), Color("17363e"), Vector2(56, 44))
 	rename_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	head.add_child(rename_btn)
 
@@ -876,14 +876,14 @@ func _account_panel() -> Control:
 	if is_linked:
 		var cloud := g._button(g.t("ui.auth_cloud_sync_now"), func():
 			SpiritAuth.sync_cloud_save(g)
-		, Color("1a3d34"), Vector2(0, 38))
+		, Color("1a3d34"), Vector2(0, 44))
 		cloud.name = "CampCloudSyncBtn"
 		stack.add_child(cloud)
 		stack.add_child(g._label(g.t("ui.auth_cloud_synced"), 8, g.JADE, HORIZONTAL_ALIGNMENT_LEFT, true))
 	else:
 		var cloud := g._button(g.t("ui.settings_account"), func():
 			g.show_settings()
-		, Color("1a2f36"), Vector2(0, 38))
+		, Color("1a2f36"), Vector2(0, 44))
 		cloud.name = "CampCloudLinkBtn"
 		stack.add_child(cloud)
 		# Was 8pt in Color("5e7278") — measured at 2.04:1 against this panel's fill, i.e. the one
@@ -1197,7 +1197,7 @@ func show_camp() -> void:
 	cel_badge.add_child(cel_lbl)
 	top_bar.add_child(cel_badge)
 
-	var chron_btn := g._button(g.t("ui.chronicles_btn"), _show_run_history_modal, Color("1f2937"), Vector2(0, 28))
+	var chron_btn := g._button(g.t("ui.chronicles_btn"), _show_run_history_modal, Color("1f2937"), Vector2(0, 44))
 	chron_btn.name = "ChroniclesBtn"
 	chron_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_bar.add_child(chron_btn)
@@ -1252,7 +1252,7 @@ func show_challenges() -> void:
 		var band_btn := g._button(g.t(str(entry[1])), func():
 			var target: Node = list.get_node_or_null("ChallengeBand_%s" % band_id)
 			if target != null: scroll.ensure_control_visible(target)
-		, Color("17363e"), Vector2(0, 34))
+		, Color("17363e"), Vector2(0, 44))
 		band_btn.name = "ChallengeDock_%s" % band_id
 		band_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		dock_row.add_child(band_btn)
@@ -1324,7 +1324,7 @@ func _prestige_titles_section() -> Control:
 			btn_txt,
 			on_press,
 			Color("3b2554") if is_active else (Color("1a1f33") if is_unlocked else Color("14161f")),
-			Vector2(0, 32)
+			Vector2(0, 44)
 		)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		for st_name in ["normal", "hover", "pressed", "disabled"]:
@@ -1395,7 +1395,7 @@ func _sanctuary_garden_section() -> Control:
 	var petted_today: bool = int(g.profile.get("sanctuary_last_pet_day", -1)) >= today
 	var harvested_today: bool = int(g.profile.get("sanctuary_last_harvest_day", -1)) >= today
 
-	var pet_btn := g._button(g.t("ui.sanctuary_pet_done") if petted_today else g.t("ui.sanctuary_pet_btn"), Callable(), Color("2d261e"), Vector2(0, 34))
+	var pet_btn := g._button(g.t("ui.sanctuary_pet_done") if petted_today else g.t("ui.sanctuary_pet_btn"), Callable(), Color("2d261e"), Vector2(0, 44))
 	pet_btn.name = "PetFamiliarBtn"
 	pet_btn.disabled = petted_today
 	pet_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1472,7 +1472,7 @@ func _sanctuary_garden_section() -> Control:
 		g._toast(g.t("ui.familiar_feed_btn"), Color("ffd700"))
 		show_camp()
 
-	var feed_btn := g._button(g.t("ui.familiar_feed_btn"), on_feed, Color("3b2914"), Vector2(0, 34))
+	var feed_btn := g._button(g.t("ui.familiar_feed_btn"), on_feed, Color("3b2914"), Vector2(0, 44))
 	feed_btn.name = "FeedFamiliarBtn"
 	feed_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	feed_btn.add_theme_font_size_override("font_size", 10)
@@ -1491,7 +1491,7 @@ func _sanctuary_garden_section() -> Control:
 		g._toast(g.tf("ui.sanctuary_harvest_toast", 20), g.JADE)
 		show_camp()
 
-	var harvest_btn := g._button(g.t("ui.sanctuary_harvest_done") if harvested_today else g.tf("ui.sanctuary_harvest_btn", 20), on_harvest, Color("14382c"), Vector2(0, 34))
+	var harvest_btn := g._button(g.t("ui.sanctuary_harvest_done") if harvested_today else g.tf("ui.sanctuary_harvest_btn", 20), on_harvest, Color("14382c"), Vector2(0, 44))
 	harvest_btn.name = "HarvestGardenBtn"
 	harvest_btn.disabled = harvested_today
 	harvest_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1549,7 +1549,7 @@ func _herb_garden_and_cauldron_section() -> Control:
 		g._toast("✦ " + g.t("ui.harvest_btn") + " " + h_str, g.JADE)
 		show_camp()
 
-	var harvest_btn := g._button("🧺 " + g.t("ui.harvest_btn"), on_harvest, Color("14382c"), Vector2(0, 30))
+	var harvest_btn := g._button("🧺 " + g.t("ui.harvest_btn"), on_harvest, Color("14382c"), Vector2(0, 44))
 	harvest_btn.name = "HarvestHerbsBtn"
 	harvest_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	vbox.add_child(harvest_btn)
@@ -1579,8 +1579,9 @@ func _herb_garden_and_cauldron_section() -> Control:
 				show_camp()
 			else:
 				g._toast(g.t("ui.pill_insufficient_herbs"), Color("f87171"))
-		, Color("2d261e"), Vector2(56, 30))
+		, Color("2d261e"), Vector2(88, 44))
 		craft_btn.name = "CraftPillBtn_" + r_id
+		craft_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		r_row.add_child(craft_btn)
 
 		recipes_box.add_child(r_row)
@@ -1660,7 +1661,7 @@ func _hero_spotlight_section() -> Control:
 
 	var panel := PanelContainer.new()
 	panel.name = "HeroSpotlightPanel"
-	panel.custom_minimum_size = Vector2(0, 164)
+	panel.custom_minimum_size = Vector2(0, 174)
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 	var r_tier: int = clampi(int(g.profile.get("unlocked", 0)) / 50, 0, 5)
@@ -1704,25 +1705,6 @@ func _hero_spotlight_section() -> Control:
 	stage_holder.clip_contents = true
 	stage_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage_box.add_child(stage_holder)
-
-	var pedestal := Panel.new()
-	pedestal.name = "HeroSpotlightPedestal"
-	pedestal.custom_minimum_size = Vector2(72, 10)
-	pedestal.size = pedestal.custom_minimum_size
-	pedestal.position = Vector2(10, 112)
-	var ped_style := StyleBoxFlat.new()
-	ped_style.bg_color = Color(0.02, 0.06, 0.08, 0.55)
-	ped_style.corner_radius_top_left = 6
-	ped_style.corner_radius_top_right = 6
-	ped_style.corner_radius_bottom_left = 6
-	ped_style.corner_radius_bottom_right = 6
-	ped_style.border_width_left = 0
-	ped_style.border_width_right = 0
-	ped_style.border_width_top = 0
-	ped_style.border_width_bottom = 0
-	pedestal.add_theme_stylebox_override("panel", ped_style)
-	pedestal.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stage_holder.add_child(pedestal)
 
 	var portrait_holder := Control.new()
 	portrait_holder.name = "HeroPortraitHolder"
@@ -1782,7 +1764,7 @@ func _hero_spotlight_section() -> Control:
 		var is_cur: bool = (other_h.id == current_class_id)
 		var h_btn := Button.new()
 		h_btn.name = "HeroQuickSwitchBtn_%s" % str(other_h.id)
-		h_btn.custom_minimum_size = Vector2(36, 36)
+		h_btn.custom_minimum_size = Vector2(44, 44)
 		var btn_style := g._panel(Color("162d35") if not is_cur else g.GOLD, 8, g.GOLD if is_cur else Color("2a4e58"))
 		h_btn.add_theme_stylebox_override("normal", btn_style)
 		h_btn.add_theme_stylebox_override("hover", btn_style)
@@ -1849,7 +1831,7 @@ func _request_hero_switch(hero: Dictionary) -> void:
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(buttons)
 
-	var cancel_btn := g._button(g.t("ui.confirm_cancel"), close, Color("1b2a30"), Vector2(110, 40))
+	var cancel_btn := g._button(g.t("ui.confirm_cancel"), close, Color("1b2a30"), Vector2(110, 44))
 	cancel_btn.name = "HeroSwitchConfirmCancelBtn"
 	buttons.add_child(cancel_btn)
 
@@ -1867,7 +1849,7 @@ func _request_hero_switch(hero: Dictionary) -> void:
 		g._haptic("heavy")
 		g._toast(g.tf("ui.hero_selected_toast", hero_name_str), g.GOLD)
 		show_camp()
-	, g.GOLD.darkened(0.55), Vector2(110, 40))
+	, g.GOLD.darkened(0.55), Vector2(110, 44))
 	ok_btn.name = "HeroSwitchConfirmOkBtn"
 	buttons.add_child(ok_btn)
 
@@ -2011,7 +1993,7 @@ func _difficulty_tier_section() -> Control:
 	row.add_theme_constant_override("v_separation", 6)
 	row.alignment = FlowContainer.ALIGNMENT_CENTER
 	for value in eligible_max_tier + 1:
-		var button := g._button("A%d"%value, func(): g.profile.difficulty=value; g._check_feature_unlocks(); SpiritSave.write(g.profile); show_camp(), Color("245247") if value==g.profile.difficulty else Color("17363e"), Vector2(46,40))
+		var button := g._button("A%d"%value, func(): g.profile.difficulty=value; g._check_feature_unlocks(); SpiritSave.write(g.profile); show_camp(), Color("245247") if value==g.profile.difficulty else Color("17363e"), Vector2(46,44))
 		button.name = "DifficultyTierBtn_A%d" % value
 		# A tier the player hasn't actually selected yet gets a small marker so a newly-earned
 		# option doesn't just silently blend in among the others — the one-time toast from
@@ -2091,13 +2073,13 @@ func _samsara_section() -> Control:
 	var btn_row := HBoxContainer.new()
 	btn_row.add_theme_constant_override("separation", 8)
 	if can_samsara:
-		var enter_btn := g._button(g.t("ui.samsara_enter_btn"), func(): g.show_samsara_modal(), Color("225046"), Vector2(140, 36))
+		var enter_btn := g._button(g.t("ui.samsara_enter_btn"), func(): g.show_samsara_modal(), Color("225046"), Vector2(140, 44))
 		enter_btn.name = "SamsaraEnterBtn"
 		btn_row.add_child(enter_btn)
 	else:
 		vbox.add_child(g._label(g.tf("ui.samsara_locked_desc", required_tier), 9, Color("ff9868"), HORIZONTAL_ALIGNMENT_LEFT, true))
 
-	var lb_btn := g._button(g.t("ui.leaderboard_open"), func(): show_leaderboard("samsara"), Color("1a3c48"), Vector2(100, 36))
+	var lb_btn := g._button(g.t("ui.leaderboard_open"), func(): show_leaderboard("samsara"), Color("1a3c48"), Vector2(100, 44))
 	lb_btn.name = "SamsaraLeaderboardBtn"
 	btn_row.add_child(lb_btn)
 	vbox.add_child(btn_row)
@@ -2204,7 +2186,7 @@ func _compendium_section() -> Control:
 	else:
 		texts.add_child(g._label("🔒 " + g.t("ui.lock_clears_ch1"), 10, Color("ff9868")))
 
-	var open_btn := g._button(g.t("ui.compendium_open_btn") if unlocked else ("🔒 " + g.t("ui.locked")), show_compendium, Color("1e4a35") if unlocked else Color("162428"), Vector2(0, 40))
+	var open_btn := g._button(g.t("ui.compendium_open_btn") if unlocked else ("🔒 " + g.t("ui.locked")), show_compendium, Color("1e4a35") if unlocked else Color("162428"), Vector2(0, 44))
 	open_btn.name = "CompendiumOpenBtn"
 	open_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	open_btn.disabled = not unlocked
@@ -2332,7 +2314,7 @@ func _phantom_arena_section() -> Control:
 
 	var btn_row := HBoxContainer.new()
 	btn_row.add_theme_constant_override("separation", 8)
-	var enter_btn := g._button(g.t("ui.phantom_arena_challenge"), begin_phantom_arena, Color("1e4a42"), Vector2(130, 36))
+	var enter_btn := g._button(g.t("ui.phantom_arena_challenge"), begin_phantom_arena, Color("1e4a42"), Vector2(130, 44))
 	enter_btn.name = "PhantomArenaEnterBtn"
 	enter_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	btn_row.add_child(enter_btn)
@@ -2347,7 +2329,7 @@ func _phantom_arena_section() -> Control:
 				SpiritSave.write(g.profile)
 				g._toast(g.tf("ui.phantom_arena_chest_toast", reward_gold), g.GOLD)
 				show_challenges()
-		, g.GOLD, Vector2(130, 36))
+		, g.GOLD, Vector2(130, 44))
 		claim_btn.name = "PhantomArenaClaimBtn"
 		claim_btn.disabled = claimed
 		btn_row.add_child(claim_btn)
@@ -2367,7 +2349,7 @@ func _phantom_arena_section() -> Control:
 		SpiritSave.write(g.profile)
 		SupabaseClient.queue_sync_action(g.profile, "imprint_guard", guard)
 		g._toast(g.t("ui.arena_guard_updated"), g.JADE)
-	, Color("2d1a45"), Vector2(160, 32))
+	, Color("2d1a45"), Vector2(160, 44))
 	imprint_btn.name = "PhantomGuardImprintBtn"
 	imprint_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	left.add_child(imprint_btn)
@@ -2398,7 +2380,7 @@ func _world_event_section() -> Control:
 	left.add_child(g._label(g.content.ui(str(ev.get("descKey", "")), g.lang), 9, Color("d8c8ff"), HORIZONTAL_ALIGNMENT_LEFT, true))
 	left.add_child(g._label(g.tf("ui.world_event_badges_fmt", badges.size()), 9, Color("ff6b9d")))
 
-	var enter_btn := g._button(g.t("ui.world_event_enter"), begin_world_event_battle, ev_color.darkened(0.5), Vector2(140, 36))
+	var enter_btn := g._button(g.t("ui.world_event_enter"), begin_world_event_battle, ev_color.darkened(0.5), Vector2(140, 44))
 	enter_btn.name = "WorldEventEnterBtn"
 	enter_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	left.add_child(enter_btn)
@@ -2438,7 +2420,7 @@ func _daily_trial_section() -> Control:
 	left.add_child(g._label(g.t("ui.daily_trial_title"), 15, Color("ffb765") if unlocked else g.MUTED, HORIZONTAL_ALIGNMENT_LEFT))
 	if not unlocked:
 		left.add_child(g._label("🔒 " + g.t("ui.lock_clears_ch1"), 10, Color("ff9868"), HORIZONTAL_ALIGNMENT_LEFT, true))
-		var enter_btn := g._button("🔒 " + g.t("ui.locked"), begin_daily_trial, Color("2d2218"), Vector2(160, 36))
+		var enter_btn := g._button("🔒 " + g.t("ui.locked"), begin_daily_trial, Color("2d2218"), Vector2(160, 44))
 		enter_btn.name = "DailyTrialEnterBtn"
 		enter_btn.disabled = true
 		enter_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -2463,17 +2445,17 @@ func _daily_trial_section() -> Control:
 
 	if stage_num >= SpiritContent.DAILY_TRIAL_STAGES:
 		left.add_child(g._label(g.t("ui.daily_trial_done"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
-		var lb_btn := g._button(g.t("ui.leaderboard_open"), func(): show_leaderboard("daily_trial"), Color("3d4b2e"), Vector2(160, 36))
+		var lb_btn := g._button(g.t("ui.leaderboard_open"), func(): show_leaderboard("daily_trial"), Color("3d4b2e"), Vector2(160, 44))
 		lb_btn.name = "DailyTrialLeaderboardBtn"
 		lb_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		left.add_child(lb_btn)
 	else:
 		var btn_row := HBoxContainer.new()
 		btn_row.add_theme_constant_override("separation", 8)
-		var enter_btn := g._button(g.t("ui.daily_trial_enter"), begin_daily_trial, Color("6b4420"), Vector2(130, 36))
+		var enter_btn := g._button(g.t("ui.daily_trial_enter"), begin_daily_trial, Color("6b4420"), Vector2(130, 44))
 		enter_btn.name = "DailyTrialEnterBtn"
 		btn_row.add_child(enter_btn)
-		var lb_btn := g._button(g.t("ui.leaderboard_open"), func(): show_leaderboard("daily_trial"), Color("3d4b2e"), Vector2(100, 36))
+		var lb_btn := g._button(g.t("ui.leaderboard_open"), func(): show_leaderboard("daily_trial"), Color("3d4b2e"), Vector2(100, 44))
 		lb_btn.name = "DailyTrialLeaderboardBtn"
 		btn_row.add_child(lb_btn)
 		left.add_child(btn_row)
@@ -2531,7 +2513,7 @@ func _weekly_challenge_section() -> Control:
 	left.add_child(g._label(g.t("ui.weekly_challenge_title"), 15, Color("c8e065") if unlocked else g.MUTED, HORIZONTAL_ALIGNMENT_LEFT))
 	if not unlocked:
 		left.add_child(g._label("🔒 " + g.t("ui.lock_clears_ch1"), 10, Color("ff9868"), HORIZONTAL_ALIGNMENT_LEFT, true))
-		var enter_btn := g._button("🔒 " + g.t("ui.locked"), begin_weekly_challenge, Color("2d2218"), Vector2(160, 36))
+		var enter_btn := g._button("🔒 " + g.t("ui.locked"), begin_weekly_challenge, Color("2d2218"), Vector2(160, 44))
 		enter_btn.name = "WeeklyChallengeEnterBtn"
 		enter_btn.disabled = true
 		enter_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -2553,7 +2535,7 @@ func _weekly_challenge_section() -> Control:
 	if stage_num >= SpiritContent.WEEKLY_CHALLENGE_STAGES:
 		left.add_child(g._label(g.t("ui.weekly_challenge_done"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	else:
-		var enter_btn := g._button(g.t("ui.weekly_challenge_enter"), begin_weekly_challenge, Color("4a5c18"), Vector2(160, 36))
+		var enter_btn := g._button(g.t("ui.weekly_challenge_enter"), begin_weekly_challenge, Color("4a5c18"), Vector2(160, 44))
 		enter_btn.name = "WeeklyChallengeEnterBtn"
 		enter_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		left.add_child(enter_btn)
@@ -2570,7 +2552,7 @@ func _hero_archetypes_section() -> Control:
 		var is_selected: bool = h.id == current_class_id
 		var art_pending: bool = bool(h.get("art_pending", false))
 		var panel := PanelContainer.new()
-		panel.custom_minimum_size = Vector2(0, 116 if art_pending else 104)
+		panel.custom_minimum_size = Vector2(0, 124 if art_pending else 112)
 		panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var border_col: Color = g.GOLD if is_selected else Color("1a3d44")
 		var p_style := StyleBoxFlat.new()
@@ -2662,7 +2644,7 @@ func _hero_archetypes_section() -> Control:
 		var target_hero_arch: Dictionary = h
 		var sel_btn := g._button("✓" if is_selected else g.t("ui.hero_class_select"), func():
 			_request_hero_switch(target_hero_arch)
-		, g.GOLD if is_selected else Color("1a3d44"), Vector2(68, 38))
+		, g.GOLD if is_selected else Color("1a3d44"), Vector2(76, 44))
 		sel_btn.name = "HeroSelectBtn_%s" % str(h.id)
 		sel_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(sel_btn)
@@ -2682,7 +2664,7 @@ func _abyss_section() -> Control:
 	left.add_child(g._label(g.t("ui.abyss_title"), 15, Color("e0b8ff") if unlocked else g.MUTED, HORIZONTAL_ALIGNMENT_LEFT))
 	if not unlocked:
 		left.add_child(g._label("🔒 " + g.t("ui.lock_clears_ch2"), 10, Color("ff9868"), HORIZONTAL_ALIGNMENT_LEFT, true))
-		var enter_btn := g._button("🔒 " + g.t("ui.locked"), begin_abyss_battle, Color("2d1b33"), Vector2(160, 36))
+		var enter_btn := g._button("🔒 " + g.t("ui.locked"), begin_abyss_battle, Color("2d1b33"), Vector2(160, 44))
 		enter_btn.name = "AbyssEnterBtn"
 		enter_btn.disabled = true
 		enter_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -2703,10 +2685,10 @@ func _abyss_section() -> Control:
 
 	var btn_row := HBoxContainer.new()
 	btn_row.add_theme_constant_override("separation", 8)
-	var enter_btn := g._button(g.t("ui.abyss_enter"), begin_abyss_battle, Color("4a285d"), Vector2(130, 36))
+	var enter_btn := g._button(g.t("ui.abyss_enter"), begin_abyss_battle, Color("4a285d"), Vector2(130, 44))
 	enter_btn.name = "AbyssEnterBtn"
 	btn_row.add_child(enter_btn)
-	var lb_btn := g._button(g.t("ui.leaderboard_open"), func(): show_leaderboard("abyss"), Color("38294a"), Vector2(100, 36))
+	var lb_btn := g._button(g.t("ui.leaderboard_open"), func(): show_leaderboard("abyss"), Color("38294a"), Vector2(100, 44))
 	lb_btn.name = "AbyssLeaderboardBtn"
 	btn_row.add_child(lb_btn)
 	left.add_child(btn_row)
@@ -2729,7 +2711,7 @@ func _boss_rush_section() -> Control:
 	left.add_child(g._label(g.t("ui.boss_rush_title"), 15, g.EMBER if unlocked else g.MUTED, HORIZONTAL_ALIGNMENT_LEFT))
 	if not unlocked:
 		left.add_child(g._label("🔒 " + g.t("ui.lock_clears_ch1"), 10, Color("ff9868"), HORIZONTAL_ALIGNMENT_LEFT, true))
-		var enter_btn := g._button("🔒 " + g.t("ui.locked"), begin_boss_rush_battle, Color("2d1f14"), Vector2(160, 36))
+		var enter_btn := g._button("🔒 " + g.t("ui.locked"), begin_boss_rush_battle, Color("2d1f14"), Vector2(160, 44))
 		enter_btn.name = "BossRushEnterBtn"
 		enter_btn.disabled = true
 		enter_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -2749,7 +2731,7 @@ func _boss_rush_section() -> Control:
 	stats.add_child(g._label(g.tf("ui.pagoda_record_fmt", int(g.profile.get("pagoda_highest_floor", 1))), 10, Color("38bdf8")))
 	left.add_child(stats)
 
-	var enter_btn := g._button(g.t("ui.boss_rush_enter"), begin_boss_rush_battle, Color("6b3410"), Vector2(160, 36))
+	var enter_btn := g._button(g.t("ui.boss_rush_enter"), begin_boss_rush_battle, Color("6b3410"), Vector2(160, 44))
 	enter_btn.name = "BossRushEnterBtn"
 	enter_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	left.add_child(enter_btn)
@@ -2805,7 +2787,7 @@ func _curse_run_section() -> Control:
 	left.add_child(g._label(g.t("ui.curse_run_title"), 15, Color("c9a6ff") if unlocked else g.MUTED, HORIZONTAL_ALIGNMENT_LEFT))
 	if not unlocked:
 		left.add_child(g._label("🔒 " + g.t("ui.curse_run_locked"), 10, Color("ff9868"), HORIZONTAL_ALIGNMENT_LEFT, true))
-		var enter_btn := g._button("🔒 " + g.t("ui.locked"), begin_curse_run_battle, Color("221a2a"), Vector2(160, 36))
+		var enter_btn := g._button("🔒 " + g.t("ui.locked"), begin_curse_run_battle, Color("221a2a"), Vector2(160, 44))
 		enter_btn.name = "CurseRunEnterBtn"
 		enter_btn.disabled = true
 		enter_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -2826,7 +2808,7 @@ func _curse_run_section() -> Control:
 		var mid: String = str(m.id)
 		var is_sel: bool = mid == selected_id
 		var badge_text: String = ("✓ " if cleared.has(mid) else "") + g.content.ui(str(m.nameKey), g.lang)
-		var mbtn := g._button(badge_text, func(): _select_curse_mutator(mid), Color(str(m.color)).darkened(0.15 if is_sel else 0.7), Vector2(0, 32))
+		var mbtn := g._button(badge_text, func(): _select_curse_mutator(mid), Color(str(m.color)).darkened(0.15 if is_sel else 0.7), Vector2(44, 44))
 		mbtn.name = "CurseMutatorBtn_%s" % mid
 		if is_sel: mbtn.add_theme_color_override("font_color", Color.BLACK)
 		picker.add_child(mbtn)
@@ -2847,7 +2829,7 @@ func _curse_run_section() -> Control:
 
 	left.add_child(g._label(g.tf("ui.curse_run_cleared_fmt", cleared.size()), 9, Color("ff6b9d")))
 
-	var enter_btn := g._button(g.t("ui.curse_run_enter"), begin_curse_run_battle, Color("4a285d"), Vector2(160, 36))
+	var enter_btn := g._button(g.t("ui.curse_run_enter"), begin_curse_run_battle, Color("4a285d"), Vector2(160, 44))
 	enter_btn.name = "CurseRunEnterBtn"
 	enter_btn.disabled = selected_id.is_empty()
 	enter_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
@@ -2926,7 +2908,7 @@ func _sandbox_section() -> Control:
 	var picker := HBoxContainer.new()
 	picker.alignment = BoxContainer.ALIGNMENT_BEGIN
 	picker.add_theme_constant_override("separation", 8)
-	var prev_btn := g._button("◀", func(): g.sandbox_stage = maxi(0, g.sandbox_stage - 1); show_camp(), Color("17363e"), Vector2(32, 32))
+	var prev_btn := g._button("◀", func(): g.sandbox_stage = maxi(0, g.sandbox_stage - 1); show_camp(), Color("17363e"), Vector2(44, 44))
 	prev_btn.name = "SandboxPrevBtn"
 	prev_btn.disabled = g.sandbox_stage <= 0
 	picker.add_child(prev_btn)
@@ -2934,13 +2916,13 @@ func _sandbox_section() -> Control:
 	stage_lbl.name = "SandboxStageLabel"
 	stage_lbl.custom_minimum_size = Vector2(110, 0)
 	picker.add_child(stage_lbl)
-	var next_btn := g._button("▶", func(): g.sandbox_stage = mini(max_stage, g.sandbox_stage + 1); show_camp(), Color("17363e"), Vector2(32, 32))
+	var next_btn := g._button("▶", func(): g.sandbox_stage = mini(max_stage, g.sandbox_stage + 1); show_camp(), Color("17363e"), Vector2(44, 44))
 	next_btn.name = "SandboxNextBtn"
 	next_btn.disabled = g.sandbox_stage >= max_stage
 	picker.add_child(next_btn)
 	left.add_child(picker)
 
-	var enter_btn := g._button(g.t("ui.sandbox_enter"), func(): begin_sandbox_battle(g.sandbox_stage), Color("0f4a52"), Vector2(160, 36))
+	var enter_btn := g._button(g.t("ui.sandbox_enter"), func(): begin_sandbox_battle(g.sandbox_stage), Color("0f4a52"), Vector2(160, 44))
 	enter_btn.name = "SandboxEnterBtn"
 	enter_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	left.add_child(enter_btn)
@@ -3653,7 +3635,7 @@ func _draft_arena_section() -> Control:
 		left.add_child(g._label(g.tf("ui.draft_win_fmt", [wins, losses]), 11, g.JADE))
 
 	var action_btn_text: String = g.tf("ui.draft_continue_btn", wins) if is_active else g.t("ui.draft_start_btn")
-	var btn := g._button(action_btn_text, show_spirit_draft, g.EMBER, Vector2(130, 36))
+	var btn := g._button(action_btn_text, show_spirit_draft, g.EMBER, Vector2(130, 44))
 	btn.name = "DraftArenaEnterBtn"
 	btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	left.add_child(btn)
@@ -3745,7 +3727,7 @@ func _show_draft_pick_phase() -> void:
 		tinfo.add_child(g._label(g.tf("ui.draft_card_cost_fmt", [cname, int(card.cost)]), 13, g.TEXT))
 		tinfo.add_child(g._label(g._card_description(card), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
-		var pick_btn := g._button(g.t("ui.claim"), func(): _pick_draft_card(card_id), g.EMBER, Vector2(74, 38))
+		var pick_btn := g._button(g.t("ui.claim"), func(): _pick_draft_card(card_id), g.EMBER, Vector2(74, 44))
 		pick_btn.name = "DraftPickBtn_" + card_id
 		pick_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		trow.add_child(pick_btn)
@@ -3804,7 +3786,7 @@ func _show_draft_battle_ready() -> void:
 	start_battle_btn.name = "DraftStartBattleBtn"
 	col.add_child(start_battle_btn)
 
-	var abandon_btn := g._button(g.t("ui.draft_abandon_btn"), _abandon_draft, Color("3a1c22"), Vector2(0, 36))
+	var abandon_btn := g._button(g.t("ui.draft_abandon_btn"), _abandon_draft, Color("3a1c22"), Vector2(0, 44))
 	abandon_btn.name = "DraftAbandonBtn"
 	col.add_child(abandon_btn)
 
@@ -3828,7 +3810,7 @@ func _leaderboard_entry_section() -> Control:
 	# icon doing the identifying, and the borrowed banner is gone.
 	var panel := PanelContainer.new()
 	panel.name = "LeaderboardSection"
-	panel.custom_minimum_size = Vector2(0, 138)
+	panel.custom_minimum_size = Vector2(0, 150)
 	panel.add_theme_stylebox_override("panel", g._panel(Color("101d25"), 12, g.GOLD))
 
 	var pad := MarginContainer.new()
@@ -3853,7 +3835,7 @@ func _leaderboard_entry_section() -> Control:
 	sub.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	col.add_child(sub)
 
-	var open_btn := g._button(g.t("ui.leaderboard_open"), func(): show_leaderboard("abyss"), Color("225046"), Vector2(0, 32))
+	var open_btn := g._button(g.t("ui.leaderboard_open"), func(): show_leaderboard("abyss"), Color("225046"), Vector2(0, 44))
 	open_btn.name = "LeaderboardOpenBtn"
 	open_btn.clip_text = true
 	col.add_child(open_btn)
@@ -3863,7 +3845,7 @@ func _leaderboard_entry_section() -> Control:
 func _friends_section() -> Control:
 	var panel := PanelContainer.new()
 	panel.name = "FriendsSection"
-	panel.custom_minimum_size = Vector2(0, 138)
+	panel.custom_minimum_size = Vector2(0, 150)
 	panel.add_theme_stylebox_override("panel", g._panel(Color("101d25"), 12, g.JADE))
 
 	var pad := MarginContainer.new()
@@ -3891,7 +3873,7 @@ func _friends_section() -> Control:
 	var friend_list: Array = g.profile.get("friends", [])
 	col.add_child(g._label(g.tf("ui.friends_count", [friend_list.size(), SpiritContent.FRIEND_LIST_MAX]), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
-	var open_btn := g._button(g.t("ui.friends_manage_btn"), func(): show_friends_modal(), Color("225046"), Vector2(0, 32))
+	var open_btn := g._button(g.t("ui.friends_manage_btn"), func(): show_friends_modal(), Color("225046"), Vector2(0, 44))
 	open_btn.name = "FriendsManageBtn"
 	open_btn.clip_text = true
 	col.add_child(open_btn)
@@ -4138,7 +4120,7 @@ func show_leaderboard(default_category: String = "abyss") -> void:
 	var panel := PanelContainer.new()
 	panel.name = "LeaderboardModalPanel"
 	var vp_w: int = int(g.get_viewport_rect().size.x)
-	panel.custom_minimum_size = Vector2(mini(350, vp_w - 24), 520)
+	panel.custom_minimum_size = Vector2(mini(350, vp_w - 24), 560)
 	panel.add_theme_stylebox_override("panel", g._panel(Color("0a1419"), 14, g.GOLD))
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	center.add_child(panel)
@@ -4162,7 +4144,7 @@ func show_leaderboard(default_category: String = "abyss") -> void:
 	title_box.add_child(g._label(g.t("ui.leaderboard_sub"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	header_row.add_child(title_box)
 
-	var close_btn := g._button("✕", func(): _close_leaderboard_modal(), Color("223640"), Vector2(32, 32))
+	var close_btn := g._button("✕", func(): _close_leaderboard_modal(), Color("223640"), Vector2(44, 44))
 	close_btn.name = "LeaderboardCloseBtn"
 	close_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header_row.add_child(close_btn)
@@ -4189,17 +4171,17 @@ func show_leaderboard(default_category: String = "abyss") -> void:
 
 	# Table Column Subheader & Refresh
 	var col_header := HBoxContainer.new()
-	col_header.add_theme_constant_override("separation", 8)
+	col_header.add_theme_constant_override("separation", 6)
 	var rank_title := g._label(g.t("ui.leaderboard_rank"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
-	rank_title.custom_minimum_size.x = 42
+	rank_title.custom_minimum_size.x = 36
 	col_header.add_child(rank_title)
 	var player_title := g._label(g.t("ui.leaderboard_player"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT)
 	player_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col_header.add_child(player_title)
 	var score_title := g._label(g.t("ui.leaderboard_score"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_RIGHT)
-	score_title.custom_minimum_size.x = 75
+	score_title.custom_minimum_size.x = 64
 	col_header.add_child(score_title)
-	var refresh_btn := g._button(g.t("ui.leaderboard_refresh"), Callable(), Color("17363e"), Vector2(64, 24))
+	var refresh_btn := g._button(g.t("ui.leaderboard_refresh"), Callable(), Color("17363e"), Vector2(72, 44))
 	refresh_btn.name = "LeaderboardRefreshBtn"
 	col_header.add_child(refresh_btn)
 	vbox.add_child(col_header)
@@ -4295,7 +4277,7 @@ func show_leaderboard(default_category: String = "abyss") -> void:
 				var bg_col: Color = Color("14242e") if i % 2 == 0 else Color("0f1c24")
 				var bdr_col: Color = Color("ffd700") if rank == 1 else (Color("d8e2ec") if rank == 2 else (Color("cd7f32") if rank == 3 else Color("1a3543")))
 				row.add_theme_stylebox_override("panel", g._panel(bg_col, 6, bdr_col))
-				row.custom_minimum_size.y = 34
+				row.custom_minimum_size.y = 50
 
 				var row_h := HBoxContainer.new()
 				row_h.add_theme_constant_override("separation", 6)
@@ -4303,21 +4285,27 @@ func show_leaderboard(default_category: String = "abyss") -> void:
 				var rank_str := "🥇 1" if rank == 1 else ("🥈 2" if rank == 2 else ("🥉 3" if rank == 3 else "#%d" % rank))
 				var rank_col := Color("ffd700") if rank == 1 else (Color("d8e2ec") if rank == 2 else (Color("cd7f32") if rank == 3 else Color("859ba6")))
 				var r_lbl := g._label(rank_str, 11, rank_col, HORIZONTAL_ALIGNMENT_CENTER)
-				r_lbl.custom_minimum_size.x = 42
+				r_lbl.custom_minimum_size.x = 36
+				r_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 				row_h.add_child(r_lbl)
 
 				var icon := TextureRect.new()
 				icon.custom_minimum_size = Vector2(24, 24)
+				icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 				icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 				icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 				icon.texture = g._get_character_texture(char_id)
 				icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				row_h.add_child(icon)
 
-				var n_lbl := g._label(name_str, 11, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT)
+				var mid_col := VBoxContainer.new()
+				mid_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				mid_col.alignment = BoxContainer.ALIGNMENT_CENTER
+				mid_col.add_theme_constant_override("separation", 1)
+				var n_lbl := g._label(name_str, 12, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT)
 				n_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				n_lbl.clip_text = true
-				row_h.add_child(n_lbl)
+				mid_col.add_child(n_lbl)
 
 				var score_str := ""
 				if cat == "abyss":
@@ -4329,18 +4317,22 @@ func show_leaderboard(default_category: String = "abyss") -> void:
 						score_str = g.tf("ui.leaderboard_score_asc", [int(score_num / 10), int(score_num % 10)])
 					else:
 						score_str = g.tf("ui.leaderboard_score_pts", score_num)
-				var s_lbl := g._label(score_str, 11, g.GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
-				s_lbl.custom_minimum_size.x = 90
-				row_h.add_child(s_lbl)
+				var s_lbl := g._label(score_str, 10, g.GOLD, HORIZONTAL_ALIGNMENT_LEFT)
+				s_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				s_lbl.clip_text = true
+				mid_col.add_child(s_lbl)
+				row_h.add_child(mid_col)
 
 				# E4: duel this entry as a synthesized encounter (see content.ghost_arena_encounter()).
-				var duel_btn := g._button("⚔", _start_ghost_duel.bind(name_str, char_id, cat, score_num), Color("3a1c1c"), Vector2(26, 26))
+				var duel_btn := g._button("⚔", _start_ghost_duel.bind(name_str, char_id, cat, score_num), Color("3a1c1c"), Vector2(44, 44))
 				duel_btn.name = "GhostDuelBtn_%d" % i
+				duel_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 				row_h.add_child(duel_btn)
 
 				# P3: Inspect Top Deck and branch upgrades
-				var inspect_btn := g._button("🔍", _show_player_deck_inspector_modal.bind(name_str, char_id, cat, score_num), Color("17363e"), Vector2(26, 26))
+				var inspect_btn := g._button("🔍", _show_player_deck_inspector_modal.bind(name_str, char_id, cat, score_num), Color("17363e"), Vector2(44, 44))
 				inspect_btn.name = "DeckInspectBtn_%d" % i
+				inspect_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 				row_h.add_child(inspect_btn)
 
 				row.add_child(row_h)
@@ -4418,7 +4410,7 @@ func show_leaderboard(default_category: String = "abyss") -> void:
 		"samsara": g.t("ui.leaderboard_tab_samsara")
 	}
 	for cat_id in categories:
-		var btn := g._button(tab_names[cat_id], Callable(), Color("122228"), Vector2(0, 32))
+		var btn := g._button(tab_names[cat_id], Callable(), Color("122228"), Vector2(0, 44))
 		btn.name = "LeaderboardTab_" + cat_id
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.pressed.connect(update_view.bind(cat_id))
@@ -4432,7 +4424,7 @@ func show_leaderboard(default_category: String = "abyss") -> void:
 		"friends": g.t("ui.leaderboard_scope_friends"),
 	}
 	for scope_id in ["global", "friends"]:
-		var sbtn := g._button(scope_names[scope_id], Callable(), Color("122228"), Vector2(0, 28))
+		var sbtn := g._button(scope_names[scope_id], Callable(), Color("122228"), Vector2(0, 44))
 		sbtn.name = "LeaderboardScope_" + scope_id
 		sbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		sbtn.pressed.connect(_set_leaderboard_scope.bind(scope_id, current_scope, update_view, current_category))
@@ -4470,7 +4462,7 @@ func _meridian_cultivation_section() -> Control:
 	if not unlocked:
 		var locked_btn := g._button("🔒 " + g.t("ui.locked"), func():
 			g._toast("🔒 " + g.t("ui.lock_meridians_req"), g.MUTED)
-		, Color("1c282a"), Vector2(100, 34))
+		, Color("1c282a"), Vector2(100, 44))
 		locked_btn.name = "MeridianOpenBtn"
 		locked_btn.disabled = true
 		locked_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -4479,7 +4471,7 @@ func _meridian_cultivation_section() -> Control:
 		vbox.add_child(g._label("🔒 " + g.t("ui.lock_meridians_req"), 10, Color("ff9868"), HORIZONTAL_ALIGNMENT_LEFT, true))
 		return panel
 
-	var open_btn := g._button(g.t("ui.meridian_summary_btn"), func(): show_meridian_modal(), Color("225046"), Vector2(100, 34))
+	var open_btn := g._button(g.t("ui.meridian_summary_btn"), func(): show_meridian_modal(), Color("225046"), Vector2(100, 44))
 	open_btn.name = "MeridianOpenBtn"
 	open_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top_row.add_child(open_btn)
@@ -4823,11 +4815,11 @@ func _cultivation_realm_section() -> Control:
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
-	var trib_btn := g._button(g.t("ui.tribulation_title"), begin_tribulation_battle, Color("0284c7"), Vector2(140, 32))
+	var trib_btn := g._button(g.t("ui.tribulation_title"), begin_tribulation_battle, Color("0284c7"), Vector2(140, 44))
 	trib_btn.name = "TribulationBattleBtn"
 	row.add_child(trib_btn)
 
-	var preview_btn := g._button("✦ 境界感悟" if g.lang == "zh-Hans" else "✦ Realm Lore", func(): _show_realm_breakthrough_ceremony(realm_idx), Color("1e293b"), Vector2(100, 32))
+	var preview_btn := g._button("✦ 境界感悟" if g.lang == "zh-Hans" else "✦ Realm Lore", func(): _show_realm_breakthrough_ceremony(realm_idx), Color("1e293b"), Vector2(100, 44))
 	preview_btn.name = "RealmCeremonyPreviewBtn"
 	row.add_child(preview_btn)
 
@@ -4986,7 +4978,7 @@ func _lethal_puzzles_section() -> Control:
 		var is_done: bool = cleared_arr.has(pid)
 		var p_title: String = str(p.get("title_zh", pid)) if g.lang == "zh-Hans" else str(p.get("title_en", pid))
 		var btn_text: String = ("✓ " + p_title) if is_done else p_title
-		var p_btn := g._button(btn_text, func(): begin_lethal_puzzle_battle(pid), g.JADE if is_done else Color("2c1c38"), Vector2(0, 36))
+		var p_btn := g._button(btn_text, func(): begin_lethal_puzzle_battle(pid), g.JADE if is_done else Color("2c1c38"), Vector2(0, 44))
 		p_btn.name = "PuzzleBtn_%s" % pid
 		p_btn.add_theme_font_size_override("font_size", 11)
 		p_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -5110,12 +5102,12 @@ func _endless_pagoda_section() -> Control:
 	btn_row.add_theme_constant_override("separation", 8)
 
 	var enter_str: String = g.tf("ui.pagoda_enter_btn", cur_fl) if g.lang != "en" else ("Ascend (Fl.%d)" % cur_fl)
-	var enter_btn := g._button(enter_str, func(): begin_pagoda_battle(cur_fl), g.EMBER, Vector2(0, 32))
+	var enter_btn := g._button(enter_str, func(): begin_pagoda_battle(cur_fl), g.EMBER, Vector2(0, 44))
 	enter_btn.name = "PagodaEnterBtn"
 	enter_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_row.add_child(enter_btn)
 
-	var pact_btn := g._button("📜 " + g.t("ui.pact_title"), _show_soul_pacts_modal, Color("581c87"), Vector2(0, 32))
+	var pact_btn := g._button("📜 " + g.t("ui.pact_title"), _show_soul_pacts_modal, Color("581c87"), Vector2(0, 44))
 	pact_btn.name = "PagodaPactBtn"
 	pact_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_row.add_child(pact_btn)
@@ -5256,7 +5248,7 @@ func _training_dummy_section() -> Control:
 	vbox.add_child(g._label(g.t("ui.training_dummy_title"), 15, Color("fde047"), HORIZONTAL_ALIGNMENT_LEFT))
 	vbox.add_child(g._label(g.t("ui.training_dummy_sub"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
-	var enter_btn := g._button(g.t("ui.training_dummy_enter"), begin_training_dummy_battle, Color("713f12"), Vector2(160, 34))
+	var enter_btn := g._button(g.t("ui.training_dummy_enter"), begin_training_dummy_battle, Color("713f12"), Vector2(160, 44))
 	enter_btn.name = "TrainingDummyEnterBtn"
 	enter_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	vbox.add_child(enter_btn)
@@ -5309,7 +5301,7 @@ func _hero_skins_section() -> Control:
 			g.play_sfx("equip")
 			g._toast(g.t("ui.skin_equipped_toast"), g.GOLD)
 			show_camp()
-		, Color("581c87") if is_equipped else Color("1e1b4b"), Vector2(0, 32))
+		, Color("581c87") if is_equipped else Color("1e1b4b"), Vector2(0, 44))
 		skin_btn.name = "SkinBtn_%s" % skin_id
 		skin_btn.clip_text = true
 		skin_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -5360,7 +5352,7 @@ func _hexagram_divination_section() -> Control:
 		var p_desc: String = str(p_info.get("desc_en" if g.lang == "en" else "desc_zh", ""))
 		g._toast("☯ %s: %s" % [p_name, p_desc], g.GOLD)
 		show_camp()
-	, Color("854d0e"), Vector2(160, 34))
+	, Color("854d0e"), Vector2(160, 44))
 	cast_btn.name = "CastHexagramBtn"
 	cast_btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	vbox.add_child(cast_btn)
@@ -5391,7 +5383,7 @@ func _card_fusion_section() -> Control:
 	var fused_cnt: int = g.profile.get("fused_cards", {}).size() if (g.profile.get("fused_cards") is Dictionary) else 0
 	texts.add_child(g._label(g.t("ui.card_fusion_sub") + (" (%d)" % fused_cnt), 9, g.MUTED))
 
-	var open_btn := g._button(g.t("ui.card_fusion_open"), show_card_fusion_modal, Color("0e7490"), Vector2(90, 36))
+	var open_btn := g._button(g.t("ui.card_fusion_open"), show_card_fusion_modal, Color("0e7490"), Vector2(90, 44))
 	open_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(open_btn)
 	return panel
@@ -5423,7 +5415,7 @@ func _bestiary_section() -> Control:
 		for k in g.profile.bestiary_kills: total_kills += int(g.profile.bestiary_kills[k])
 	texts.add_child(g._label(g.t("ui.bestiary_sub") + (" (%d)" % total_kills), 9, g.MUTED))
 
-	var open_btn := g._button(g.t("ui.bestiary_open"), show_bestiary_modal, Color("9a3412"), Vector2(90, 36))
+	var open_btn := g._button(g.t("ui.bestiary_open"), show_bestiary_modal, Color("9a3412"), Vector2(90, 44))
 	open_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(open_btn)
 	return panel

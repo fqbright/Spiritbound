@@ -489,27 +489,19 @@ func show_battle() -> void:
 		top_sub.add_child(streak_pill)
 	var w_affix: String = str(g.combat.state.get("weather_affix", "")) if g.combat and g.combat.state else ""
 	if w_affix != "":
-		var w_name := ""
-		var w_col := Color("f97316")
-		match w_affix:
-			"solar": w_name = "🔥 炎阳" if g.lang != "en" else "🔥 Solar"; w_col = Color("f97316")
-			"frost": w_name = "❄ 寒霜" if g.lang != "en" else "❄ Frost"; w_col = Color("38bdf8")
-			"thunder": w_name = "⚡ 天罡" if g.lang != "en" else "⚡ Thunder"; w_col = Color("facc15")
-			"leyline": w_name = "🌿 灵潮" if g.lang != "en" else "🌿 Leyline"; w_col = Color("4ade80")
-			"thunderstorm": w_name = "⛈️ 雷暴" if g.lang != "en" else "⛈️ Storm"; w_col = Color("facc15")
-			"blizzard": w_name = "🌨️ 暴雪" if g.lang != "en" else "🌨️ Blizzard"; w_col = Color("67e8f9")
-			"rain": w_name = "🌧️ 骤雨" if g.lang != "en" else "🌧️ Rain"; w_col = Color("34d399")
-			"fog": w_name = "🌫️ 浓雾" if g.lang != "en" else "🌫️ Fog"; w_col = Color("a78bfa")
-		var w_badge := g._button(w_name, func():
-			var w_syn: Dictionary = SpiritContent.WEATHER_SYNERGIES.get(w_affix, {})
-			var w_desc: String = str(w_syn.get("desc_en" if g.lang == "en" else "desc_zh", ""))
-			if w_desc.is_empty():
-				var w_key := "ui.weather_" + w_affix
-				w_desc = g.t(w_key)
-			g._toast(w_desc, w_col)
-		, Color("101d22"), Vector2(52, 22))
+		var w_info: Dictionary = _weather_badge_info(w_affix)
+		var w_name: String = str(w_info.name)
+		var w_col: Color = w_info.color
+		var w_badge := PanelContainer.new()
 		w_badge.name = "BattleWeatherBadge"
-		w_badge.add_theme_color_override("font_color", w_col)
+		w_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var w_style := g._panel(Color("101d22"), 8, w_col)
+		w_style.content_margin_left = 6; w_style.content_margin_right = 6
+		w_style.content_margin_top = 2; w_style.content_margin_bottom = 2
+		w_badge.add_theme_stylebox_override("panel", w_style)
+		var w_lbl := g._label(w_name, 10, w_col, HORIZONTAL_ALIGNMENT_CENTER)
+		w_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		w_badge.add_child(w_lbl)
 		top_sub.add_child(w_badge)
 	var combo_cnt: int = int(g.combat.state.get("turn_combo_count", 0)) if g.combat and g.combat.state else 0
 	if combo_cnt >= 2:
@@ -591,7 +583,7 @@ func show_battle() -> void:
 		_trigger_boss_bark("intro", 0)
 
 	var enemy_area := Control.new()
-	enemy_area.custom_minimum_size = Vector2(366.0, 235.0)
+	enemy_area.custom_minimum_size = Vector2(366.0, 216.0)
 	enemy_area.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	enemy_area.mouse_filter = Control.MOUSE_FILTER_PASS
 	page.add_child(enemy_area)
@@ -682,12 +674,12 @@ func show_battle() -> void:
 			var recommended_action: String = str(diag.get("action", "cultivate"))
 			var diag_btns := HBoxContainer.new()
 			diag_btns.add_theme_constant_override("separation", 8)
-			var tune_btn := g._button(g.t("ui.defeat_btn_tune_deck"), func(): _leave_battle(); g.show_deck(), g.GOLD if recommended_action == "deck" else Color("1c333a"), Vector2(0, 38))
+			var tune_btn := g._button(g.t("ui.defeat_btn_tune_deck"), func(): _leave_battle(); g.show_deck(), g.GOLD if recommended_action == "deck" else Color("1c333a"), Vector2(0, 44))
 			tune_btn.name = "DefeatTuneDeckBtn"
 			tune_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			diag_btns.add_child(tune_btn)
 
-			var cult_btn := g._button(g.t("ui.defeat_btn_cultivate"), func(): _leave_battle(); g.show_idle_harvest_modal(), g.GOLD if recommended_action == "cultivate" else Color("1c333a"), Vector2(0, 38))
+			var cult_btn := g._button(g.t("ui.defeat_btn_cultivate"), func(): _leave_battle(); g.show_idle_harvest_modal(), g.GOLD if recommended_action == "cultivate" else Color("1c333a"), Vector2(0, 44))
 			cult_btn.name = "DefeatCultivateBtn"
 			cult_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			diag_btns.add_child(cult_btn)
@@ -1231,12 +1223,12 @@ func _enemy_view(index: int, depth_t := 0.0) -> Control:
 	unit.add_child(name_plate)
 
 	var hp_bar_w := u_width - 12.0
-	var hp_bar := g._stat_bar(hp_bar_w, 16.0, int(enemy.health), int(enemy.max_health), Color(enemy.get("tint", "83e4c1")), "%d/%d" % [enemy.health, enemy.max_health], 9)
+	var hp_bar := g._stat_bar(hp_bar_w, 17.0, int(enemy.health), int(enemy.max_health), Color("c93838"), "%d/%d" % [enemy.health, enemy.max_health], 10, 2)
 	hp_bar.name = "HealthBar"
 	hp_bar.position = Vector2(6.0, content_y + 18.0)
 	unit.add_child(hp_bar)
 
-	var next_y: float = content_y + 36.0
+	var next_y: float = content_y + 37.0
 	if tier >= 2:
 		var rage_cur: int = int(enemy.get("rage", 0))
 		var is_enraged: bool = bool(enemy.get("is_enraged", false))
@@ -1256,14 +1248,14 @@ func _enemy_view(index: int, depth_t := 0.0) -> Control:
 	badges.alignment = FlowContainer.ALIGNMENT_CENTER
 	badges.add_theme_constant_override("h_separation", 3)
 	badges.add_theme_constant_override("v_separation", 2)
-	badges.mouse_filter = Control.MOUSE_FILTER_PASS
+	badges.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	unit.add_child(badges)
-	if int(enemy.shield) > 0: badges.add_child(_status_chip_clickable("shield", "⬢", int(enemy.shield), Color("9fd8ff"), 16.0, 30.0))
-	if int(enemy.burn) > 0: badges.add_child(_status_chip_clickable("burn", "▲", int(enemy.burn), Color("ff9868"), 16.0, 30.0))
-	if int(enemy.get("poison", 0)) > 0: badges.add_child(_status_chip_clickable("poison", "◆", int(enemy.poison), Color("a75bd6"), 16.0, 30.0))
-	if int(enemy.stun) > 0: badges.add_child(_status_chip_clickable("stun", "✸", int(enemy.stun), Color("ffe08a"), 16.0, 30.0))
-	if int(enemy.get("vulnerable", 0)) > 0: badges.add_child(_status_chip_clickable("vulnerable", "▼", int(enemy.vulnerable), Color("ff6b6b"), 16.0, 30.0))
-	if int(enemy.get("weak", 0)) > 0: badges.add_child(_status_chip_clickable("weak", "●", int(enemy.weak), Color("b8c4c8"), 16.0, 30.0))
+	if int(enemy.shield) > 0: badges.add_child(g._status_chip("⬢", int(enemy.shield), Color("9fd8ff"), 16.0, 30.0))
+	if int(enemy.burn) > 0: badges.add_child(g._status_chip("▲", int(enemy.burn), Color("ff9868"), 16.0, 30.0))
+	if int(enemy.get("poison", 0)) > 0: badges.add_child(g._status_chip("◆", int(enemy.poison), Color("a75bd6"), 16.0, 30.0))
+	if int(enemy.stun) > 0: badges.add_child(g._status_chip("✸", int(enemy.stun), Color("ffe08a"), 16.0, 30.0))
+	if int(enemy.get("vulnerable", 0)) > 0: badges.add_child(g._status_chip("▼", int(enemy.vulnerable), Color("ff6b6b"), 16.0, 30.0))
+	if int(enemy.get("weak", 0)) > 0: badges.add_child(g._status_chip("●", int(enemy.weak), Color("b8c4c8"), 16.0, 30.0))
 
 	unit.custom_minimum_size = Vector2(u_width, next_y + 36.0)
 	unit.size = unit.custom_minimum_size
@@ -1558,7 +1550,7 @@ func _build_player_stage() -> Control:
 
 	var max_hp: int = int(g.combat.state.player.get("max_health", 60))
 	var hp_bar_w := 148.0
-	var hp_bar := g._stat_bar(hp_bar_w, 18.0, int(g.combat.state.player.health), max_hp, Color("b83a24"), "%s  ♥ %d/%d" % [g.t("ui.spirit_name"), g.combat.state.player.health, max_hp], 10)
+	var hp_bar := g._stat_bar(hp_bar_w, 18.0, int(g.combat.state.player.health), max_hp, Color("1e7e57"), "%s  ♥ %d/%d" % [g.t("ui.spirit_name"), g.combat.state.player.health, max_hp], 10, 2)
 	hp_bar.position = Vector2(player_x - hp_bar_w / 2.0, 106.0)
 	stage.add_child(hp_bar)
 
@@ -1595,70 +1587,57 @@ func _build_player_stage() -> Control:
 	side_panel.custom_minimum_size = Vector2(176.0, 122.0)
 	side_panel.size = side_panel.custom_minimum_size
 	side_panel.add_theme_constant_override("separation", 4)
-	side_panel.mouse_filter = Control.MOUSE_FILTER_PASS
+	side_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage.add_child(side_panel)
 
 	var all_items: Array = []
 	if int(g.combat.state.player.shield) > 0:
 		var has_retain: bool = bool(g.combat.state.get("bastion_form_active", false)) or (g.combat.state.player and bool(g.combat.state.player.get("bastion_form_active", false)))
 		var shield_color: Color = Color("72f0c0") if has_retain else Color("9fd8ff")
-		var shield_chip := _status_chip_clickable("shield", "⬢", int(g.combat.state.player.shield), shield_color, 20.0)
+		var shield_chip := g._status_chip("⬢", int(g.combat.state.player.shield), shield_color, 20.0)
 		_update_player_shield_retain_indicator(shield_chip)
 		all_items.append(shield_chip)
 	if int(g.combat.state.player.focus) > 0:
-		all_items.append(_status_chip_clickable("focus", "◉", int(g.combat.state.player.focus), Color("ffe08a"), 20.0))
+		all_items.append(g._status_chip("◉", int(g.combat.state.player.focus), Color("ffe08a"), 20.0))
 	if int(g.combat.state.player.get("strength", 0)) > 0:
-		all_items.append(_status_chip_clickable("strength", "★", int(g.combat.state.player.strength), Color("ffd700"), 20.0))
+		all_items.append(g._status_chip("★", int(g.combat.state.player.strength), Color("ffd700"), 20.0))
 	if int(g.combat.state.player.burn) > 0:
-		all_items.append(_status_chip_clickable("burn", "▲", int(g.combat.state.player.burn), Color("ff9868"), 20.0))
+		all_items.append(g._status_chip("▲", int(g.combat.state.player.burn), Color("ff9868"), 20.0))
 	if int(g.combat.state.player.get("poison", 0)) > 0:
-		all_items.append(_status_chip_clickable("poison", "◆", int(g.combat.state.player.poison), Color("a75bd6"), 20.0))
+		all_items.append(g._status_chip("◆", int(g.combat.state.player.poison), Color("a75bd6"), 20.0))
 	if int(g.combat.state.player.get("vulnerable", 0)) > 0:
-		all_items.append(_status_chip_clickable("vulnerable", "▼", int(g.combat.state.player.vulnerable), Color("ff6b6b"), 20.0))
+		all_items.append(g._status_chip("▼", int(g.combat.state.player.vulnerable), Color("ff6b6b"), 20.0))
 	if int(g.combat.state.player.get("weak", 0)) > 0:
-		all_items.append(_status_chip_clickable("weak", "●", int(g.combat.state.player.weak), Color("b8c4c8"), 20.0))
+		all_items.append(g._status_chip("●", int(g.combat.state.player.weak), Color("b8c4c8"), 20.0))
 
-	# 2. Stage Modifier, Equipment & Relic Badges
-	# Checked by "has a name," not just "isn't empty": begin_abyss_battle() unconditionally
-	# adds a "boons" key to whatever _modifier() returns, including its own no-flavor-modifier
-	# {} case (~48% of battles, seed-dependent) — turning it non-empty with no display fields
-	# at all. `.is_empty()` alone crashed here (Dictionary key access on "name"/"detail" with
-	# neither present) roughly every other real Abyss run, timing-dependent enough that no
-	# prior test happened to roll the empty-modifier seed. Same invariant this file's own
-	# _apply_difficulty()/content.daily_trial_modifier() already document at length — the fix
-	# here is making the *read* robust to a future caller repeating that mistake, not just the
-	# one write site that happened to trip it this time.
+	# 2. Stage Modifier, Equipment & Relic Badges (non-interactive; single 176x122 inspector button overlays panel)
 	if not str(g.active_modifier.get("name", "")).is_empty():
-		var m_name: String = g.active_modifier.name_en if g.lang == "en" else g.active_modifier.name
-		var m_det: String = g.active_modifier.detail_en if g.lang == "en" else g.active_modifier.detail
 		var mod_badge := g._icon_badge("✥", Color("ffe2b0"), 26, 13)
-		all_items.append(_tap_wrap(mod_badge, func(): _show_info_popup(g._icon_badge("✥", Color("ffe2b0"), 60, 26), m_name, m_det, g.EMBER)))
+		mod_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		all_items.append(mod_badge)
 
 	for id in g.combat.state.equipment:
 		var item := g.content.equipment(id)
 		if item.is_empty(): continue
-		var e_name: String = g._equip_name(item)
-		var e_det: String = g._equip_detail(item)
 		var e_badge := g._equip_icon_badge(item, g.GOLD, 26)
-		all_items.append(_tap_wrap(e_badge, func(): _show_info_popup(g._equip_icon_badge(item, g.GOLD, 60), e_name, e_det, g.GOLD)))
+		e_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		all_items.append(e_badge)
 
 	for id in g.combat.state.get("relics", g.profile.relics):
 		var relic := g.content.relic(id)
 		if relic.is_empty(): continue
 		var r_color := Color(relic.color)
-		var r_name: String = g._relic_name(relic)
-		var r_det: String = g._relic_detail(relic)
 		var r_badge := g._relic_icon_badge(relic, r_color, 26)
-		all_items.append(_tap_wrap(r_badge, func(): _show_info_popup(g._relic_icon_badge(relic, r_color, 60), r_name, r_det, r_color)))
+		r_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		all_items.append(r_badge)
 
 	for res_id in g.combat.state.get("relic_resonances", []):
 		var res := g.content.relic_resonance(str(res_id))
 		if res.is_empty(): continue
 		var res_color := Color(res.color)
-		var res_name: String = g._relic_resonance_name(res)
-		var res_det: String = g._relic_resonance_detail(res)
 		var res_badge := g._relic_resonance_badge(res, res_color, 26)
-		all_items.append(_tap_wrap(res_badge, func(): _show_info_popup(g._relic_resonance_badge(res, res_color, 60), res_name, res_det, res_color)))
+		res_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		all_items.append(res_badge)
 
 	# Lay out items vertically in columns of up to 4 columns max
 	var items_per_col: int = maxi(4, int(ceil(float(all_items.size()) / 4.0)))
@@ -1668,13 +1647,47 @@ func _build_player_stage() -> Control:
 			cur_col = VBoxContainer.new()
 			cur_col.alignment = BoxContainer.ALIGNMENT_BEGIN
 			cur_col.add_theme_constant_override("separation", 4)
-			cur_col.mouse_filter = Control.MOUSE_FILTER_PASS
+			cur_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			side_panel.add_child(cur_col)
 		cur_col.add_child(all_items[idx])
 
+	var has_inspectable_effects: bool = not all_items.is_empty() or not str(g.combat.state.get("weather_affix", "")).is_empty()
+	if not has_inspectable_effects:
+		for enemy_d: Dictionary in g.combat.state.enemies:
+			if int(enemy_d.get("health", 0)) > 0 and (
+				int(enemy_d.get("shield", 0)) > 0 or int(enemy_d.get("burn", 0)) > 0
+				or int(enemy_d.get("poison", 0)) > 0 or int(enemy_d.get("stun", 0)) > 0
+				or int(enemy_d.get("vulnerable", 0)) > 0 or int(enemy_d.get("weak", 0)) > 0
+			):
+				has_inspectable_effects = true
+				break
+
+	var inspect_btn := Button.new()
+	inspect_btn.name = "CombatEffectsInspectBtn"
+	inspect_btn.flat = true
+	inspect_btn.focus_mode = Control.FOCUS_NONE
+	inspect_btn.position = Vector2(184.0, 10.0)
+	inspect_btn.custom_minimum_size = Vector2(176.0, 122.0)
+	inspect_btn.size = Vector2(176.0, 122.0)
+	var empty_inspect_sb := StyleBoxEmpty.new()
+	inspect_btn.add_theme_stylebox_override("normal", empty_inspect_sb)
+	inspect_btn.add_theme_stylebox_override("hover", empty_inspect_sb)
+	inspect_btn.add_theme_stylebox_override("pressed", empty_inspect_sb)
+	inspect_btn.add_theme_stylebox_override("focus", empty_inspect_sb)
+	inspect_btn.pressed.connect(_show_combat_effects_modal)
+	if has_inspectable_effects:
+		var hint_badge := g._label("ⓘ", 11, Color("94b8bd"), HORIZONTAL_ALIGNMENT_CENTER)
+		hint_badge.name = "CombatEffectsHintBadge"
+		hint_badge.position = Vector2(158.0, 0.0)
+		hint_badge.custom_minimum_size = Vector2(16.0, 16.0)
+		hint_badge.size = Vector2(16.0, 16.0)
+		hint_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		inspect_btn.add_child(hint_badge)
+	stage.add_child(inspect_btn)
+
 	return stage
 
-func _pile_chip(count: int, caption: String, number_color: Color, on_tap: Callable = Callable(), chip_size := Vector2(40.0, 42.0)) -> Panel:
+func _pile_chip(count: int, caption: String, number_color: Color, on_tap: Callable = Callable(), chip_size := Vector2(44.0, 46.0)) -> Panel:
 	var chip := Panel.new()
 	chip.custom_minimum_size = chip_size
 	chip.size = chip.custom_minimum_size
@@ -1716,6 +1729,7 @@ func _pile_chip(count: int, caption: String, number_color: Color, on_tap: Callab
 		var btn := Button.new()
 		btn.flat = true
 		btn.focus_mode = Control.FOCUS_NONE
+		btn.custom_minimum_size = chip_size
 		btn.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		var empty := StyleBoxEmpty.new()
 		btn.add_theme_stylebox_override("normal", empty)
@@ -1735,7 +1749,7 @@ func _add_hand(page: VBoxContainer) -> void:
 	var status := HBoxContainer.new()
 	status.custom_minimum_size.y = 46
 	status.alignment = BoxContainer.ALIGNMENT_CENTER
-	status.add_theme_constant_override("separation", 4)
+	status.add_theme_constant_override("separation", 2)
 	page.add_child(status)
 
 	var draw_chip := _pile_chip(g.combat.state.draw.size(), g.t("ui.draw_pile"), Color("f3e8cf"), func(): show_pile_inspector("ui.pile_draw_title", g.combat.state.draw))
@@ -1793,7 +1807,7 @@ func _add_hand(page: VBoxContainer) -> void:
 	var ult_btn := g._button(g.t("ui.cast_ultimate") if can_ult else "⚡%d%%" % qi_val, func():
 		if g.combat and g.combat.can_cast_ultimate():
 			_cast_hero_ultimate(0)
-	, Color("8c4f10") if can_ult else Color("16242c"), Vector2(46, 42))
+	, Color("8c4f10") if can_ult else Color("16242c"), Vector2(46, 44))
 	ult_btn.name = "UltimateQiMeter"
 	ult_btn.tooltip_text = g.t("ui.ultimate_ready") if can_ult else g.t("ui.ultimate_tooltip")
 	if can_ult:
@@ -1843,7 +1857,7 @@ func _add_hand(page: VBoxContainer) -> void:
 		pass_confirm_active[0] = false
 		g._pass_turn()
 
-	pass_btn = g._button(g.t("ui.pass_turn"), on_pass_click, Color("1c2a30"), Vector2(44, 42))
+	pass_btn = g._button(g.t("ui.pass_turn"), on_pass_click, Color("1c2a30"), Vector2(44, 44))
 	pass_btn.name = "PassTurnBtn"
 	var total_enemy_incoming: int = g.combat.total_incoming_damage() if g.combat else 0
 	var player_shield: int = int(g.combat.state.player.shield) if (g.combat and g.combat.state and g.combat.state.player) else 0
@@ -1886,7 +1900,7 @@ func _add_hand(page: VBoxContainer) -> void:
 			if g.combat and g.combat.undo_last_card():
 				g._toast(g.t("ui.combat_undo_toast"), g.GOLD)
 				show_battle()
-		, Color("2d2218"), Vector2(44, 42))
+		, Color("2d2218"), Vector2(44, 44))
 		undo_btn.name = "CombatUndoBtn"
 		status.add_child(undo_btn)
 
@@ -1895,6 +1909,7 @@ func _add_hand(page: VBoxContainer) -> void:
 	hand_zone.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hand_zone.mouse_filter = Control.MOUSE_FILTER_PASS
 	page.add_child(hand_zone)
+	page.add_child(g._spacer(20.0))
 	g.hand_zone = hand_zone
 
 	# show_battle() fully rebuilds the hand from scratch every time (fresh HandCard tiles,
@@ -2041,9 +2056,19 @@ func _apply_threat_warning_ring(unit: Control, enemy: Dictionary) -> Panel:
 		threat_ring.visible = true
 	return threat_ring
 
-func _status_chip_clickable(status_key: String, glyph: String, amount: int, color: Color, height := 19.0, width := 38.0) -> Control:
-	var chip := g._status_chip(glyph, amount, color, height, width)
-	var title: String = g.t("status.%s.name" % status_key)
+func _weather_badge_info(w_affix: String) -> Dictionary:
+	match w_affix:
+		"solar": return {"name": "🔥 炎阳" if g.lang != "en" else "🔥 Solar", "color": Color("f97316")}
+		"frost": return {"name": "❄ 寒霜" if g.lang != "en" else "❄ Frost", "color": Color("38bdf8")}
+		"thunder": return {"name": "⚡ 天罡" if g.lang != "en" else "⚡ Thunder", "color": Color("facc15")}
+		"leyline": return {"name": "🌿 灵潮" if g.lang != "en" else "🌿 Leyline", "color": Color("4ade80")}
+		"thunderstorm": return {"name": "⛈️ 雷暴" if g.lang != "en" else "⛈️ Storm", "color": Color("facc15")}
+		"blizzard": return {"name": "🌨️ 暴雪" if g.lang != "en" else "🌨️ Blizzard", "color": Color("67e8f9")}
+		"rain": return {"name": "🌧️ 骤雨" if g.lang != "en" else "🌧️ Rain", "color": Color("34d399")}
+		"fog": return {"name": "🌫️ 浓雾" if g.lang != "en" else "🌫️ Fog", "color": Color("a78bfa")}
+	return {"name": w_affix, "color": Color("f97316")}
+
+func _status_detail_text(status_key: String, amount: int) -> String:
 	var desc: String = g.t("status.%s.desc" % status_key)
 	var formula_txt := ""
 	match status_key:
@@ -2065,16 +2090,21 @@ func _status_chip_clickable(status_key: String, glyph: String, amount: int, colo
 			formula_txt = "\n\n📊 " + ("无法行动，跳过 %d 个行动回合" % amount if g.lang != "en" else "Stunned, skips next %d turn(s)" % amount)
 	if not formula_txt.is_empty():
 		desc += formula_txt
+	return desc
+
+func _status_chip_clickable(status_key: String, glyph: String, amount: int, color: Color, height := 19.0, width := 38.0) -> Control:
+	var chip := g._status_chip(glyph, amount, color, height, width)
+	var title: String = g.t("status.%s.name" % status_key)
+	var desc: String = _status_detail_text(status_key, amount)
 	return _tap_wrap(chip, func():
 		_show_info_popup(g._icon_badge(glyph, color, 60, 26), "%s × %d" % [title, amount], desc, color)
 	)
 
 # Wraps a non-interactive badge/icon Control (built with MOUSE_FILTER_IGNORE) in an
-# invisible button so a whole row of small icons can each be tapped for detail, without
-# every icon-drawing call site needing to know about buttons.
+# invisible 44x44+ button so a badge can be tapped for detail without violating HIG touch targets.
 func _tap_wrap(control: Control, on_tap: Callable) -> Button:
 	var btn := Button.new()
-	btn.custom_minimum_size = control.custom_minimum_size
+	btn.custom_minimum_size = Vector2(maxf(44.0, control.custom_minimum_size.x), maxf(44.0, control.custom_minimum_size.y))
 	btn.flat = true
 	btn.focus_mode = Control.FOCUS_NONE
 	var empty := StyleBoxEmpty.new()
@@ -2082,11 +2112,179 @@ func _tap_wrap(control: Control, on_tap: Callable) -> Button:
 	btn.add_theme_stylebox_override("hover", empty)
 	btn.add_theme_stylebox_override("pressed", empty)
 	btn.add_theme_stylebox_override("focus", empty)
+	var holder := CenterContainer.new()
+	holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	control.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	control.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	btn.add_child(control)
+	holder.add_child(control)
+	btn.add_child(holder)
 	if on_tap.is_valid(): btn.pressed.connect(on_tap)
 	return btn
+
+func _close_combat_effects_modal() -> void:
+	if g.overlay == null: return
+	var existing := g.overlay.get_node_or_null("CombatEffectsModal")
+	if existing:
+		if existing.get_parent(): existing.get_parent().remove_child(existing)
+		existing.queue_free()
+
+func _show_combat_effects_modal() -> void:
+	if g.overlay == null or g.combat == null or g.combat.state == null: return
+	_close_combat_effects_modal()
+	var modal_root := g._modal_dialog("CombatEffectsModal", _close_combat_effects_modal)
+
+	var center := VBoxContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.alignment = BoxContainer.ALIGNMENT_CENTER
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	modal_root.add_child(center)
+
+	var card := PanelContainer.new()
+	card.custom_minimum_size = Vector2(342, 0)
+	card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var card_style := g._panel(Color("112026"), 16, g.GOLD)
+	card_style.content_margin_left = 14; card_style.content_margin_right = 14
+	card_style.content_margin_top = 14; card_style.content_margin_bottom = 14
+	card.add_theme_stylebox_override("panel", card_style)
+	card.mouse_filter = Control.MOUSE_FILTER_STOP
+	center.add_child(card)
+
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 8)
+	card.add_child(vbox)
+
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 8)
+	var title_lbl := g._label(g.t("ui.combat_effects_title"), 16, g.GOLD)
+	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	header.add_child(title_lbl)
+	var close_btn := g._button("✕", _close_combat_effects_modal, Color("1a363e"), Vector2(44, 44))
+	close_btn.name = "CombatEffectsCloseBtn"
+	header.add_child(close_btn)
+	vbox.add_child(header)
+
+	var scroll := TouchScrollContainer.new()
+	scroll.allow_horizontal = false
+	scroll.allow_vertical = true
+	scroll.custom_minimum_size = Vector2(314, 380)
+	vbox.add_child(scroll)
+
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 8)
+	scroll.add_child(list)
+
+	var entry_count: Array[int] = [0]
+	var add_section := func(sec_title: String, col: Color) -> void:
+		var sec_lbl := g._label(sec_title, 12, col)
+		list.add_child(sec_lbl)
+	var add_entry := func(name_str: String, desc_str: String, accent: Color) -> void:
+		entry_count[0] += 1
+		var row_card := PanelContainer.new()
+		row_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var rs := g._panel(Color("0b171b"), 10, Color(accent.r, accent.g, accent.b, 0.55))
+		rs.content_margin_left = 10; rs.content_margin_right = 10
+		rs.content_margin_top = 8; rs.content_margin_bottom = 8
+		row_card.add_theme_stylebox_override("panel", rs)
+		var rv := VBoxContainer.new()
+		rv.add_theme_constant_override("separation", 3)
+		rv.add_child(g._label(name_str, 12, accent, HORIZONTAL_ALIGNMENT_LEFT, true))
+		if not desc_str.is_empty():
+			rv.add_child(g._label(desc_str, 11, g.TEXT, HORIZONTAL_ALIGNMENT_LEFT, true))
+		row_card.add_child(rv)
+		list.add_child(row_card)
+
+	# 1. Active Weather affix & synergy description
+	var w_affix: String = str(g.combat.state.get("weather_affix", ""))
+	if not w_affix.is_empty():
+		var w_info: Dictionary = _weather_badge_info(w_affix)
+		var w_syn: Dictionary = SpiritContent.WEATHER_SYNERGIES.get(w_affix, {})
+		var w_desc: String = str(w_syn.get("desc_en" if g.lang == "en" else "desc_zh", ""))
+		if w_desc.is_empty():
+			w_desc = g.t("ui.weather_" + w_affix)
+		add_section.call(g.t("ui.combat_effects_weather"), w_info.color)
+		add_entry.call(str(w_info.name), w_desc, w_info.color)
+
+	# 2. Active Stage Modifier
+	if not str(g.active_modifier.get("name", "")).is_empty():
+		var m_name: String = str(g.active_modifier.get("name_en", "")) if g.lang == "en" else str(g.active_modifier.get("name", ""))
+		var m_det: String = str(g.active_modifier.get("detail_en", "")) if g.lang == "en" else str(g.active_modifier.get("detail", ""))
+		add_section.call(g.t("ui.combat_effects_modifier"), g.EMBER)
+		add_entry.call("✥ " + m_name, m_det, Color("ffe2b0"))
+
+	# 3. Player Active Statuses
+	var p_state: Dictionary = g.combat.state.player
+	var p_status_defs: Array = [
+		["shield", "⬢", int(p_state.get("shield", 0)), Color("9fd8ff")],
+		["focus", "◉", int(p_state.get("focus", 0)), Color("ffe08a")],
+		["strength", "★", int(p_state.get("strength", 0)), Color("ffd700")],
+		["burn", "▲", int(p_state.get("burn", 0)), Color("ff9868")],
+		["poison", "◆", int(p_state.get("poison", 0)), Color("a75bd6")],
+		["vulnerable", "▼", int(p_state.get("vulnerable", 0)), Color("ff6b6b")],
+		["weak", "●", int(p_state.get("weak", 0)), Color("b8c4c8")],
+	]
+	var has_p_status := false
+	for sd: Array in p_status_defs:
+		if int(sd[2]) > 0:
+			if not has_p_status:
+				has_p_status = true
+				add_section.call(g.t("ui.combat_effects_player"), g.JADE)
+			var skey: String = str(sd[0])
+			var sglyph: String = str(sd[1])
+			var samt: int = int(sd[2])
+			var scol: Color = sd[3]
+			add_entry.call("%s %s × %d" % [sglyph, g.t("status.%s.name" % skey), samt], _status_detail_text(skey, samt), scol)
+
+	# 4. Equipped Gear, Relics & Relic Resonances
+	var gear_entries: Array = []
+	for id in g.combat.state.equipment:
+		var item: Dictionary = g.content.equipment(str(id))
+		if not item.is_empty():
+			gear_entries.append([g._equip_name(item), g._equip_detail(item), g.GOLD])
+	for id in g.combat.state.get("relics", g.profile.relics):
+		var relic: Dictionary = g.content.relic(str(id))
+		if not relic.is_empty():
+			gear_entries.append([g._relic_name(relic), g._relic_detail(relic), Color(str(relic.get("color", "ffd700")))])
+	for res_id in g.combat.state.get("relic_resonances", []):
+		var res: Dictionary = g.content.relic_resonance(str(res_id))
+		if not res.is_empty():
+			gear_entries.append([g._relic_resonance_name(res), g._relic_resonance_detail(res), Color(str(res.get("color", "ffd700")))])
+	if not gear_entries.is_empty():
+		add_section.call(g.t("ui.combat_effects_gear"), g.GOLD)
+		for ge: Array in gear_entries:
+			add_entry.call(str(ge[0]), str(ge[1]), ge[2])
+
+	# 5. Living Enemy Statuses
+	var enemy_status_added := false
+	for enemy: Dictionary in g.combat.state.enemies:
+		if int(enemy.get("health", 0)) <= 0:
+			continue
+		var e_status_defs: Array = [
+			["shield", "⬢", int(enemy.get("shield", 0)), Color("9fd8ff")],
+			["burn", "▲", int(enemy.get("burn", 0)), Color("ff9868")],
+			["poison", "◆", int(enemy.get("poison", 0)), Color("a75bd6")],
+			["stun", "✸", int(enemy.get("stun", 0)), Color("ffe08a")],
+			["vulnerable", "▼", int(enemy.get("vulnerable", 0)), Color("ff6b6b")],
+			["weak", "●", int(enemy.get("weak", 0)), Color("b8c4c8")],
+		]
+		var e_name: String = g._enemy_name(enemy)
+		for sd: Array in e_status_defs:
+			if int(sd[2]) > 0:
+				if not enemy_status_added:
+					enemy_status_added = true
+					add_section.call(g.t("ui.combat_effects_enemies"), Color("f87171"))
+				var skey: String = str(sd[0])
+				var sglyph: String = str(sd[1])
+				var samt: int = int(sd[2])
+				var scol: Color = sd[3]
+				add_entry.call("%s · %s %s × %d" % [e_name, sglyph, g.t("status.%s.name" % skey), samt], _status_detail_text(skey, samt), scol)
+
+	# 6. Empty-state fallback
+	if entry_count[0] == 0:
+		var empty_lbl := g._label(g.t("ui.combat_effects_empty"), 12, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER, true)
+		empty_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		list.add_child(empty_lbl)
 
 # A small centered card (icon + name + full detail text) for anything that used to be an
 # inline text label — the modifier banner and the equipment/relic row both used to spell
@@ -2186,15 +2384,15 @@ func _render_tutorial_step() -> void:
 	actions.alignment = BoxContainer.ALIGNMENT_CENTER
 	inner.add_child(actions)
 	if tutorial_step > 0:
-		var back_btn := g._button(g.t("ui.tutorial_prev"), _tutorial_prev_step, Color("1a3d44"), Vector2(84, 40))
+		var back_btn := g._button(g.t("ui.tutorial_prev"), _tutorial_prev_step, Color("1a3d44"), Vector2(84, 44))
 		actions.add_child(back_btn)
 	var is_last: bool = tutorial_step >= TUTORIAL_STEPS.size() - 1
 	var next_callback: Callable = _finish_tutorial if is_last else _tutorial_next_step
-	var next_btn := g._button(g.t("ui.tutorial_start") if is_last else g.t("ui.tutorial_next"), next_callback, g.EMBER, Vector2(120, 40))
+	var next_btn := g._button(g.t("ui.tutorial_start") if is_last else g.t("ui.tutorial_next"), next_callback, g.EMBER, Vector2(120, 44))
 	next_btn.name = "TutorialNextBtn"
 	actions.add_child(next_btn)
 
-	var skip_btn := g._button(g.t("ui.tutorial_skip"), _finish_tutorial, Color.TRANSPARENT, Vector2(0, 30))
+	var skip_btn := g._button(g.t("ui.tutorial_skip"), _finish_tutorial, Color.TRANSPARENT, Vector2(88, 44))
 	skip_btn.name = "TutorialSkipBtn"
 	skip_btn.add_theme_color_override("font_color", g.MUTED)
 	center.add_child(skip_btn)
@@ -2762,7 +2960,7 @@ func _card_view(instance: Dictionary, index: int, count: int) -> HandCard:
 	if one_handed == "left": center_x -= 22.0
 	elif one_handed == "right": center_x += 22.0
 	tile.home_rot = deg_to_rad(distance * 2.8)
-	tile.home_pos = Vector2(center_x + distance * spacing - 58.0, 10.0 + absf(distance) * 4.2)
+	tile.home_pos = Vector2(center_x + distance * spacing - 58.0, 4.0 + absf(distance) * 3.5)
 	# The cost badge is offset 10px up-and-left of the tile (see its position below), so a full
 	# five-card fan -- which already spans the whole 366px hand area edge to edge -- pushes the
 	# leftmost badge to x=-10 and the clip rounds its left half away. Clamping the tile rather than
@@ -3134,7 +3332,7 @@ func show_pile_inspector(title_key: String, pile: Array) -> void:
 	var count_lbl := g._label(g.tf("ui.pile_count_desc", pile.size()), 11, g.MUTED)
 	header.add_child(count_lbl)
 
-	var close_btn := g._button("✕", _clear_pile_inspector, Color("2a3f45"), Vector2(36, 32))
+	var close_btn := g._button("✕", _clear_pile_inspector, Color("2a3f45"), Vector2(44, 44))
 	close_btn.name = "PileCloseBtn"
 	header.add_child(close_btn)
 
@@ -5700,7 +5898,7 @@ func _show_retreat_confirm_modal() -> void:
 	buttons.add_theme_constant_override("separation", 10)
 	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 
-	var cancel_btn := g._button(g.t("ui.retreat_cancel_btn"), close, Color("17363e"), Vector2(100, 34))
+	var cancel_btn := g._button(g.t("ui.retreat_cancel_btn"), close, Color("17363e"), Vector2(100, 44))
 	cancel_btn.name = "RetreatCancelBtn"
 	cancel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	buttons.add_child(cancel_btn)
@@ -5708,7 +5906,7 @@ func _show_retreat_confirm_modal() -> void:
 	var confirm_btn := g._button(g.t("ui.retreat_confirm_btn"), func():
 		close.call()
 		_leave_battle()
-	, g.EMBER, Vector2(100, 34))
+	, g.EMBER, Vector2(100, 44))
 	confirm_btn.name = "RetreatConfirmBtn"
 	confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	buttons.add_child(confirm_btn)
@@ -5937,13 +6135,13 @@ func _show_combat_pill_modal() -> void:
 				g._toast(g.tf("ui.pill_used_fmt", r_name), g.GOLD)
 				_clear_combat_pill_modal()
 				show_battle()
-		, Color("059669") if count > 0 else Color("1e293b"), Vector2(60, 28))
+		, Color("059669") if count > 0 else Color("1e293b"), Vector2(60, 44))
 		use_btn.name = "CombatPillUseBtn_%s" % recipe_id
 		use_btn.disabled = count <= 0
 		row.add_child(use_btn)
 		vbox.add_child(row)
 
-	var cancel_btn := g._button(g.t("ui.cancel"), _clear_combat_pill_modal, Color("334155"), Vector2(0, 30))
+	var cancel_btn := g._button(g.t("ui.cancel"), _clear_combat_pill_modal, Color("334155"), Vector2(0, 44))
 	cancel_btn.name = "CombatPillCancelBtn"
 	vbox.add_child(cancel_btn)
 

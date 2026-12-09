@@ -3889,7 +3889,7 @@ const UI_TEXT = {
 	"ui.treasury_title": {"zh-Hans":"灵界珍宝库", "en":"Spirit Treasury"},
 	"ui.treasury_sub": {"zh-Hans":"资产盘点与灵物炼化置换", "en":"Asset Ledger & Resource Alchemy"},
 	"ui.treasury_gold_desc": {"zh-Hans":"常规行商货币，用于商店日常购牌、删牌净化与卡牌升级。", "en":"Standard currency for shop items, purges, and upgrades."},
-	"ui.treasury_jade_desc": {"zh-Hans":"天地至纯灵玉，章节大捷、成就与试炼斩获，换取高阶秘宝与灵袋。", "en":"Premium meta-currency for booster packs and rare relics."},
+	"ui.treasury_jade_desc": {"zh-Hans":"天地至纯灵玉，由章节、成就与试炼斩获，可换取秘宝与灵袋。", "en":"Premium meta-currency for booster packs and rare relics."},
 	"ui.treasury_dust_desc": {"zh-Hans":"灵卡炼解灵源，用于自由凝聚合成专属流派神卡。", "en":"Alchemical dust from card salvage, used to forge target cards."},
 	"ui.treasury_convert_gold_dust": {"zh-Hans":"金币提炼灵尘 (80金币 → 35灵尘)", "en":"Alchemize Dust (80 Gold → 35 Dust)"},
 	"ui.treasury_convert_jade_gold": {"zh-Hans":"灵玉兑换金币 (10灵玉 → 150金币)", "en":"Exchange Gold (10 Jade → 150 Gold)"},
@@ -4274,7 +4274,7 @@ const UI_TEXT = {
 	"ui.victory_scroll_seal": {"zh-Hans":"【诛邪降魔印】", "en":"[SEAL OF VICTORY]"},
 	"ui.victory_scroll_copy_btn": {"zh-Hans":"复制战绩密卷", "en":"Copy Battle Scroll"},
 	"ui.victory_scroll_share_fmt": {"zh-Hans":"【灵缚·降妖画卷】\n关卡: %s\n回合: %d | 伤害: %d | 抵御: %d\n本命神牌: %s\n印戳: 诛邪降魔印", "en":"[Spiritbound · Victory Scroll]\nStage: %s\nTurns: %d | DMG: %d | Blocked: %d\nMVP Card: %s"},
-	"ui.victory_card_share_fmt": {"zh-Hans":"【Spiritbound 灵境决】道印战报\n称号：%s\n首领战：%s\n战绩：%d回合 | 输出%d | 护盾%d\nMVP神牌：%s", "en":"[Spiritbound] Battle Seal\nTitle: %s\nEncounter: %s\nStats: %d Turns | %d DMG | %d Shield\nMVP Card: %s"},
+	"ui.victory_card_share_fmt": {"zh-Hans":"【Spiritbound 灵界之契】道印战报\n称号：%s\n首领战：%s\n战绩：%d回合 | 输出%d | 护盾%d\nMVP神牌：%s", "en":"[Spiritbound] Battle Seal\nTitle: %s\nEncounter: %s\nStats: %d Turns | %d DMG | %d Shield\nMVP Card: %s"},
 	"ui.chronicle_stat_dmg": {"zh-Hans":"⚔️ 总伤害: %d", "en":"⚔️ Total Damage: %d"},
 	"ui.chronicle_stat_blk": {"zh-Hans":"🛡️ 护盾抵御: %d", "en":"🛡️ Shield Blocked: %d"},
 	"ui.chronicle_stat_cards": {"zh-Hans":"🎴 出牌总数: %d", "en":"🎴 Cards Played: %d"},
@@ -4298,7 +4298,7 @@ const UI_TEXT = {
 	"ui.card_fusion_need_two": {"zh-Hans":"牌组卡牌不足（需至少2张）", "en":"Need at least 2 cards in deck to fuse."},
 	"ui.card_fusion_opt_fmt": {"zh-Hans":"%s (灵气 %d)", "en":"%s (Cost %d)"},
 	"ui.card_fusion_preview_fmt": {"zh-Hans":"✦ %s ✦\n灵气: %d | 伤害: %d | 护盾: %d", "en":"✦ %s ✦\nCost: %d | DMG: %d | Shield: %d"},
-	"ui.chronicles_share_fmt": {"zh-Hans":"📜【灵境决·修真战报】\n道号: %s\n结局: %s · 结算第 %d 关\n耗时: %d 回合 · 牌库: %s\n灵境决 (Spiritbound) 欢迎道友切磋论道！", "en":"📜 [Spiritbound · Battle Chronicle]\nCultivator: %s\nResult: %s · Stage %d\nTurns: %d · Deck: %s\nJoin the realm in Spiritbound!"},
+	"ui.chronicles_share_fmt": {"zh-Hans":"📜【灵界之契·修真战报】\n道号: %s\n结局: %s · 结算第 %d 关\n耗时: %d 回合 · 牌库: %s\n灵界之契 (Spiritbound) 欢迎道友切磋论道！", "en":"📜 [Spiritbound · Battle Chronicle]\nCultivator: %s\nResult: %s · Stage %d\nTurns: %d · Deck: %s\nJoin the realm in Spiritbound!"},
 	"ui.foil_btn_short": {"zh-Hans":"镀", "en":"☆"},
 	"ui.upgrade_diff_cost_fmt": {"zh-Hans":"灵气: %d", "en":"Cost: %d"},
 	"ui.upgrade_diff_flow_cost_fmt": {"zh-Hans":"灵气: %d (降费 -1)", "en":"Cost: %d (-1 Cost)"},
@@ -4317,7 +4317,16 @@ const UI_TEXT = {
 	"ui.card_inscribe_done_toast": {"zh-Hans":"已为核心单卡铭刻【%s】！", "en":"Inscribed [%s] onto lead card!"},
 	"ui.cloud_stat_stage": {"zh-Hans":"关卡: %d", "en":"Stage: %d"},
 	"ui.cloud_stat_ascension": {"zh-Hans":"雷劫: T%d", "en":"Tribulation: T%d"},
-	"ui.cloud_stat_jade": {"zh-Hans":"灵石: %d", "en":"Jade: %d"}
+	"ui.cloud_stat_jade": {"zh-Hans":"灵石: %d", "en":"Jade: %d"},
+	"ui.deck_tools_expand": {"zh-Hans":"▾ 展开卡组工具 · 预设 / 筛选 / 分析", "en":"▾ Deck Tools · Presets / Filter / Stats"},
+	"ui.deck_tools_collapse": {"zh-Hans":"▴ 收起卡组工具", "en":"▴ Hide Deck Tools"},
+	"ui.combat_effects_title": {"zh-Hans":"战局状态与词条", "en":"Combat Effects & Statuses"},
+	"ui.combat_effects_weather": {"zh-Hans":"天象词条", "en":"Weather Affix"},
+	"ui.combat_effects_modifier": {"zh-Hans":"关卡词条", "en":"Stage Modifier"},
+	"ui.combat_effects_player": {"zh-Hans":"我方状态", "en":"Player Statuses"},
+	"ui.combat_effects_gear": {"zh-Hans":"法宝、灵物与共鸣", "en":"Gear, Relics & Resonances"},
+	"ui.combat_effects_enemies": {"zh-Hans":"敌方状态", "en":"Enemy Statuses"},
+	"ui.combat_effects_empty": {"zh-Hans":"当前战局暂无激活状态或词条。", "en":"No active statuses or modifiers right now."}
 }
 
 func ui(key: String, language := "zh-Hans") -> String:

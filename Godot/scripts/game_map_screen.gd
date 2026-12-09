@@ -114,8 +114,8 @@ func _add_map_right_rail(parent: Control) -> void:
 	rail.anchor_bottom = 0.0
 	rail.offset_left = -58.0
 	rail.offset_right = -12.0
-	rail.offset_top = float(g._safe_top()) + 62.0
-	rail.offset_bottom = float(g._safe_top()) + 220.0
+	rail.offset_top = float(g._safe_top()) + 102.0
+	rail.offset_bottom = float(g._safe_top()) + 260.0
 	rail.add_theme_constant_override("separation", 10)
 	rail.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rail.z_index = 100
@@ -285,8 +285,8 @@ func show_map() -> void:
 	overlay_page.z_index = 100
 	g.root.add_child(overlay_page)
 
-	var top_shade := _fade_strip(float(g._safe_top()) + 155.0, false)
-	top_shade.size = Vector2(g.MAP_WIDTH, float(g._safe_top()) + 155.0)
+	var top_shade := _fade_strip(float(g._safe_top()) + 104.0, false)
+	top_shade.size = Vector2(g.MAP_WIDTH, float(g._safe_top()) + 104.0)
 	top_shade.modulate.a = 0.9
 	overlay_page.add_child(top_shade)
 
@@ -301,7 +301,7 @@ func show_map() -> void:
 	header_holder.offset_left = 0.0
 	header_holder.offset_right = 0.0
 	header_holder.offset_top = 0.0
-	header_holder.offset_bottom = float(g._safe_top()) + 155.0
+	header_holder.offset_bottom = float(g._safe_top()) + 104.0
 	header_holder.add_theme_constant_override("margin_top", g._safe_top())
 	header_holder.add_theme_constant_override("margin_left", 2)
 	header_holder.add_theme_constant_override("margin_right", 12)
@@ -309,7 +309,7 @@ func show_map() -> void:
 	overlay_page.add_child(header_holder)
 
 	var header := g._header("SPIRITBOUND", "")
-	var existing_spacer: Node = header.get_node_or_null("HeaderRightSpacer")
+	var existing_spacer: Node = header.find_child("HeaderRightSpacer", true, false)
 	if existing_spacer:
 		existing_spacer.queue_free()
 
@@ -426,7 +426,11 @@ func show_map() -> void:
 		l_st.content_margin_right = 4
 		btn_login.add_theme_stylebox_override(st_name, l_st)
 	right_box.add_child(btn_login)
-	header.add_child(right_box)
+	var header_top_row: Node = header.find_child("HeaderTopRow", true, false)
+	if header_top_row:
+		header_top_row.add_child(right_box)
+	else:
+		header.add_child(right_box)
 	header_holder.add_child(header)
 
 	_add_map_right_rail(overlay_page)
