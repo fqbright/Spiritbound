@@ -45,11 +45,13 @@ func _run() -> void:
 	await _settle()
 
 	var base_nodes: int = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	var base_orphans: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	var base_objects: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
 	var base_mem_mb: float = float(Performance.get_monitor(Performance.MEMORY_STATIC)) / (1024.0 * 1024.0)
 
 	print("Initial Engine Baseline:")
 	print("  • Active Nodes:  %d" % base_nodes)
+	print("  • Orphan Nodes:  %d" % base_orphans)
 	print("  • Living Objects: %d" % base_objects)
 	print("  • Static Memory:  %.2f MB\n" % base_mem_mb)
 
@@ -130,13 +132,16 @@ func _run() -> void:
 	check(nav_node_delta <= 10, "Screen navigation returns cleanly to baseline node count (delta: %d nodes, allowed <= 10)" % nav_node_delta)
 
 	# -------------------------------------------------------------------------
-	# TEST 3: Combat Enter & Exit Lifecycle (4 cycles)
+	# TEST 3: Combat Enter, Repeated Refresh & Exit Lifecycle (4 cycles)
 	# -------------------------------------------------------------------------
-	print("\nTest 3: Combat Enter & Exit Lifecycle (4 cycles)...")
+	print("\nTest 3: Combat Enter, Repeated show_battle() Refresh & Exit Lifecycle (4 cycles)...")
+	var pre_combat_orphans: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	for i in 4:
 		game.begin_battle(0)
 		await process_frame
-		await process_frame
+		for _r in 4:
+			game.show_battle()
+			await process_frame
 		# Exit back to map
 		game.show_map()
 		await process_frame
@@ -144,16 +149,21 @@ func _run() -> void:
 
 	await _settle()
 	var post_combat_nodes: int = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	var post_combat_orphans: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	var combat_node_delta: int = post_combat_nodes - base_nodes
+	var combat_orphan_delta: int = post_combat_orphans - pre_combat_orphans
 	check(combat_node_delta <= 15, "Combat entry/exit cleans up all battle UI and monster nodes (delta: %d nodes, allowed <= 15)" % combat_node_delta)
+	check(combat_orphan_delta <= 0, "Combat entry/refresh/exit leaks zero orphan nodes (delta: %d orphans, allowed <= 0)" % combat_orphan_delta)
 
 	var final_nodes: int = int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT))
+	var final_orphans: int = int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 	var final_objects: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
 	var final_mem_mb: float = float(Performance.get_monitor(Performance.MEMORY_STATIC)) / (1024.0 * 1024.0)
 
 	print("\n--------------------------------------------------------")
 	print("  📊 Memory & Object Profiling Summary:")
 	print("  • Initial Nodes:  %d  -> Final: %d (net delta: %+d)" % [base_nodes, final_nodes, final_nodes - base_nodes])
+	print("  • Initial Orphans: %d -> Final: %d (net delta: %+d)" % [base_orphans, final_orphans, final_orphans - base_orphans])
 	print("  • Initial Objects: %d -> Final: %d (net delta: %+d)" % [base_objects, final_objects, final_objects - base_objects])
 	print("  • Memory Usage:   %.2f MB -> Final: %.2f MB" % [base_mem_mb, final_mem_mb])
 	print("--------------------------------------------------------")

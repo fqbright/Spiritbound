@@ -118,11 +118,26 @@ static func reset_password(game: SpiritGame, email: String, on_done: Callable = 
 		if on_done.is_valid():
 			on_done.call(true)
 	else:
-		game._toast(str(res.get("error", "Request failed")), game.MUTED)
+		game._toast(str(res.get("error", game.t("ui.auth_request_failed"))), game.MUTED)
 		if on_done.is_valid():
 			on_done.call(false)
 
 static var simulate_mode: bool = false
+
+# Disconnects any prior connection for `method_name` on `plugin`'s `sig_name` before attaching
+# `bound_callable`. In Godot 4 an unbound Callable never compares equal to a `.bind(...)` one,
+# so `is_connected(sig, Callable(SpiritAuth, method))` always returned false and stacked a new
+# bound callback on every sign-in retry.
+static func _connect_unique_native_signal(plugin: Object, sig_name: String, method_name: String, bound_callable: Callable) -> void:
+	if plugin == null or not plugin.has_signal(sig_name):
+		return
+	var conns: Array = plugin.get_signal_connection_list(sig_name)
+	for c in conns:
+		if c is Dictionary:
+			var cb = c.get("callable")
+			if cb is Callable and (cb as Callable).get_method() == method_name:
+				plugin.disconnect(sig_name, cb)
+	plugin.connect(sig_name, bound_callable)
 
 static func sign_in_with_apple(game: SpiritGame, on_done: Callable = Callable()) -> void:
 	if simulate_mode:
@@ -152,8 +167,7 @@ static func sign_in_with_apple(game: SpiritGame, on_done: Callable = Callable())
 		var apple_plugin = Engine.get_singleton("AppleSignIn")
 		var sig_name := "signin_completed" if apple_plugin.has_signal("signin_completed") else "login_completed"
 		if apple_plugin.has_signal(sig_name):
-			if not apple_plugin.is_connected(sig_name, Callable(SpiritAuth, "_on_native_apple_login")):
-				apple_plugin.connect(sig_name, Callable(SpiritAuth, "_on_native_apple_login").bind(game, on_done))
+			_connect_unique_native_signal(apple_plugin, sig_name, "_on_native_apple_login", Callable(SpiritAuth, "_on_native_apple_login").bind(game, on_done))
 			if apple_plugin.has_method("initiate_signin"):
 				apple_plugin.call("initiate_signin")
 			elif apple_plugin.has_method("start_login"):
@@ -194,7 +208,7 @@ static func sign_in_with_apple(game: SpiritGame, on_done: Callable = Callable())
 			await game.get_tree().create_timer(0.2).timeout
 			waited += 0.2
 
-		game._toast("Sign-in cancelled", game.MUTED)
+		game._toast(game.t("ui.auth_signin_cancelled"), game.MUTED)
 		if on_done.is_valid():
 			on_done.call(false, "apple_cancelled")
 		return
@@ -213,7 +227,7 @@ static func _on_native_apple_login(result: Dictionary, game: SpiritGame, on_done
 		if not id_token.is_empty():
 			var s_res = await SupabaseClient.sign_in_with_id_token("apple", id_token, "", game)
 			if not s_res.get("ok", false):
-				var err_msg: String = str(s_res.get("error", "Apple verification failed"))
+				var err_msg: String = str(s_res.get("error", game.t("ui.auth_apple_verify_failed")))
 				game._toast(err_msg, game.MUTED)
 				if on_done.is_valid(): on_done.call(false, err_msg)
 				return
@@ -234,7 +248,7 @@ static func _on_native_apple_login(result: Dictionary, game: SpiritGame, on_done
 		game._toast(game.t("ui.auth_link_success"), game.JADE)
 		if on_done.is_valid(): on_done.call(true, "apple")
 	else:
-		var err_msg: String = str(result.get("error", "Sign-in cancelled"))
+		var err_msg: String = str(result.get("error", game.t("ui.auth_signin_cancelled")))
 		game._toast(err_msg, game.MUTED)
 		if on_done.is_valid(): on_done.call(false, "apple")
 
@@ -265,8 +279,7 @@ static func sign_in_with_google(game: SpiritGame, on_done: Callable = Callable()
 	if Engine.has_singleton("GoogleSignIn"):
 		var google_plugin = Engine.get_singleton("GoogleSignIn")
 		if google_plugin.has_signal("login_completed"):
-			if not google_plugin.is_connected("login_completed", Callable(SpiritAuth, "_on_native_google_login")):
-				google_plugin.connect("login_completed", Callable(SpiritAuth, "_on_native_google_login").bind(game, on_done))
+			_connect_unique_native_signal(google_plugin, "login_completed", "_on_native_google_login", Callable(SpiritAuth, "_on_native_google_login").bind(game, on_done))
 			google_plugin.call("start_login")
 			return
 
@@ -315,14 +328,14 @@ static func sign_in_with_google(game: SpiritGame, on_done: Callable = Callable()
 					if on_done.is_valid(): on_done.call(true, "google")
 					return
 				else:
-					var err_msg: String = str(parse_res.get("error", "Google auth parsing failed"))
+					var err_msg: String = str(parse_res.get("error", game.t("ui.auth_google_parse_failed")))
 					game._toast(err_msg, game.MUTED)
 					if on_done.is_valid(): on_done.call(false, err_msg)
 					return
 		await game.get_tree().create_timer(0.3).timeout
 		waited += 0.3
 
-	game._toast("Google sign-in cancelled or timed out", game.MUTED)
+	game._toast(game.t("ui.auth_google_cancelled"), game.MUTED)
 	if on_done.is_valid():
 		on_done.call(false, "google_cancelled")
 
@@ -335,7 +348,7 @@ static func _on_native_google_login(result: Dictionary, game: SpiritGame, on_don
 		if not id_token.is_empty():
 			var s_res = await SupabaseClient.sign_in_with_id_token("google", id_token, "", game)
 			if not s_res.get("ok", false):
-				var err_msg: String = str(s_res.get("error", "Google verification failed"))
+				var err_msg: String = str(s_res.get("error", game.t("ui.auth_google_verify_failed")))
 				game._toast(err_msg, game.MUTED)
 				if on_done.is_valid(): on_done.call(false, err_msg)
 				return
@@ -356,7 +369,7 @@ static func _on_native_google_login(result: Dictionary, game: SpiritGame, on_don
 		game._toast(game.t("ui.auth_link_success"), game.JADE)
 		if on_done.is_valid(): on_done.call(true, "google")
 	else:
-		var err_msg: String = str(result.get("error", "Sign-in cancelled"))
+		var err_msg: String = str(result.get("error", game.t("ui.auth_signin_cancelled")))
 		game._toast(err_msg, game.MUTED)
 		if on_done.is_valid(): on_done.call(false, "google")
 
@@ -377,7 +390,7 @@ static func sync_cloud_save(game: SpiritGame, on_done: Callable = Callable()) ->
 				on_done.call(true)
 			return
 		else:
-			var err: String = str(sync_res.get("error", "Sync failed"))
+			var err: String = str(sync_res.get("error", game.t("ui.auth_sync_failed")))
 			game._toast(err, game.MUTED)
 			if on_done.is_valid():
 				on_done.call(false)
@@ -399,6 +412,7 @@ static func sign_out(game: SpiritGame, on_done: Callable = Callable()) -> void:
 		var tut_seen: bool = bool(game.profile.get("tutorial_seen", true))
 		var intro_seen: bool = bool(game.profile.get("intro_seen", true))
 		game.profile = SpiritSave.defaults(game.content)
+		game.profile.language = game.lang
 		game.profile.tutorial_seen = tut_seen
 		game.profile.intro_seen = intro_seen
 		SpiritSave.write(game.profile)
@@ -422,6 +436,7 @@ static func delete_account(game: SpiritGame, on_done: Callable = Callable()) -> 
 		# Nothing cloud-side to remove for a guest — just clear local progress the same way a
 		# linked account's deletion would, so both paths end at the same fresh state.
 		game.profile = SpiritSave.defaults(game.content)
+		game.profile.language = game.lang
 		SpiritSave.write(game.profile)
 		game._toast(game.t("ui.account_delete_success_toast"), game.GOLD)
 		if on_done.is_valid(): on_done.call(true)
@@ -443,6 +458,7 @@ static func delete_account(game: SpiritGame, on_done: Callable = Callable()) -> 
 
 	SupabaseClient.sign_out_client(game)
 	game.profile = SpiritSave.defaults(game.content)
+	game.profile.language = game.lang
 	SpiritSave.write(game.profile)
 	game._toast(game.t("ui.account_delete_success_toast"), game.GOLD)
 	if on_done.is_valid(): on_done.call(true)

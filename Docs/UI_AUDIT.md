@@ -20,7 +20,31 @@ holding a phone. Nothing here would have failed a headless test — a 26-pixel-t
 Thresholds are borrowed, not invented: 44x44 pt is Apple's HIG minimum for a hit target; 4.5:1 and
 3.0:1 are WCAG 2.1 AA for normal and large text.
 
-## Measured state (Milestone #007 — 14 screens × 2 locales = 28 audits)
+## Measured state (Milestone #008 — 14 screens × 2 locales = 28 audits)
+
+Milestone #008 raised all 88 previously audited 7pt and 8pt micro-typography nodes (10 at 7pt + 78 at 8pt across Battle, Shop, Deck, Camp, Map/Treasury, and Settings) to **≥ 9pt**, tightened container padding where needed (`AstralRootsSection`, `BeginnerRecBadge`, alchemy stock titles) to preserve zero overflow, strengthened `ChapterPlaque` contrast above the top Boss node (+12px breathing room), replaced raw OS emojis with painted Xianxia icons, and replaced all 7 broken banners + 17 framed legacy card assets.
+
+| Screen | `zh-Hans` touch<44 | `en` touch<44 | cut off / overflow | low contrast | truncated | `≤ 8pt` nodes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 01 map | 0 | 0 | 0 | 0 | 0 | 0 |
+| 02 battle | 0 | 0 | 0 | 0 | 0 | 0 |
+| 03 rewards | 0 | 0 | 0 | 0 | 0 | 0 |
+| 04 shop | 0 | 0 | 0 | 0 | 0 | 0 |
+| 05 deck | 0 | 0 | 0 | 0 | 0 | 0 |
+| 06 camp | 0 | 0 | 0 | 0 | 0 | 0 |
+| 07 treasury | 0 | 0 | 0 | 0 | 0 | 0 |
+| 08 codex | 0 | 0 | 0 | 0 | 0 | 0 |
+| 09 challenges | 0 | 0 | 0 | 0 | 0 | 0 |
+| 10 title | 0 | 0 | 0 | 0 | 0 | 0 |
+| 11 account setup | 0 | 0 | 0 | 0 | 0 | 0 |
+| 12 settings modal | 0 | 0 | 0 | 0 | 0 | 0 |
+| 13 season pass | 0 | 0 | 0 | 0 | 0 | 0 |
+| 14 deck expanded | 0 | 0 | 0 | 0 | 0 | 0 |
+| **total (28 audits)** | **0** | **0** | **0** | **0** | **0** | **0** |
+
+Font-size floor across all 28 audits: **0** nodes at 7pt, **0** nodes at 8pt (minimum visible font size is now **9pt**, 383 nodes at 9pt, 288 at 10pt, 277 at 11pt, 455 at 12pt+).
+
+## Historical measured state (Milestone #007 — 14 screens × 2 locales = 28 audits)
 
 `Godot/tools/ui_audit.gd` was expanded from 9 to 14 screens (adding Title Screen, Account Setup, Settings Modal, Season Pass, and Expanded Deck Tools Drawer) and hardened to detect non-clipping parent overflow (`parent_overflow` on enclosing `Button` / `PanelContainer` ancestors) as well as single-line label truncation against enclosing containers.
 

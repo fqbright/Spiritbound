@@ -1282,7 +1282,7 @@ func show_event(index: int, kind: String) -> void:
 			g._haptic("tap")
 			g.begin_battle(index)
 		, g.EMBER, Vector2(300, 48)))
-		page.add_child(g._button(g.t("ui.shop_purge_service") + " · ◆50", func():
+		page.add_child(g._currency_button([["gold", 50]], func():
 			if g.profile.gold >= 50:
 				g.show_deck_purge(func(): show_event(index, "merchant"), 50, func():
 					_mark_stage_event_claimed(index)
@@ -1290,7 +1290,7 @@ func show_event(index: int, kind: String) -> void:
 				)
 			else:
 				g._toast(g.t("ui.shop_no_gold"))
-		, Color("3d2154"), Vector2(300, 48)))
+		, Color("3d2154"), g.GOLD, Vector2(300, 48), true, g.t("ui.shop_purge_service") + " · "))
 		page.add_child(g._button(g.t("ui.event_opt_direct"), func(): g.begin_battle(index), Color("21594e"), Vector2(300, 48)))
 
 	var btn_row := HBoxContainer.new()

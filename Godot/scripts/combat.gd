@@ -1257,7 +1257,7 @@ func _damage_enemy(index: int, amount: int, pierce: bool, is_dot: bool = false) 
 		enemy.shield = int(enemy.get("shield", 0)) + 12
 		emit_signal("event", "boss_phase_transition", {
 			"boss_name": enemy.get("name", "妖王"),
-			"enrage_quote": "凡夫蝼蚁，安敢逆天！显吾法相！",
+			"enrage_quote_key": "ui.boss_phase2_enrage_quote",
 			"bonus_shield": 12,
 			"bonus_damage": 3
 		})
