@@ -2593,7 +2593,7 @@ func show_map() -> void:
 	current_screen_name = "map"
 	await _map_screen.show_map()
 	_maybe_show_offline_harvest_welcome()
-func show_chapter_transition(cleared_ch: int, next_ch: int, on_complete := Callable()) -> void: await _map_screen.show_chapter_transition(cleared_ch, next_ch, on_complete)
+func show_chapter_transition(cleared_ch: int, next_ch: int, on_complete := Callable()) -> void: _map_screen.show_chapter_transition(cleared_ch, next_ch, on_complete)
 func _travel_to(index: int) -> void: await _map_screen._travel_to(index)
 
 # Returns the effective node kind for a given stage index, respecting any branch choice the
@@ -2877,6 +2877,7 @@ func show_deck() -> void:
 	current_screen_name = "deck"
 	_shop_deck_screen.show_deck()
 func _exit_deck() -> void: _shop_deck_screen._exit_deck()
+func _reconcile_all_deck_presets() -> void: _shop_deck_screen._reconcile_all_deck_presets()
 func _card_build_score(card: Dictionary) -> float: return _shop_deck_screen._card_build_score(card)
 func _auto_build_deck() -> void: _shop_deck_screen._auto_build_deck()
 func _tab_bar(tabs: Array, active: String, on_pick: Callable) -> Control: return _shop_deck_screen._tab_bar(tabs, active, on_pick)

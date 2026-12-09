@@ -707,6 +707,10 @@ func test_hero_skins_render_across_battle_camp_and_map():
 				assert_almost_eq(spr2.modulate.a, 0.0, 0.05, "Chapter transition sprite starts at alpha 0.0 for fade-in tween")
 				break
 		assert_true(found_trans_spr, "Chapter transition creates traveler Sprite2D")
+		var skip_btn: Button = trans_layer.find_child("ChapterTransitionSkipBtn", true, false) as Button
+		assert_not_null(skip_btn, "ChapterTransitionSkipBtn exists on chapter transition layer")
+		skip_btn.pressed.emit()
+		await _settle_frames(1)
 
 	_teardown_game(g)
 

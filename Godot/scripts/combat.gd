@@ -1014,16 +1014,14 @@ func end_turn() -> void:
 		state.player.health = maxi(0, state.player.health - self_burn)
 		state.player.burn = maxi(0, self_burn - 1)
 		emit_signal("event","player_burn",{"amount":self_burn})
-		if state.player.health <= 0:
-			state.phase = "lost"
+		if state.player.health <= 0 and _resolve_player_lethal():
 			return
 	if int(state.player.get("poison", 0)) > 0:
 		var self_poison: int = int(state.player.poison)
 		state.player.health = maxi(0, state.player.health - self_poison)
 		state.player.poison = maxi(0, self_poison - 1)
 		emit_signal("event","player_poison",{"amount":self_poison})
-		if state.player.health <= 0:
-			state.phase = "lost"
+		if state.player.health <= 0 and _resolve_player_lethal():
 			return
 
 	# Curse cards punish holding onto them rather than resolving on their own: decay_blight
@@ -1624,20 +1622,7 @@ func _damage_player(amount: int, pierce := false) -> int:
 	var dealt := mini(state.player.health, amount - absorbed)
 	state.player.health -= dealt
 	if state.player.health <= 0:
-		if state.equipment.has("phoenixMail") and not state.phoenix_used:
-			var pm_hp: int = [15, 22, 30, 40][clampi(_equip_tier("phoenixMail"), 0, 3)]
-			state.player.health = pm_hp
-			state.phoenix_used = true
-			emit_signal("event","equipment",{"id":"phoenixMail"})
-		elif _has_relic("phoenixFeather") and not bool(state.get("phoenix_used", false)):
-			state.player.health = maxi(1, int(state.player.max_health * 0.2))
-			state.phoenix_used = true
-			emit_signal("event","relic",{"id":"phoenixFeather"})
-		elif state.get("destiny_boons", []).has("phoenix_rebirth") and not bool(state.get("phoenix_rebirth_used", false)):
-			state.player.health = mini(state.player.max_health, 15)
-			state.phoenix_rebirth_used = true
-			emit_signal("event", "destiny_boon_proc", {"id": "phoenix_rebirth", "heal": 15})
-		else: state.phase = "lost"
+		_resolve_player_lethal()
 	if dealt > 0:
 		state.qi_gauge = mini(100, int(state.get("qi_gauge", 0)) + 5)
 		if _has_relic("dragonScale"):
@@ -1648,6 +1633,26 @@ func _damage_player(amount: int, pierce := false) -> int:
 				_damage_enemy(thorn_target, 3, true)
 	emit_signal("event","player_hit",{"amount":dealt})
 	return dealt
+
+func _resolve_player_lethal() -> bool:
+	if state.equipment.has("phoenixMail") and not bool(state.get("phoenix_used", false)):
+		var pm_hp: int = [15, 22, 30, 40][clampi(_equip_tier("phoenixMail"), 0, 3)]
+		state.player.health = pm_hp
+		state.phoenix_used = true
+		emit_signal("event","equipment",{"id":"phoenixMail"})
+		return false
+	elif _has_relic("phoenixFeather") and not bool(state.get("phoenix_used", false)):
+		state.player.health = maxi(1, int(state.player.max_health * 0.2))
+		state.phoenix_used = true
+		emit_signal("event","relic",{"id":"phoenixFeather"})
+		return false
+	elif state.get("destiny_boons", []).has("phoenix_rebirth") and not bool(state.get("phoenix_rebirth_used", false)):
+		state.player.health = mini(state.player.max_health, 15)
+		state.phoenix_rebirth_used = true
+		emit_signal("event", "destiny_boon_proc", {"id": "phoenix_rebirth", "heal": 15})
+		return false
+	state.phase = "lost"
+	return true
 
 func _draw(count: int) -> void:
 	for i in count:

@@ -3385,6 +3385,32 @@ func _run() -> void:
 	await process_frame
 	check(game.overlay.find_child("DeckImportModal", true, false) != null, "a 30-card deck code is rejected (wrong size), import modal stays open")
 	check(game.profile.deck == deck_before_bad_size, "a rejected oversized deck code does not change profile.deck")
+
+	# M18: Unowned-card minting and Curse-card deck codes must be rejected without mutating collection or deck
+	var prev_samadhi_owned: int = int(game.profile.collection.get("samadhiFire", 0))
+	game.profile.collection["samadhiFire"] = 0
+	var unowned_deck_25: Array = ["samadhiFire"]
+	for i in 24: unowned_deck_25.append("strike")
+	var unowned_code: String = "SPB1:%s" % Marshalls.utf8_to_base64(JSON.stringify(unowned_deck_25))
+	(game.overlay.find_child("DeckCodeInput", true, false) as LineEdit).text = unowned_code
+	(game.overlay.find_child("DeckImportConfirmBtn", true, false) as Button).pressed.emit()
+	await process_frame
+	check(game.overlay.find_child("DeckImportModal", true, false) != null, "an unowned-card deck code is rejected, import modal stays open")
+	check(int(game.profile.collection.get("samadhiFire", 0)) == 0, "rejected unowned deck import does NOT mint cards into profile.collection")
+	check(game.profile.deck == deck_before_bad_size, "rejected unowned deck import does not change profile.deck")
+	if prev_samadhi_owned > 0:
+		game.profile.collection["samadhiFire"] = prev_samadhi_owned
+
+	var curse_deck_25: Array = ["void_curse"]
+	for i in 24: curse_deck_25.append("strike")
+	var curse_code: String = "SPB1:%s" % Marshalls.utf8_to_base64(JSON.stringify(curse_deck_25))
+	(game.overlay.find_child("DeckCodeInput", true, false) as LineEdit).text = curse_code
+	(game.overlay.find_child("DeckImportConfirmBtn", true, false) as Button).pressed.emit()
+	await process_frame
+	check(game.overlay.find_child("DeckImportModal", true, false) != null, "a Curse-card deck code is rejected, import modal stays open")
+	check(game.profile.deck == deck_before_bad_size, "rejected Curse deck import does not change profile.deck")
+	check(int(game.profile.collection.get("void_curse", 0)) == 0, "rejected Curse deck import does not mutate profile.collection")
+
 	var stale_import_modal: Node = game.overlay.get_node_or_null("DeckImportModal")
 	if stale_import_modal: stale_import_modal.queue_free()
 	await process_frame

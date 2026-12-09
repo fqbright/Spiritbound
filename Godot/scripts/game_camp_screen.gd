@@ -2028,6 +2028,10 @@ func _request_hero_switch(hero: Dictionary) -> void:
 		g.profile.deck = target_deck.duplicate()
 		for cid in target_deck:
 			g.profile.collection[cid] = maxi(int(g.profile.collection.get(cid, 0)), target_deck.count(cid))
+		if not (g.profile.get("deck_presets") is Dictionary):
+			g.profile.deck_presets = {}
+		g.profile.deck_presets[str(int(g.profile.get("active_deck_preset", 1)))] = g.profile.deck.duplicate()
+		g._deck_entry_snapshot = g.profile.deck.duplicate()
 		if not target_relic.is_empty() and not g.profile.relics.has(target_relic):
 			g.profile.relics.append(target_relic)
 		SpiritSave.write(g.profile)
@@ -5952,10 +5956,8 @@ func show_card_fusion_modal() -> void:
 				g.profile.collection["strike"] = int(g.profile.collection.get("strike", 0)) + 1
 				g.profile.deck[idx2] = "strike"
 
-			# 5. Sync active preset & entry snapshot, then save
-			if g.profile.get("deck_presets") is Dictionary:
-				g.profile.deck_presets[str(g.profile.get("active_deck_preset", 1))] = g.profile.deck.duplicate()
-			g._deck_entry_snapshot = g.profile.deck.duplicate()
+			# 5. Reconcile all presets & entry snapshot, then save
+			g._reconcile_all_deck_presets()
 			SpiritSave.write(g.profile)
 
 			g.play_sfx("card_upgrade")

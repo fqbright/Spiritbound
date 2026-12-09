@@ -5489,7 +5489,16 @@ func _combat_event(kind: String, payload: Dictionary) -> void:
 		var style := _intent_style({"kind": payload.kind, "amount": payload.amount})
 		var tip: String = {"defend": "ui.intent_tip_defend", "empower": "ui.intent_tip_empower", "curse": "ui.intent_tip_curse"}.get(str(payload.kind), "")
 		if not tip.is_empty(): g._toast("%s %s" % [g.t(tip), style.text], style.border)
-	elif kind == "player_burn": g._toast("♨ −%d" % payload.amount, Color("ff9868"))
+	elif kind == "player_burn":
+		var b_amt: int = int(payload.get("amount", 0))
+		var b_txt: String = g.tf("ui.combat_player_burn_toast", b_amt)
+		g._toast(b_txt, Color("ff9868"))
+		_spawn_player_floating_text(b_txt, Color("ff9868"), 20)
+	elif kind == "player_poison":
+		var p_amt: int = int(payload.get("amount", 0))
+		var p_txt: String = g.tf("ui.combat_player_poison_toast", p_amt)
+		g._toast(p_txt, Color("a75bd6"))
+		_spawn_player_floating_text(p_txt, Color("a75bd6"), 20)
 	elif kind == "thorns": g._toast(g.tf("ui.thorns_toast", payload.amount), Color("ff8a8a"))
 	elif kind == "revive": g._toast(g.tf("ui.revive_toast", payload.amount),Color("9bffd3"))
 	elif kind == "ultimate_cast":
@@ -5726,6 +5735,10 @@ func _combat_event(kind: String, payload: Dictionary) -> void:
 			_spawn_enemy_floating_text(e_idx, g.tf("ui.combat_float_hp_fmt", int(payload.get("amount", 0))), Color("9bffd3"))
 		elif m_kind == "burn_on_hit":
 			_spawn_player_floating_text(g.tf("ui.combat_float_burn_fmt", int(payload.get("amount", 0))), Color("ff9868"))
+		elif m_kind == "poison_on_hit":
+			var p_hit: int = int(payload.get("amount", 0))
+			_spawn_player_floating_text(g.tf("ui.combat_float_poison_fmt", p_hit), Color("a75bd6"))
+			g._toast(g.tf("ui.combat_poison_on_hit_toast", p_hit), Color("a75bd6"))
 
 func _show_boss_phase_banner(title: String, subtitle: String, phase_num: int = 2) -> void:
 	if g.overlay == null: return

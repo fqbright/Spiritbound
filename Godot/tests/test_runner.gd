@@ -2770,6 +2770,55 @@ func run() -> void:
 	check(int(m17_awk.state.enemies[0].health) == 61 and int(m17_awk.state.enemies[0].stun) == 1,
 		"M17: awakened shieldSlam deals 1.5x shield damage (4 + 15 = 19) and stuns")
 
+	# M18: Unified lethal Player Burn / Poison DoT death-defiance checks
+	for dot_kind in ["burn", "poison"]:
+		# 1. phoenixMail revives on lethal DoT
+		var c_pm := SpiritCombat.new(content)
+		c_pm.create(1801, encounter(80, 0), content.raw.startingDeck, 60, {}, ["phoenixMail"])
+		c_pm.state.enemies[0].intent = {"kind": "defend", "amount": 0}
+		c_pm.state.player.health = 4
+		c_pm.state.player[dot_kind] = 5
+		c_pm.end_turn()
+		check(c_pm.state.phase == "player" and int(c_pm.state.player.health) == 15 and bool(c_pm.state.phoenix_used),
+			"M18: lethal player %s triggers phoenixMail revive (15 HP, phase stays player)" % dot_kind)
+		# Once spent, lethal DoT kills player
+		c_pm.state.enemies[0].intent = {"kind": "defend", "amount": 0}
+		c_pm.state.player.health = 2
+		c_pm.state.player[dot_kind] = 4
+		c_pm.end_turn()
+		check(c_pm.state.phase == "lost" and int(c_pm.state.player.health) == 0,
+			"M18: lethal player %s sets phase=lost once phoenixMail is already spent" % dot_kind)
+
+		# 2. phoenixFeather relic revives on lethal DoT
+		var c_pf := SpiritCombat.new(content)
+		c_pf.create(1802, encounter(80, 0), content.raw.startingDeck, 60, {}, [], {}, {}, ["phoenixFeather"])
+		c_pf.state.enemies[0].intent = {"kind": "defend", "amount": 0}
+		c_pf.state.player.health = 3
+		c_pf.state.player[dot_kind] = 5
+		c_pf.end_turn()
+		check(c_pf.state.phase == "player" and int(c_pf.state.player.health) == maxi(1, int(c_pf.state.player.max_health * 0.2)) and bool(c_pf.state.phoenix_used),
+			"M18: lethal player %s triggers phoenixFeather revive" % dot_kind)
+
+		# 3. phoenix_rebirth Destiny Boon revives on lethal DoT
+		var c_pb := SpiritCombat.new(content)
+		c_pb.create(1803, encounter(80, 0), content.raw.startingDeck, 60, {}, [], {}, {}, [], {"destiny_boons": ["phoenix_rebirth"]})
+		c_pb.state.enemies[0].intent = {"kind": "defend", "amount": 0}
+		c_pb.state.player.health = 3
+		c_pb.state.player[dot_kind] = 5
+		c_pb.end_turn()
+		check(c_pb.state.phase == "player" and int(c_pb.state.player.health) == 15 and bool(c_pb.state.phoenix_rebirth_used),
+			"M18: lethal player %s triggers phoenix_rebirth Destiny Boon revive" % dot_kind)
+
+		# 4. Without any death-defiance, lethal DoT loses the fight
+		var c_none := SpiritCombat.new(content)
+		c_none.create(1804, encounter(80, 0), content.raw.startingDeck, 60)
+		c_none.state.enemies[0].intent = {"kind": "defend", "amount": 0}
+		c_none.state.player.health = 3
+		c_none.state.player[dot_kind] = 5
+		c_none.end_turn()
+		check(c_none.state.phase == "lost" and int(c_none.state.player.health) == 0,
+			"M18: lethal player %s without death-defiance sets phase=lost" % dot_kind)
+
 	print("SPIRITBOUND TESTS: %d checks, %d failures" % [checks,failures])
 	await process_frame
 	await create_timer(0.25).timeout

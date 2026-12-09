@@ -2093,11 +2093,21 @@ func show_chapter_transition(cleared_ch: int, next_ch: int, on_complete := Calla
 	transition_layer.add_child(traveler_spr)
 
 	# Touch-to-skip backdrop button
+	var active_tweens: Array = []
+	var cleanup_tweens := func() -> void:
+		for tw_raw in active_tweens:
+			if tw_raw is Tween and (tw_raw as Tween).is_valid():
+				(tw_raw as Tween).kill()
+		active_tweens.clear()
+
 	var is_finished := [false]
-	var finish_cb := func():
+	var finish_cb := func() -> void:
 		if is_finished[0]: return
 		is_finished[0] = true
+		cleanup_tweens.call()
 		_finish_chapter_transition(safe_next_ch, on_complete)
+
+	transition_layer.tree_exiting.connect(cleanup_tweens)
 
 	var screen_btn := Button.new()
 	screen_btn.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -2120,8 +2130,9 @@ func show_chapter_transition(cleared_ch: int, next_ch: int, on_complete := Calla
 	skip_btn.offset_bottom = float(g._safe_top()) + 60.0
 	transition_layer.add_child(skip_btn)
 
-	# Animate the cutscene sequence!
-	var seq := g.create_tween()
+	# Animate the cutscene sequence via transition_layer-bound tweens (no suspended coroutine)
+	var seq := transition_layer.create_tween()
+	active_tweens.append(seq)
 	seq.tween_property(map_preview, "modulate:a", 1.0, 0.6).set_trans(Tween.TRANS_SINE)
 	seq.parallel().tween_property(pin_badge, "modulate:a", 1.0, 0.6)
 	seq.parallel().tween_property(pin_lbl, "modulate:a", 1.0, 0.6)
@@ -2131,31 +2142,28 @@ func show_chapter_transition(cleared_ch: int, next_ch: int, on_complete := Calla
 	seq.tween_property(traveler_spr, "position", walk_dest, 2.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 	var bob_tween := traveler_spr.create_tween().set_loops()
+	active_tweens.append(bob_tween)
 	bob_tween.tween_property(traveler_spr, "scale:y", 38.0 / tex_w, 0.18).set_trans(Tween.TRANS_SINE)
 	bob_tween.tween_property(traveler_spr, "scale:y", 44.0 / tex_w, 0.18).set_trans(Tween.TRANS_SINE)
 
-	await seq.finished
-	if bob_tween.is_valid(): bob_tween.kill()
-
-	# show_chapter_transition() is deliberately fire-and-forget (its one caller,
-	# _finish_reward(), doesn't await it — the cutscene is meant to play out in the
-	# background, not block anything), so by the time this ~2.2s tween sequence actually
-	# finishes, something completely unrelated may have already rebuilt the screen (a
-	# different show_X() call elsewhere runs g._clear(), which frees transition_layer and
-	# everything under it, including pin_container). is_finished[0] alone doesn't catch this
-	# — it's only set by this function's own finish_cb, never by an external _clear() — so
-	# this coroutine must also check its own nodes are still alive before touching them.
-	if not is_instance_valid(transition_layer) or not is_instance_valid(pin_container):
-		return
-
-	if not is_finished[0]:
+	seq.tween_callback(func() -> void:
+		if bob_tween.is_valid():
+			bob_tween.kill()
+		if is_finished[0] or not is_instance_valid(transition_layer) or not is_instance_valid(pin_container):
+			return
 		g._haptic("heavy")
 		var pop := pin_container.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		active_tweens.append(pop)
 		pop.tween_property(pin_container, "scale", Vector2(1.2, 1.2), 0.15)
 		pop.tween_property(pin_container, "scale", Vector2.ONE, 0.15)
 		g._toast(g.tf("ui.chapter_enter_toast", next_ch_name), g.GOLD)
-		await g.get_tree().create_timer(g._battle_delay(0.8)).timeout
+	)
+	seq.tween_interval(g._battle_delay(0.8))
+	seq.tween_callback(func() -> void:
+		if is_finished[0] or not is_instance_valid(transition_layer):
+			return
 		finish_cb.call()
+	)
 
 func _finish_chapter_transition(next_ch: int, on_complete: Callable) -> void:
 	g.current_map_chapter = next_ch
