@@ -2,6 +2,8 @@ extends SceneTree
 
 const SNAPSHOT_DIR := "res://tests/snapshots"
 const SNAPSHOT_DIR_EN := "res://tests/snapshots/en"
+const AUDIT_DIR_ZH := "res://tests/snapshots/audit/zh-Hans"
+const AUDIT_DIR_EN := "res://tests/snapshots/audit/en"
 
 func _initialize() -> void:
 	_run()
@@ -115,7 +117,7 @@ func _capture_all_screens(game: Control, lang_code: String, out_dir: String) -> 
 	print("3/9 Rendering Rewards Screen (%s)..." % lang_code)
 	if game.combat and game.combat.state and game.combat.state.has("stats"):
 		game.combat.state.stats.turns_taken = 3
-		game.combat.state.stats.damage_dealt = 48
+		game.combat.state.stats.damage_dealt = 54
 		game.combat.state.stats.direct_damage = 48
 		game.combat.state.stats.dot_damage = 6
 		game.combat.state.stats.shield_blocked = 12
@@ -162,10 +164,66 @@ func _capture_all_screens(game: Control, lang_code: String, out_dir: String) -> 
 	game.show_challenges()
 	await _capture_screen(game, out_dir, "09_challenges_screen.png")
 
+func _capture_extended_screens(game: Control, lang_code: String, out_dir: String) -> void:
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out_dir))
+	print("\n--- Capturing extended audit screens [%s] -> %s ---" % [lang_code, out_dir])
+
+	game.profile = SpiritSave.defaults(game.content)
+	game.profile.gold = 420
+	game.profile.spirit_jade = 85
+	game.profile.currencies = {"gold": 420, "spirit_jade": 85, "trial_token": 60, "abyss_shard": 15}
+	game.profile.stamina = {"current": 85, "max": 100, "last_regen_time": 1700000000}
+	game.profile.daily_reset_at = 1700086400
+	game.profile.weekly_reset_at = 1700600000
+	game.profile.tutorial_seen = true
+	game.profile.tutorials_seen = {"shop_overview": true, "deck_synergies": true, "card_exchange": true}
+	game.lang = lang_code
+	game.profile.language = lang_code
+	game.deck_tools_expanded = false
+	game.test_day_override = 20000
+	await process_frame
+
+	print("10/14 Rendering Title Screen (%s)..." % lang_code)
+	game.show_title_screen()
+	await _capture_screen(game, out_dir, "10_title_screen.png")
+
+	print("11/14 Rendering Account Setup (%s)..." % lang_code)
+	game.show_account_setup()
+	await _capture_screen(game, out_dir, "11_account_setup.png")
+
+	print("12/14 Rendering Settings Modal (%s)..." % lang_code)
+	game.show_map()
+	await process_frame
+	game._close_settings()
+	game.show_settings()
+	await _capture_screen(game, out_dir, "12_settings_modal.png")
+
+	print("13/14 Rendering Season Pass (%s)..." % lang_code)
+	game.show_season_pass()
+	await _capture_screen(game, out_dir, "13_season_pass.png")
+
+	print("14/14 Rendering Deck Expanded (%s)..." % lang_code)
+	game.show_map()
+	await process_frame
+	game.show_deck()
+	game.deck_tools_expanded = true
+	game.show_deck()
+	await _capture_screen(game, out_dir, "14_deck_expanded.png")
+
 func _run() -> void:
 	print("\n========================================================")
 	print("  SPIRITBOUND MOBILE VISUAL SNAPSHOTTER (390x844, ZH+EN)")
 	print("========================================================\n")
+
+	var extended := false
+	var cli_args: PackedStringArray = OS.get_cmdline_user_args()
+	for a: String in cli_args:
+		if a == "--extended":
+			extended = true
+	if not extended:
+		for a: String in OS.get_cmdline_args():
+			if a == "--extended":
+				extended = true
 
 	var scene: PackedScene = load("res://Main.tscn")
 	var game: Control = scene.instantiate()
@@ -174,8 +232,11 @@ func _run() -> void:
 
 	await _capture_all_screens(game, "zh-Hans", SNAPSHOT_DIR)
 	await _capture_all_screens(game, "en", SNAPSHOT_DIR_EN)
+	if extended:
+		await _capture_extended_screens(game, "zh-Hans", AUDIT_DIR_ZH)
+		await _capture_extended_screens(game, "en", AUDIT_DIR_EN)
 
 	print("\n========================================================")
-	print("  🎉 ALL 18 BILINGUAL SCREENSHOTS CAPTURED (ZH + EN)")
+	print("  🎉 ALL %d BILINGUAL SCREENSHOTS CAPTURED (ZH + EN)" % (28 if extended else 18))
 	print("========================================================\n")
 	quit(0)

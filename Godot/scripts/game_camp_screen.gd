@@ -401,7 +401,7 @@ func _build_compendium_achievements(list: VBoxContainer) -> void:
 	if unclaimed_count > 0:
 		var claim_all_btn := g._button("%s (+%d 💎)" % [g.t("ui.claim_all_achievements"), total_unclaimed_jade], func():
 			_claim_all_achievements()
-		, g.GOLD, Vector2(140, 26))
+		, g.GOLD, Vector2(140, 44))
 		claim_all_btn.name = "ClaimAllAchievementsBtn"
 		top_row.add_child(claim_all_btn)
 	list.add_child(top_row)
@@ -415,7 +415,7 @@ func _build_compendium_achievements(list: VBoxContainer) -> void:
 		var accent: Color = g.GOLD if unlocked else Color("2a3d42")
 
 		var panel := Panel.new()
-		panel.custom_minimum_size.y = 90
+		panel.custom_minimum_size.y = 104
 		panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		panel.add_theme_stylebox_override("panel", g._panel(Color("13282e") if unlocked else Color("0e191d"), 12, accent))
 		list.add_child(panel)
@@ -460,7 +460,7 @@ func _build_compendium_achievements(list: VBoxContainer) -> void:
 				var captured_jade: int = reward_jade
 				var claim_btn := g._button("%s +%d💎" % [g.t("ui.claim_achievement"), captured_jade], func():
 					_claim_single_achievement(captured_id, captured_jade)
-				, g.GOLD, Vector2(85, 24))
+				, g.GOLD, Vector2(92, 44))
 				claim_btn.name = "ClaimAchBtn_%s" % captured_id
 				title_row.add_child(claim_btn)
 			else:
@@ -805,7 +805,7 @@ func _quest_section(title: String, list_name: String, reset_at: int) -> Control:
 		if claimed:
 			action.add_child(g._label(g.t("ui.quest_claimed"), 10, g.MUTED))
 		else:
-			var claim_btn := g._button(g.t("ui.quest_claim") if done else g.tf("ui.quest_reward_fmt", int(quest.reward)), func(): g._claim_quest(list_name, quest.id), g.EMBER if done else Color("1a2f36"), Vector2(64, 40))
+			var claim_btn := g._button(g.t("ui.quest_claim") if done else g.tf("ui.quest_reward_fmt", int(quest.reward)), func(): g._claim_quest(list_name, quest.id), g.EMBER if done else Color("1a2f36"), Vector2(72, 44))
 			claim_btn.disabled = not done
 			action.add_child(claim_btn)
 	return section
@@ -943,7 +943,7 @@ func _seven_day_journey_section() -> Control:
 	box.add_child(bar)
 
 	var scroll := TouchScrollContainer.new()
-	scroll.custom_minimum_size.y = 96
+	scroll.custom_minimum_size.y = 118
 	scroll.allow_horizontal = true
 	scroll.allow_vertical = false
 	box.add_child(scroll)
@@ -959,7 +959,7 @@ func _seven_day_journey_section() -> Control:
 		var is_ready: bool = is_completed and not is_claimed
 
 		var card := PanelContainer.new()
-		card.custom_minimum_size = Vector2(165, 88)
+		card.custom_minimum_size = Vector2(165, 110)
 		card.add_theme_stylebox_override("panel", g._panel(Color("10222a") if not is_ready else Color("1c3328"), 10, Color("ffd700") if is_ready else (g.JADE if is_claimed else Color("2a3c42"))))
 		row.add_child(card)
 
@@ -996,7 +996,7 @@ func _seven_day_journey_section() -> Control:
 			var claim_btn := g._button(g.t("ui.seven_day_journey_claim"), func():
 				_claim_seven_day_reward(day_num, task)
 				show_quests()
-			, Color("205944"), Vector2(0, 22))
+			, Color("205944"), Vector2(0, 44))
 			claim_btn.name = "SevenDayClaimBtn_%d" % day_num
 			inner.add_child(claim_btn)
 
@@ -1061,7 +1061,7 @@ func _novice_journey_section() -> Control:
 	box.add_child(bar)
 
 	var scroll := TouchScrollContainer.new()
-	scroll.custom_minimum_size.y = 88
+	scroll.custom_minimum_size.y = 112
 	scroll.allow_horizontal = true
 	scroll.allow_vertical = false
 	box.add_child(scroll)
@@ -1078,7 +1078,7 @@ func _novice_journey_section() -> Control:
 		var is_ready: bool = is_completed and not is_claimed
 
 		var card := PanelContainer.new()
-		card.custom_minimum_size = Vector2(152, 82)
+		card.custom_minimum_size = Vector2(152, 104)
 		card.add_theme_stylebox_override("panel", g._panel(Color("10222a") if not is_ready else Color("193836"), 10, Color("ffd700") if is_ready else (g.JADE if is_claimed else Color("2a3c42"))))
 		row.add_child(card)
 
@@ -1120,7 +1120,7 @@ func _novice_journey_section() -> Control:
 				g._haptic("heavy")
 				g._toast(g.tf("ui.novice_reward_toast", day_num), g.GOLD)
 				show_quests()
-			, Color("204a3f"), Vector2(0, 22))
+			, Color("204a3f"), Vector2(0, 44))
 			claim_btn.name = "NoviceClaimBtn_%d" % day_num
 			claim_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			inner.add_child(claim_btn)
@@ -1150,7 +1150,7 @@ func _login_reward_section() -> Control:
 		var is_ready: bool = days_logged >= tier_days and not is_claimed
 
 		var tile := Panel.new()
-		tile.custom_minimum_size = Vector2(0, 74)
+		tile.custom_minimum_size = Vector2(0, 96)
 		tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tile.add_theme_stylebox_override("panel", g._panel(Color("12262b"), 12, g.JADE if is_ready else Color("28393e")))
 		tiers_row.add_child(tile)
@@ -1166,7 +1166,7 @@ func _login_reward_section() -> Control:
 		if is_claimed:
 			stack.add_child(g._label(g.t("ui.quest_claimed"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
 		else:
-			var claim_btn := g._button(g.t("ui.quest_claim"), func(): g._claim_login_reward(i), g.EMBER if is_ready else Color("1a2f36"), Vector2(0, 32))
+			var claim_btn := g._button(g.t("ui.quest_claim"), func(): g._claim_login_reward(i), g.EMBER if is_ready else Color("1a2f36"), Vector2(0, 44))
 			claim_btn.disabled = not is_ready
 			claim_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			stack.add_child(claim_btn)
@@ -1279,7 +1279,7 @@ func _prestige_titles_section() -> Control:
 	vbox.add_theme_constant_override("separation", 8)
 	panel.add_child(vbox)
 
-	var cur_title_key: String = str(g.profile.get("prestige_title", "ui.title_master"))
+	var cur_title_key: String = str(g.profile.get("prestige_title", "ui.title_initiate"))
 	var cur_title_str: String = g.t(cur_title_key)
 
 	var head := HBoxContainer.new()
@@ -1299,11 +1299,12 @@ func _prestige_titles_section() -> Control:
 	title_grid.add_theme_constant_override("v_separation", 6)
 	title_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var titles := [
-		{"key": "ui.title_master", "req": 0, "color": Color("a855f7")},
+		{"key": "ui.title_initiate", "req": 0, "color": Color("67e8f9")},
 		{"key": "ui.title_flame", "req": 10, "color": Color("f97316")},
 		{"key": "ui.title_frost", "req": 20, "color": Color("38bdf8")},
 		{"key": "ui.title_thunder", "req": 40, "color": Color("facc15")},
-		{"key": "ui.title_abyss", "req": 50, "color": Color("c084fc")}
+		{"key": "ui.title_abyss", "req": 50, "color": Color("c084fc")},
+		{"key": "ui.title_master", "req": 60, "color": Color("a855f7")}
 	]
 
 	var unl: int = int(g.profile.get("unlocked", 0))
@@ -1323,22 +1324,28 @@ func _prestige_titles_section() -> Control:
 		var btn: Button = g._button(
 			btn_txt,
 			on_press,
-			Color("3b2554") if is_active else (Color("1a1f33") if is_unlocked else Color("14161f")),
+			Color("2b1b42") if is_active else (Color("1a1f33") if is_unlocked else Color("14161f")),
 			Vector2(0, 44)
 		)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		for st_name in ["normal", "hover", "pressed", "disabled"]:
 			var sb: StyleBox = btn.get_theme_stylebox(st_name)
 			if sb is StyleBoxFlat:
-				(sb as StyleBoxFlat).content_margin_left = 6
-				(sb as StyleBoxFlat).content_margin_right = 6
+				var sbf := sb as StyleBoxFlat
+				sbf.content_margin_left = 6
+				sbf.content_margin_right = 6
+				if is_active:
+					sbf.border_color = g.GOLD
+					sbf.set_border_width_all(2)
 		var t_fs: int = 10
 		if g.font_cjk:
 			while t_fs > 8 and g.font_cjk.get_string_size(btn_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, t_fs).x > 152.0:
 				t_fs -= 1
 		btn.add_theme_font_size_override("font_size", t_fs)
 		if is_active:
-			btn.add_theme_color_override("font_color", g.GOLD)
+			btn.add_theme_color_override("font_color", Color("fde68a"))
+			btn.add_theme_color_override("font_hover_color", Color("fef08a"))
+			btn.add_theme_color_override("font_pressed_color", g.GOLD)
 		title_grid.add_child(btn)
 	vbox.add_child(title_grid)
 	return panel
@@ -2197,7 +2204,7 @@ func _compendium_section() -> Control:
 func _split_horizontal_gradient(bg_color: Color) -> GradientTexture2D:
 	var grad := Gradient.new()
 	grad.colors = PackedColorArray([bg_color, bg_color, Color(bg_color.r, bg_color.g, bg_color.b, 0.0)])
-	grad.offsets = PackedFloat32Array([0.0, 0.46, 0.74])
+	grad.offsets = PackedFloat32Array([0.0, 0.56, 0.84])
 	var tex := GradientTexture2D.new()
 	tex.gradient = grad
 	tex.fill_from = Vector2(0.0, 0.0)
@@ -2235,7 +2242,7 @@ func _split_card_frame(banner_path: String, unlocked: bool, bg_color: Color, bor
 	# 1. Art Background (Full rect, STRETCH_KEEP_ASPECT_COVERED)
 	var banner := TextureRect.new()
 	banner.name = "BannerBg"
-	if ResourceLoader.exists(banner_path):
+	if not banner_path.is_empty() and ResourceLoader.exists(banner_path):
 		banner.texture = load(banner_path)
 	else:
 		# Two of the eight challenge cards — World Event and Curse Run — reference banner files that
@@ -2337,8 +2344,13 @@ func _phantom_arena_section() -> Control:
 	left.add_child(btn_row)
 
 	var imprint_btn := g._button(g.t("ui.arena_upload_guard"), func():
+		var guard_name: String = str(g.profile.get("account", {}).get("name", "")).strip_edges()
+		if guard_name.is_empty():
+			guard_name = str(g.profile.get("player_name", "")).strip_edges()
+		if guard_name.is_empty():
+			guard_name = g.t("ui.default_player_name")
 		var guard: Dictionary = {
-			"name": str(g.profile.get("player_name", "无名修士")),
+			"name": guard_name,
 			"hero": str(g.profile.get("active_hero", "fox_spirit")),
 			"deck": g.profile.get("deck", []).duplicate(true),
 			"equipment": g.profile.get("equipment_slots", {}).duplicate(true),
@@ -2413,7 +2425,8 @@ func _daily_trial_section() -> Control:
 	var unlocked := int(g.profile.unlocked) >= 5
 	var bg_col := Color("1e1710") if unlocked else Color("141210")
 	var border_col := Color("ffb765") if unlocked else Color("2a3d42")
-	var frame := _split_card_frame("res://assets/banners/banner_daily_trial.png", unlocked, bg_col, border_col, 130.0)
+	var dt_banner := "" if g.lang == "en" else "res://assets/banners/banner_daily_trial.png"
+	var frame := _split_card_frame(dt_banner, unlocked, bg_col, border_col, 130.0)
 	var panel: PanelContainer = frame.panel
 	var left: VBoxContainer = frame.left
 
@@ -2471,11 +2484,19 @@ func _daily_trial_trend_chart() -> Control:
 	var box := VBoxContainer.new()
 	box.name = "DailyTrialTrendChart"
 	box.add_theme_constant_override("separation", 4)
-	box.add_child(g._label(g.t("ui.daily_trial_trend_title"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
+	var title_lbl := g._label(g.t("ui.daily_trial_trend_title"), 9, Color("d8e6ea"), HORIZONTAL_ALIGNMENT_CENTER)
+	title_lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.75))
+	title_lbl.add_theme_constant_override("shadow_offset_x", 1)
+	title_lbl.add_theme_constant_override("shadow_offset_y", 1)
+	box.add_child(title_lbl)
 
 	var history: Array = g.profile.daily_trial_record.get("history", [])
 	if history.is_empty():
-		box.add_child(g._label(g.t("ui.daily_trial_trend_empty"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER, true))
+		var empty_lbl := g._label(g.t("ui.daily_trial_trend_empty"), 9, Color("d8e6ea"), HORIZONTAL_ALIGNMENT_CENTER, true)
+		empty_lbl.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.75))
+		empty_lbl.add_theme_constant_override("shadow_offset_x", 1)
+		empty_lbl.add_theme_constant_override("shadow_offset_y", 1)
+		box.add_child(empty_lbl)
 		return box
 
 	var recent: Array = history.slice(maxi(0, history.size() - 14))
@@ -2506,7 +2527,8 @@ func _weekly_challenge_section() -> Control:
 	var unlocked := int(g.profile.unlocked) >= 5
 	var bg_col := Color("141c10") if unlocked else Color("141210")
 	var border_col := Color("c8e065") if unlocked else Color("2a3d42")
-	var frame := _split_card_frame("res://assets/banners/banner_weekly_challenge.png", unlocked, bg_col, border_col, 130.0)
+	var wc_banner := "" if g.lang == "en" else "res://assets/banners/banner_weekly_challenge.png"
+	var frame := _split_card_frame(wc_banner, unlocked, bg_col, border_col, 130.0)
 	var panel: PanelContainer = frame.panel
 	var left: VBoxContainer = frame.left
 
@@ -3073,7 +3095,7 @@ func _show_player_deck_inspector_modal(player_name: String, char_id: String, cat
 		if ex != null:
 			if ex.get_parent(): ex.get_parent().remove_child(ex)
 			ex.queue_free()
-	, Color("1c333a"), Vector2(30, 30))
+	, Color("1c333a"), Vector2(44, 44))
 	hdr.add_child(close_btn)
 	vbox.add_child(hdr)
 
@@ -3283,7 +3305,7 @@ func show_abyss_boon_draft() -> void:
 		info.add_child(g._label(name_str, 15, g.TEXT))
 		info.add_child(g._label(g.content.ui(boon.descKey, g.lang), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
-		var choose_btn := g._button(g.t("ui.claim"), func(): _select_abyss_boon(boon), Color("244a56"), Vector2(68, 40))
+		var choose_btn := g._button(g.t("ui.claim"), func(): _select_abyss_boon(boon), Color("244a56"), Vector2(76, 44))
 		choose_btn.name = "ChooseBoon_" + boon.id
 		row.add_child(choose_btn)
 
@@ -3339,11 +3361,11 @@ func _season_pass_banner() -> Control:
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.add_child(bar)
 
-	var btn_view := g._button(g.t("ui.season_pass_view"), show_season_pass, g.EMBER, Vector2(100, 32))
+	var btn_view := g._button(g.t("ui.season_pass_view"), show_season_pass, g.EMBER, Vector2(110, 44))
 	btn_view.name = "SeasonPassViewBtn"
 	btn_view.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	if _has_claimable_season_pass_reward():
-		g._add_notification_dot(btn_view, Vector2(100, 32))
+		g._add_notification_dot(btn_view, Vector2(110, 44))
 	left.add_child(btn_view)
 
 	return panel
@@ -3483,7 +3505,7 @@ func show_season_pass() -> void:
 	var xp_in_level: int = xp % 200 if current_lvl < 20 else 200
 	top_info.add_child(g._label(g.tf("ui.season_pass_xp_fmt", [xp_in_level, 200]), 10, g.JADE))
 
-	var claim_all_btn := g._button(g.t("ui.season_pass_claim_all"), _claim_all_season_pass, g.EMBER, Vector2(100, 36))
+	var claim_all_btn := g._button(g.t("ui.season_pass_claim_all"), _claim_all_season_pass, g.EMBER, Vector2(108, 44))
 	claim_all_btn.name = "SeasonPassClaimAllBtn"
 	claim_all_btn.disabled = not _has_claimable_season_pass_reward()
 	claim_all_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -3585,7 +3607,7 @@ func _season_pass_tier_row(tier: int, current_lvl: int, claimed_free: Array, cla
 	if free_claimed:
 		free_box.add_child(g._label("✓ " + g.t("ui.season_pass_claimed"), 9, g.JADE))
 	elif unlocked:
-		var btn_f := g._button(g.t("ui.season_pass_claim"), func(): _claim_season_pass_tier(tier, false), g.EMBER, Vector2(0, 28))
+		var btn_f := g._button(g.t("ui.season_pass_claim"), func(): _claim_season_pass_tier(tier, false), g.EMBER, Vector2(0, 44))
 		btn_f.name = "ClaimFreeTierBtn_%d" % tier
 		free_box.add_child(btn_f)
 	else:
@@ -3602,7 +3624,7 @@ func _season_pass_tier_row(tier: int, current_lvl: int, claimed_free: Array, cla
 	if prem_claimed:
 		prem_box.add_child(g._label("✓ " + g.t("ui.season_pass_claimed"), 9, g.JADE))
 	elif unlocked and is_premium:
-		var btn_p := g._button(g.t("ui.season_pass_claim"), func(): _claim_season_pass_tier(tier, true), Color("9e6b28"), Vector2(0, 28))
+		var btn_p := g._button(g.t("ui.season_pass_claim"), func(): _claim_season_pass_tier(tier, true), Color("9e6b28"), Vector2(0, 44))
 		btn_p.name = "ClaimPremTierBtn_%d" % tier
 		prem_box.add_child(btn_p)
 	else:
@@ -3958,7 +3980,7 @@ func _rebuild_friends_list(list: VBoxContainer) -> void:
 		n_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		n_lbl.clip_text = true
 		row_h.add_child(n_lbl)
-		var remove_btn := g._button("✕", _remove_friend.bind(fid, list), Color("3a1c1c"), Vector2(30, 30))
+		var remove_btn := g._button("✕", _remove_friend.bind(fid, list), Color("3a1c1c"), Vector2(44, 44))
 		remove_btn.name = "FriendsRemoveBtn_" + fid
 		row_h.add_child(remove_btn)
 		row.add_child(row_h)
@@ -3983,7 +4005,7 @@ func show_friends_modal() -> void:
 	var panel := PanelContainer.new()
 	panel.name = "FriendsModalPanel"
 	var vp_w: int = int(g.get_viewport_rect().size.x)
-	panel.custom_minimum_size = Vector2(mini(340, vp_w - 24), 480)
+	panel.custom_minimum_size = Vector2(mini(340, vp_w - 24), 520)
 	panel.add_theme_stylebox_override("panel", g._panel(Color("0a1419"), 14, g.JADE))
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	center.add_child(panel)
@@ -4003,7 +4025,7 @@ func show_friends_modal() -> void:
 	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_box.add_child(g._label(g.t("ui.friends_modal_title") + " 👥", 15, g.JADE, HORIZONTAL_ALIGNMENT_LEFT))
 	header_row.add_child(title_box)
-	var close_btn := g._button("✕", func(): _close_friends_modal(), Color("223640"), Vector2(32, 32))
+	var close_btn := g._button("✕", func(): _close_friends_modal(), Color("223640"), Vector2(44, 44))
 	close_btn.name = "FriendsCloseBtn"
 	close_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header_row.add_child(close_btn)
@@ -4034,7 +4056,7 @@ func show_friends_modal() -> void:
 		var copy_btn := g._button(g.t("ui.friends_copy_btn"), func():
 			g._clipboard_set(my_code)
 			g._toast(g.t("ui.friends_code_copied"), g.GOLD)
-		, Color("17363e"), Vector2(64, 34))
+		, Color("17363e"), Vector2(72, 44))
 		copy_btn.name = "FriendsCopyCodeBtn"
 		code_row.add_child(copy_btn)
 	else:
@@ -4045,7 +4067,7 @@ func show_friends_modal() -> void:
 		var link_btn := g._button(g.t("ui.settings_account"), func():
 			_close_friends_modal()
 			g.show_settings()
-		, Color("1a2f36"), Vector2(0, 34))
+		, Color("1a2f36"), Vector2(0, 44))
 		link_btn.name = "FriendsLinkAccountBtn"
 		link_col.add_child(link_btn)
 
@@ -4059,7 +4081,7 @@ func show_friends_modal() -> void:
 	code_input.max_length = 32
 	code_input.placeholder_text = g.t("ui.friends_code_placeholder")
 	code_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	code_input.custom_minimum_size = Vector2(0, 36)
+	code_input.custom_minimum_size = Vector2(0, 44)
 	add_row.add_child(code_input)
 
 	var nickname_input := LineEdit.new()
@@ -4067,7 +4089,7 @@ func show_friends_modal() -> void:
 	if g.font_cjk: nickname_input.add_theme_font_override("font", g.font_cjk)
 	nickname_input.max_length = 16
 	nickname_input.placeholder_text = g.t("ui.friends_nickname_placeholder")
-	nickname_input.custom_minimum_size = Vector2(90, 36)
+	nickname_input.custom_minimum_size = Vector2(90, 44)
 	add_row.add_child(nickname_input)
 	vbox.add_child(add_row)
 
@@ -4085,7 +4107,7 @@ func show_friends_modal() -> void:
 	list.add_theme_constant_override("separation", 4)
 	scroll.add_child(list)
 
-	var add_btn := g._button(g.t("ui.friends_add_btn"), _add_friend.bind(code_input, nickname_input, list), g.EMBER, Vector2(0, 38))
+	var add_btn := g._button(g.t("ui.friends_add_btn"), _add_friend.bind(code_input, nickname_input, list), g.EMBER, Vector2(0, 44))
 	add_btn.name = "FriendsAddBtn"
 	code_input.text_submitted.connect(func(_t: String) -> void: nickname_input.grab_focus())
 	nickname_input.text_submitted.connect(func(_t: String) -> void: add_btn.pressed.emit())
@@ -4343,8 +4365,9 @@ func show_leaderboard(default_category: String = "abyss") -> void:
 		my_h.add_theme_constant_override("separation", 6)
 
 		var my_p_name: String = str(g.profile.get("name", ""))
+		if my_p_name.is_empty(): my_p_name = str(g.profile.get("account", {}).get("name", ""))
 		if my_p_name.is_empty(): my_p_name = str(g.profile.get("account", {}).get("username", ""))
-		if my_p_name.is_empty(): my_p_name = "驭灵者"
+		if my_p_name.is_empty(): my_p_name = g.t("ui.default_player_name")
 
 		var my_hero_class: String = str(g.profile.get("hero_class", "fox_spirit"))
 		var my_char_id := "fox"
@@ -4586,7 +4609,7 @@ func show_meridian_modal() -> void:
 	title_box.add_child(g._label(g.t("ui.meridian_sub"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	header_row.add_child(title_box)
 
-	var close_btn := g._button("✕", func(): _close_meridian_modal(), Color("223640"), Vector2(32, 32))
+	var close_btn := g._button("✕", func(): _close_meridian_modal(), Color("223640"), Vector2(44, 44))
 	close_btn.name = "MeridianCloseBtn"
 	close_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	header_row.add_child(close_btn)
@@ -4609,7 +4632,7 @@ func show_meridian_modal() -> void:
 	cur_dust_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	status_row.add_child(cur_dust_lbl)
 
-	var reset_btn := g._button(g.t("ui.meridian_reset"), Callable(), Color("3a1c22"), Vector2(80, 26))
+	var reset_btn := g._button(g.t("ui.meridian_reset"), Callable(), Color("3a1c22"), Vector2(84, 44))
 	reset_btn.name = "MeridianResetBtn"
 	status_row.add_child(reset_btn)
 	vbox.add_child(status_row)
@@ -4719,7 +4742,7 @@ func show_meridian_modal() -> void:
 			c_bot.add_child(desc_lbl)
 
 			var btn_text := g.t("ui.meridian_maxed") if is_max else (g.t("ui.meridian_upgrade") + (" (%d)" % cost))
-			var up_btn := g._button(btn_text, Callable(), Color("225046") if not is_max else Color("1c2b2e"), Vector2(95, 32))
+			var up_btn := g._button(btn_text, Callable(), Color("225046") if not is_max else Color("1c2b2e"), Vector2(96, 44))
 			up_btn.name = "MeridianUpgradeBtn_" + node_id
 			up_btn.disabled = is_max or (cur_dust < cost)
 			var target_id: String = node_id
@@ -4740,7 +4763,7 @@ func show_meridian_modal() -> void:
 
 	for b in branches:
 		var branch_key: String = b
-		var tab_b := g._button(tab_names[branch_key], Callable(), Color("0f191b"), Vector2(0, 32))
+		var tab_b := g._button(tab_names[branch_key], Callable(), Color("0f191b"), Vector2(0, 44))
 		tab_b.name = "MeridianTab_" + branch_key
 		tab_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		tab_b.pressed.connect(func(): refresh_meridian_ui[0].call(branch_key))
@@ -4932,7 +4955,7 @@ func _show_realm_breakthrough_ceremony(realm_idx: int) -> void:
 				g._toast(g.tf("ui.destiny_boon_chosen", b_name) if g.content.has_method("tf") else ("✦ 契定本命仙命: " + b_name), g.GOLD)
 				g._haptic("heavy")
 				modal.queue_free()
-			, Color("059669"), Vector2(54, 30))
+			, Color("059669"), Vector2(64, 44))
 			pick_btn.name = "PickBoonBtn_%s" % b_id
 			b_row.add_child(pick_btn)
 
@@ -4940,7 +4963,7 @@ func _show_realm_breakthrough_ceremony(realm_idx: int) -> void:
 
 	var confirm_btn := g._button("纳气归元" if g.lang == "zh-Hans" else "Absorb Qi", func():
 		modal.queue_free()
-	, g.GOLD, Vector2(0, 36))
+	, g.GOLD, Vector2(0, 44))
 	confirm_btn.name = "BreakthroughConfirmBtn"
 	vbox.add_child(confirm_btn)
 
@@ -5152,7 +5175,7 @@ func _show_soul_pacts_modal() -> void:
 	var close_btn := g._button("✕", func():
 		var ex: Node = g.overlay.get_node_or_null("SoulPactsModal")
 		if ex != null: ex.queue_free()
-	, Color("3b185f"), Vector2(30, 30))
+	, Color("3b185f"), Vector2(44, 44))
 	hdr.add_child(close_btn)
 	vbox.add_child(hdr)
 
@@ -5208,7 +5231,7 @@ func _show_soul_pacts_modal() -> void:
 				SpiritSave.bind_soul_pact(g.profile, pact_id)
 				g._toast("✦ " + g.t("ui.pagoda_bind_btn") + ": " + p_name, Color("34d399"))
 			_show_soul_pacts_modal()
-		, Color("7e22ce" if not is_bound else "4c1d95"), Vector2(0, 28))
+		, Color("7e22ce" if not is_bound else "4c1d95"), Vector2(0, 44))
 		act_btn.name = "PactToggleBtn_" + pact_id
 		c_vbox.add_child(act_btn)
 
@@ -5492,7 +5515,7 @@ func show_card_fusion_modal() -> void:
 		if ex != null:
 			if ex.get_parent(): ex.get_parent().remove_child(ex)
 			ex.queue_free()
-	, Color("17363e"), Vector2(30, 30))
+	, Color("17363e"), Vector2(44, 44))
 	close_btn.name = "CardFusionCloseBtn"
 	hdr.add_child(close_btn)
 	vbox.add_child(hdr)
@@ -5526,7 +5549,7 @@ func show_card_fusion_modal() -> void:
 		if c_data.is_empty(): continue
 		var c_name: String = g._card_name(c_data, cid)
 		var c_cost: int = int(c_data.get("cost", 1))
-		var card_btn := g._button(g.tf("ui.card_fusion_opt_fmt", [c_name, c_cost]), Callable(), Color("132d36"), Vector2(0, 32))
+		var card_btn := g._button(g.tf("ui.card_fusion_opt_fmt", [c_name, c_cost]), Callable(), Color("132d36"), Vector2(0, 44))
 		card_btn.name = "CardFusionOptBtn_%d" % idx
 		card_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		card_btn.pressed.connect(func():
@@ -5620,7 +5643,7 @@ func show_card_fusion_modal() -> void:
 				if ex.get_parent(): ex.get_parent().remove_child(ex)
 				ex.queue_free()
 			show_camp()
-	, Color("0891b2"), Vector2(160, 36))
+	, Color("0891b2"), Vector2(160, 44))
 	fuse_action_btn.name = "CardFusionSynthesizeBtn"
 	fuse_action_btn.disabled = true
 	pick_state["synth_btn"] = fuse_action_btn
@@ -5665,7 +5688,7 @@ func show_bestiary_modal() -> void:
 	var close_btn := g._button("✕", func():
 		var ex: Node = g.overlay.get_node_or_null("BestiaryModal")
 		if ex != null: ex.queue_free()
-	, Color("2d1c16"), Vector2(30, 30))
+	, Color("2d1c16"), Vector2(44, 44))
 	hdr.add_child(close_btn)
 	vbox.add_child(hdr)
 
@@ -5725,7 +5748,7 @@ func _get_celestial_info() -> Dictionary:
 	elif hour >= 17 and hour < 21:
 		return {"name": g.t("ui.celestial_dusk"), "color": Color("f43f5e"), "bg": Color("2e0d17")}
 	else:
-		return {"name": g.t("ui.celestial_midnight"), "color": Color("a78bfa"), "bg": Color("17112c")}
+		return {"name": g.t("ui.celestial_midnight"), "color": Color("d8b4fe"), "bg": Color("17112c")}
 
 func _show_run_history_modal() -> void:
 	var existing: Node = g.overlay.get_node_or_null("ChroniclesModal")
@@ -5765,7 +5788,7 @@ func _show_run_history_modal() -> void:
 	var close_btn := g._button("✕", func():
 		var ex: Node = g.overlay.get_node_or_null("ChroniclesModal")
 		if ex != null: ex.queue_free()
-	, Color("1e1b4b"), Vector2(30, 30))
+	, Color("1e1b4b"), Vector2(44, 44))
 	hdr.add_child(close_btn)
 	vbox.add_child(hdr)
 
@@ -5827,7 +5850,7 @@ func _show_run_history_modal() -> void:
 				var share_text := g.tf("ui.chronicles_share_fmt", [hero_name, result_str, stage_num, turn_cnt, cards_str])
 				DisplayServer.clipboard_set(share_text)
 				g._toast(g.t("ui.chronicles_copied"), g.GOLD)
-			, Color("1e293b"), Vector2(32, 28))
+			, Color("1e293b"), Vector2(44, 44))
 			copy_btn.name = "ChroniclesCopyBtn"
 			copy_btn.tooltip_text = g.t("ui.chronicles_share")
 			row.add_child(copy_btn)

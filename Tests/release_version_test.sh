@@ -49,6 +49,14 @@ echo "== release_ios.sh version-number regression =="
 
 PRESET_BUILD="$(grep -m1 'application/version' "$PRESET" | cut -d'"' -f2)"
 PRESET_SHORT="$(grep -m1 'application/short_version' "$PRESET" | cut -d'"' -f2)"
+PROJECT_GODOT="$REPO_DIR/Godot/project.godot"
+[ -f "$PROJECT_GODOT" ] || { echo "  ✗ missing $PROJECT_GODOT"; exit 1; }
+PROJECT_VER="$(grep -m1 '^config/version=' "$PROJECT_GODOT" | cut -d'"' -f2)"
+PROJECT_BUILD="$(grep -m1 '^build_number=' "$PROJECT_GODOT" | cut -d'"' -f2)"
+[ "$PROJECT_VER" = "$PRESET_SHORT" ] && ok "project.godot config/version ($PROJECT_VER) matches export_presets.cfg ($PRESET_SHORT)" \
+                                     || bad "project.godot config/version '$PROJECT_VER' != export_presets.cfg '$PRESET_SHORT'"
+[ "$PROJECT_BUILD" = "$PRESET_BUILD" ] && ok "project.godot build_number ($PROJECT_BUILD) matches export_presets.cfg ($PRESET_BUILD)" \
+                                       || bad "project.godot build_number '$PROJECT_BUILD' != export_presets.cfg '$PRESET_BUILD'"
 
 # --- 1 & 2: what number does a run report? -----------------------------------
 reported_build() {   # reported_build [--build-number N]

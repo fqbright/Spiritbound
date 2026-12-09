@@ -17,7 +17,7 @@ static func sign_in_with_supabase(game: SpiritGame, email: String, password: Str
 	if res.get("ok", false):
 		var uid := SupabaseClient.get_user_id()
 		var uemail := SupabaseClient.get_email()
-		var uname := SupabaseClient.get_display_name()
+		var uname := SupabaseClient.get_display_name(game.lang)
 		if uname.is_empty(): uname = email.split("@")[0]
 		SpiritSave.link_account(game.profile, "supabase", uid, uemail, uname)
 		
@@ -88,8 +88,8 @@ static func sign_in_with_device(game: SpiritGame, on_done: Callable = Callable()
 	if res.get("ok", false):
 		var uid := SupabaseClient.get_user_id()
 		var uemail := SupabaseClient.get_email()
-		var uname := SupabaseClient.get_display_name()
-		if uname.is_empty(): uname = "设备账号"
+		var uname := SupabaseClient.get_display_name(game.lang)
+		if uname.is_empty(): uname = game.t("ui.default_player_name")
 		SpiritSave.link_account(game.profile, "device", uid, uemail, uname)
 		
 		# Cloud save two-way sync
@@ -130,7 +130,7 @@ static func sign_in_with_apple(game: SpiritGame, on_done: Callable = Callable())
 		var account: Dictionary = game.profile.get("account", {})
 		var current_name: String = str(account.get("name", "")).strip_edges()
 		if current_name.is_empty():
-			current_name = "灵界探险家"
+			current_name = game.t("ui.default_player_name")
 
 		var user_id: String = ""
 		if str(account.get("provider", "")) == "apple" and not str(account.get("user_id", "")).is_empty():
@@ -244,7 +244,7 @@ static func sign_in_with_google(game: SpiritGame, on_done: Callable = Callable()
 		var account: Dictionary = game.profile.get("account", {})
 		var current_name: String = str(account.get("name", "")).strip_edges()
 		if current_name.is_empty():
-			current_name = "灵界探险家"
+			current_name = game.t("ui.default_player_name")
 
 		var user_id: String = ""
 		if str(account.get("provider", "")) == "google" and not str(account.get("user_id", "")).is_empty():
@@ -299,7 +299,7 @@ static func sign_in_with_google(game: SpiritGame, on_done: Callable = Callable()
 				if parse_res.get("ok", false):
 					var uid := SupabaseClient.get_user_id()
 					var uemail := SupabaseClient.get_email()
-					var uname := SupabaseClient.get_display_name()
+					var uname := SupabaseClient.get_display_name(game.lang)
 					SpiritSave.link_account(game.profile, "google", uid, uemail, uname)
 
 					var sync_res = await SupabaseClient.sync_save_two_way(game.profile, game)

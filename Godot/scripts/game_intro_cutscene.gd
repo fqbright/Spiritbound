@@ -79,7 +79,7 @@ func _ready() -> void:
 	_skip_btn = Button.new()
 	_skip_btn.name = "IntroSkipBtn"
 	_skip_btn.text = "跳过 20s ⏭" if _lang == "zh-Hans" else "Skip 20s ⏭"
-	_skip_btn.custom_minimum_size = Vector2(100, 36)
+	_skip_btn.custom_minimum_size = Vector2(100, 44)
 	_skip_btn.anchor_left = 1.0
 	_skip_btn.anchor_right = 1.0
 	_skip_btn.anchor_top = 0.0
@@ -87,7 +87,7 @@ func _ready() -> void:
 	_skip_btn.offset_left = -116
 	_skip_btn.offset_top = 48
 	_skip_btn.offset_right = -16
-	_skip_btn.offset_bottom = 84
+	_skip_btn.offset_bottom = 92
 
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.06, 0.12, 0.15, 0.8)

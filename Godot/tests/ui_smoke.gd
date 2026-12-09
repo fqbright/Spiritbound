@@ -5808,6 +5808,89 @@ func _milestone_003_checks(game: Control) -> void:
 			await process_frame
 			check(game.overlay.get_node_or_null("CombatQuickPillConfirmModal") == null, "cancelling CombatQuickPillConfirmModal closes it cleanly")
 			check(int(game.profile.alchemy_pills.get("qi_pill", 0)) == qi_pills_before, "cancelling CombatQuickPillConfirmModal preserves pill stock")
+	game.combat.state.phase = "lost"
+	game._leave_battle()
+	await process_frame
+
+	section("== milestone 6 clickability & navigation ==")
+	# 1. DeckBackBtn unoccluded clickability & safe back navigation
+	game.show_map()
+	await process_frame
+	game.show_deck()
+	await process_frame
+	var deck_back_btn: Control = game.root.find_child("DeckBackBtn", true, false) as Control
+	check(deck_back_btn != null and deck_back_btn.size.x >= 44.0 and deck_back_btn.size.y >= 44.0, "DeckBackBtn exists and is >= 44x44pt")
+	if deck_back_btn != null:
+		check_clickable(deck_back_btn, "DeckBackBtn")
+		tap_button(deck_back_btn, "DeckBackBtn")
+		await process_frame
+		check(game.current_screen_name == "map", "tapping DeckBackBtn returns to Map screen")
+
+	# 2. TitleScreen unoccluded clickability
+	game.show_title_screen()
+	await process_frame
+	for tbtn_name: String in ["TitleStartBtn", "TitleAuthBtn", "TitleLangBtn", "TitleSettingsBtn"]:
+		var tb: Control = game.root.find_child(tbtn_name, true, false) as Control
+		check(tb != null and tb.size.y >= 44.0, "TitleScreen %s exists and >= 44pt" % tbtn_name)
+		if tb != null:
+			check_clickable(tb, "TitleScreen/%s" % tbtn_name)
+
+	# 3. AuthModal unoccluded clickability
+	game.show_map()
+	await process_frame
+	game.show_auth_modal()
+	await process_frame
+	var m6_auth: Node = game.overlay.find_child("AuthModal", true, false)
+	check(m6_auth != null, "AuthModal opens on overlay")
+	if m6_auth != null:
+		for abtn_name: String in ["AuthCloseBtn", "AuthTabLogin", "AuthTabSignup", "AuthSubmitBtn"]:
+			var ab: Control = m6_auth.find_child(abtn_name, true, false) as Control
+			check(ab != null and ab.size.y >= 44.0, "AuthModal %s >= 44pt" % abtn_name)
+			if ab != null:
+				check_clickable(ab, "AuthModal/%s" % abtn_name)
+		game._close_auth_modal()
+		await process_frame
+
+	# 4. SeasonPass unoccluded clickability
+	game.profile.season_pass = {"xp": 250, "claimed_free": [], "claimed_premium": [], "is_premium": false}
+	game.show_season_pass()
+	await process_frame
+	var sp_claim_all: Control = game.root.find_child("SeasonPassClaimAllBtn", true, false) as Control
+	var sp_claim_f1: Control = game.root.find_child("ClaimFreeTierBtn_1", true, false) as Control
+	check(sp_claim_all != null and sp_claim_all.size.y >= 44.0, "SeasonPassClaimAllBtn >= 44pt")
+	check(sp_claim_f1 != null and sp_claim_f1.size.y >= 44.0, "ClaimFreeTierBtn_1 >= 44pt")
+	if sp_claim_all != null: check_clickable(sp_claim_all, "SeasonPassClaimAllBtn")
+	if sp_claim_f1 != null: check_clickable(sp_claim_f1, "ClaimFreeTierBtn_1")
+
+	# 5. FriendsModal unoccluded clickability
+	game.show_map()
+	await process_frame
+	game._camp_screen.show_friends_modal()
+	await process_frame
+	var m6_friends: Node = game.overlay.find_child("FriendsModal", true, false)
+	check(m6_friends != null, "FriendsModal opens on overlay")
+	if m6_friends != null:
+		for fbtn_name: String in ["FriendsCloseBtn", "FriendsAddBtn"]:
+			var fb: Control = m6_friends.find_child(fbtn_name, true, false) as Control
+			check(fb != null and fb.size.y >= 44.0, "FriendsModal %s >= 44pt" % fbtn_name)
+			if fb != null:
+				check_clickable(fb, "FriendsModal/%s" % fbtn_name)
+		game._camp_screen._close_friends_modal()
+		await process_frame
+
+	# 6. MeridianModal unoccluded clickability
+	game.show_meridian_modal()
+	await process_frame
+	var m6_meridian: Node = game.overlay.find_child("MeridianModal", true, false)
+	check(m6_meridian != null, "MeridianModal opens on overlay")
+	if m6_meridian != null:
+		for mbtn_name: String in ["MeridianCloseBtn", "MeridianResetBtn", "MeridianTab_ren"]:
+			var mb: Control = m6_meridian.find_child(mbtn_name, true, false) as Control
+			check(mb != null and mb.size.y >= 44.0, "MeridianModal %s >= 44pt" % mbtn_name)
+			if mb != null:
+				check_clickable(mb, "MeridianModal/%s" % mbtn_name)
+		game._camp_screen._close_meridian_modal()
+		await process_frame
 
 	game.lang = m4_saved_lang
 	game.profile = m4_saved_prof

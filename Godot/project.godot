@@ -1,5 +1,6 @@
 [application]
 config/name="Spiritbound"
+config/version="1.1.0"
 run/main_scene="res://Main.tscn"
 config/features=PackedStringArray("4.7")
 
@@ -40,6 +41,7 @@ file_logging/enable_file_logging=true
 enabled=PackedStringArray("res://addons/gut/plugin.cfg")
 
 [spiritbound]
+build_number="49"
 
 ; Billing plugin hand-off for the season-pass purchase gate (Docs/LAUNCH_READINESS.md §2).
 ; List the vendored plugin name(s) here and PurchaseService.bootstrap_provider() wires the first

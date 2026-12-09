@@ -8,6 +8,7 @@ Godot/tests/snapshots/*.png
 Godot/tests/snapshots/*.png.import
 Godot/tests/snapshots/en/*.png
 Godot/tests/snapshots/en/*.png.import
+Godot/tests/snapshots/audit/
 Godot/tests/snapshots/baselines/*.png.import
 Godot/tests/snapshots/diffs/*.png
 # ui_audit.gd's measurement dump — scratch output, regenerated on every run.

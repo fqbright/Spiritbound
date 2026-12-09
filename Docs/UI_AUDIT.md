@@ -20,7 +20,29 @@ holding a phone. Nothing here would have failed a headless test — a 26-pixel-t
 Thresholds are borrowed, not invented: 44x44 pt is Apple's HIG minimum for a hit target; 4.5:1 and
 3.0:1 are WCAG 2.1 AA for normal and large text.
 
-## Measured state (2026-09-20, before and after this session's fixes)
+## Measured state (Milestone #006 — 14 screens × 2 locales = 28 audits)
+
+`Godot/tools/ui_audit.gd` was expanded from 9 to 14 screens (adding Title Screen, Account Setup, Settings Modal, Season Pass, and Expanded Deck Tools Drawer) and hardened to detect non-clipping parent overflow (`parent_overflow` on enclosing `Button` / `PanelContainer` ancestors) as well as single-line label truncation against enclosing containers.
+
+| Screen | `zh-Hans` touch<44 | `en` touch<44 | cut off / overflow | low contrast | truncated |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 01 map | 0 | 0 | 0 | 0 | 0 |
+| 02 battle | 0 | 0 | 0 | 0 | 0 |
+| 03 rewards | 0 | 0 | 0 | 0 | 0 |
+| 04 shop | 0 | 0 | 0 | 0 | 0 |
+| 05 deck | 0 | 0 | 0 | 0 | 0 |
+| 06 camp | 0 | 0 | 0 | 0 | 0 |
+| 07 treasury | 0 | 0 | 0 | 0 | 0 |
+| 08 codex | 0 | 0 | 0 | 0 | 0 |
+| 09 challenges | 0 | 0 | 0 | 0 | 0 |
+| 10 title | 0 | 0 | 0 | 0 | 0 |
+| 11 account setup | 0 | 0 | 0 | 0 | 0 |
+| 12 settings modal | 0 | 0 | 0 | 0 | 0 |
+| 13 season pass | 0 | 0 | 0 | 0 | 0 |
+| 14 deck expanded | 0 | 0 | 0 | 0 | 0 |
+| **total (28 audits)** | **0** | **0** | **0** | **0** | **0** |
+
+## Historical measured state (2026-09-20, before and after initial pass)
 
 | Screen | hit targets <44pt | text cut off | low contrast |
 | --- | ---: | ---: | ---: |
