@@ -2702,6 +2702,29 @@ func run() -> void:
 	else:
 		SupabaseClient.clear_session()
 
+	# Milestone #015: Canonical CAPSTONE_CARD_IDS, SpiritCombat.compute_player_max_hp() & 4-Hero Ultimates
+	check(SpiritContent.CAPSTONE_CARD_IDS.size() == 8, "M15: SpiritContent.CAPSTONE_CARD_IDS defines 8 canonical IDs")
+	for cap_id in SpiritContent.CAPSTONE_CARD_IDS:
+		var cap_c: Dictionary = content.card(cap_id)
+		check(not cap_c.is_empty() and str(cap_c.get("rarity", "")) == "Rare", "M15: capstone '%s' exists in core.json as Rare" % cap_id)
+
+	var m15_bonuses := {"max_hp": 12, "astral_roots": {"wood": 2}, "pagoda_soul_pacts": ["asura_blood_pact"]}
+	var m15_relics := ["titanBell", "chaosPrism"]
+	var m15_equip := ["jadePlate"]
+	var m15_inscr := {"jadePlate": ["hp_5"]}
+	var m15_calc_hp: int = SpiritCombat.compute_player_max_hp(60, m15_equip, m15_inscr, m15_relics, m15_bonuses, content)
+	var m15_combat := SpiritCombat.new(content)
+	m15_combat.create(1515, encounter(100, 10), content.raw.startingDeck, 60, {}, m15_equip, {}, {}, m15_relics, m15_bonuses, {}, m15_inscr, {})
+	check(int(m15_combat.state.player.max_health) == m15_calc_hp, "M15: SpiritCombat.compute_player_max_hp() == combat max_health (%d == %d)" % [m15_calc_hp, int(m15_combat.state.player.max_health)])
+
+	for h_id in ["fox_spirit", "stone_sentinel", "shadow_stalker", "miasma_witch"]:
+		var uc := SpiritCombat.new(content)
+		uc.create(1516, encounter(20, 5), content.raw.startingDeck, 60, {}, [], {}, {}, [], {"hero_class": h_id})
+		uc.state.qi_gauge = 100
+		uc.state.enemies[0].health = 10
+		check(uc.cast_ultimate(0), "M15: %s ultimate casts cleanly" % h_id)
+		check(str(uc.state.phase) == "won", "M15: %s lethal ultimate sets phase == 'won'" % h_id)
+
 	print("SPIRITBOUND TESTS: %d checks, %d failures" % [checks,failures])
 	await process_frame
 	await create_timer(0.25).timeout

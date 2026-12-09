@@ -59,7 +59,7 @@ func show_reward() -> void:
 				best_card_id = cid
 		if not best_card_id.is_empty():
 			var c_data := g.content.card(best_card_id)
-			var c_name: String = str(c_data.get("name_en", c_data.get("name", ""))) if g.lang == "en" else str(c_data.get("name", ""))
+			var c_name: String = g._card_name(c_data, best_card_id)
 			var mvp_lbl := g._label("★ %s: %s (+%d)" % [g.t("ui.mvp_card"), c_name, best_score], 11, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 			tel_vbox.add_child(mvp_lbl)
 
@@ -268,6 +268,7 @@ func _current_hero_mastery_bonuses() -> Dictionary:
 	bonuses.strength_start = int(bonuses.get("strength_start", 0)) + int(m_bonuses.get("strength_start", 0))
 	bonuses.draw_turn1 = int(bonuses.get("draw_turn1", 0)) + int(m_bonuses.get("draw_turn1", 0))
 	bonuses.energy_turn1 = int(bonuses.get("energy_turn1", 0)) + int(m_bonuses.get("energy_turn1", 0))
+	bonuses["hero_class"] = hero_id
 	bonuses["familiar_stage"] = int(g.profile.get("familiar_stage", 0))
 	bonuses["astral_roots"] = g.profile.get("astral_roots", {}).duplicate()
 	bonuses["card_mastery"] = g.profile.get("card_mastery", {}).duplicate()
@@ -971,6 +972,34 @@ func _smart_add_card(card: Dictionary) -> void:
 	g._toast(g.tf("ui.reward_replaced", [g.content.text(card.nameKey, g.lang), g.content.text(replaced.nameKey, g.lang)]), g.JADE)
 	_finish_reward()
 
+# Shared card-grant helper for Story Events (blood_pact, gain_capstone): updates collection,
+# Compendium discovery, and quests while enforcing the 25-card deck invariant without leaving
+# the event flow via _finish_reward().
+func _grant_event_card(card: Dictionary) -> void:
+	if card.is_empty(): return
+	var card_id: String = str(card.get("id", ""))
+	if card_id.is_empty(): return
+	if int(g.profile.collection.get(card_id, 0)) == 0:
+		g._advance_quest("collect_cards", 1)
+	g.profile.collection[card_id] = int(g.profile.collection.get(card_id, 0)) + 1
+	_mark_discovered("cards", card_id)
+	if g.profile.deck.size() < 25:
+		g.profile.deck.append(card_id)
+		return
+	var worst := -1
+	var worst_score := INF
+	for i in g.profile.deck.size():
+		var existing := g.content.card(g.profile.deck[i])
+		if existing.is_empty(): continue
+		var score := g._card_build_score(existing)
+		if str(existing.get("rarity", "")) == "Starter": score -= 100.0
+		if str(existing.id) == card_id: score += 60.0
+		if score < worst_score:
+			worst_score = score
+			worst = i
+	if worst < 0: worst = 0
+	g.profile.deck[worst] = card_id
+
 func _reward_item(title: String, detail: String, color: Color) -> PanelContainer:
 	var panel := PanelContainer.new()
 	panel.custom_minimum_size = Vector2(340, 58)
@@ -1042,7 +1071,8 @@ func show_event(index: int, kind: String) -> void:
 
 	if kind == "event":
 		var story_ev: Dictionary = g.content.random_story_event(index, int(g.profile.get("unlocked", 0)))
-		var ev_icon: String = str(story_ev.get("icon", "📜"))
+		var ev_icon_kind: String = str(story_ev.get("icon_kind", "scroll"))
+		var ev_color := Color(str(story_ev.get("color", "ffd700")))
 		var ev_title: String = str(story_ev.get("title_zh" if g.lang == "zh-Hans" else "title_en", "奇遇"))
 		var ev_desc: String = str(story_ev.get("desc_zh" if g.lang == "zh-Hans" else "desc_en", ""))
 
@@ -1050,7 +1080,7 @@ func show_event(index: int, kind: String) -> void:
 		var story_panel := PanelContainer.new()
 		story_panel.custom_minimum_size = Vector2(330, 0)
 		story_panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		story_panel.add_theme_stylebox_override("panel", g._panel(Color("132832"), 12, Color(str(story_ev.get("color", "ffd700")))))
+		story_panel.add_theme_stylebox_override("panel", g._panel(Color("132832"), 12, ev_color))
 		var story_vbox := VBoxContainer.new()
 		story_vbox.add_theme_constant_override("separation", 8)
 		story_panel.add_child(story_vbox)
@@ -1059,7 +1089,7 @@ func show_event(index: int, kind: String) -> void:
 		title_row.alignment = BoxContainer.ALIGNMENT_CENTER
 		title_row.add_theme_constant_override("separation", 6)
 		story_vbox.add_child(title_row)
-		title_row.add_child(g._label(ev_icon, 20, Color(str(story_ev.get("color", "ffd700")))))
+		title_row.add_child(g._vector_icon(ev_icon_kind, 20.0, ev_color, "StoryEventIcon"))
 		title_row.add_child(g._label(ev_title, 16, g.GOLD))
 
 		var desc_lbl := Label.new()
@@ -1078,8 +1108,8 @@ func show_event(index: int, kind: String) -> void:
 				match ch_type:
 					"heal":
 						var heal_val: int = int(choice.get("heal_amount", 15))
-						g.profile.health = mini(60, int(g.profile.get("health", 60)) + heal_val)
-						g._toast(g.tf("ui.heal_toast", heal_val) if g.lang == "zh-Hans" else "+%d HP!" % heal_val, g.JADE)
+						g.profile.health = mini(g._computed_max_hp(), int(g.profile.get("health", 60)) + heal_val)
+						g._toast(g.tf("ui.heal_toast", heal_val), g.JADE)
 						_mark_stage_event_claimed(index)
 						SpiritSave.write(g.profile)
 						g.begin_battle(index)
@@ -1087,7 +1117,7 @@ func show_event(index: int, kind: String) -> void:
 						var gold_val: int = int(choice.get("gold_amount", 40))
 						g.profile.gold = int(g.profile.get("gold", 0)) + gold_val
 						g._advance_quest("earn_gold", gold_val)
-						g._toast("+%d 金币！" % gold_val if g.lang == "zh-Hans" else "+%d Gold!" % gold_val, g.GOLD)
+						g._toast(g.tf("ui.event_gold_gained_toast", gold_val), g.GOLD)
 						_mark_stage_event_claimed(index)
 						SpiritSave.write(g.profile)
 						g.begin_battle(index)
@@ -1097,7 +1127,7 @@ func show_event(index: int, kind: String) -> void:
 						g.profile.health = maxi(1, int(g.profile.get("health", 60)) - hp_cost)
 						g.profile.gold = int(g.profile.get("gold", 0)) + gold_val
 						g._advance_quest("earn_gold", gold_val)
-						g._toast("获得 %d 金币，损失 %d 生命" % [gold_val, hp_cost] if g.lang == "zh-Hans" else "+%d Gold, -%d HP" % [gold_val, hp_cost], g.EMBER)
+						g._toast(g.tf("ui.event_damage_for_gold_toast", [gold_val, hp_cost]), g.EMBER)
 						_mark_stage_event_claimed(index)
 						SpiritSave.write(g.profile)
 						g.begin_battle(index)
@@ -1108,7 +1138,8 @@ func show_event(index: int, kind: String) -> void:
 						if not available.is_empty():
 							var relic_picked: Dictionary = available[randi() % available.size()]
 							g.profile.relics.append(relic_picked.id)
-							g._toast("获得遗物：%s" % str(relic_picked.zh if g.lang == "zh-Hans" else relic_picked.en), g.GOLD)
+							_mark_discovered("relics", relic_picked.id)
+							g._toast(g.tf("ui.event_relic_gained_toast", g._relic_name(relic_picked)), g.GOLD)
 						_mark_stage_event_claimed(index)
 						SpiritSave.write(g.profile)
 						g.begin_battle(index)
@@ -1122,7 +1153,8 @@ func show_event(index: int, kind: String) -> void:
 						if not available.is_empty():
 							var relic_picked: Dictionary = available[randi() % available.size()]
 							g.profile.relics.append(relic_picked.id)
-							g._toast("获得遗物：%s" % str(relic_picked.zh if g.lang == "zh-Hans" else relic_picked.en), g.GOLD)
+							_mark_discovered("relics", relic_picked.id)
+							g._toast(g.tf("ui.event_relic_gained_toast", g._relic_name(relic_picked)), g.GOLD)
 						_mark_stage_event_claimed(index)
 						SpiritSave.write(g.profile)
 						g.begin_battle(index)
@@ -1133,8 +1165,8 @@ func show_event(index: int, kind: String) -> void:
 							return
 						g.profile.gold = int(g.profile.get("gold", 0)) - g_cost
 						var heal_val: int = int(choice.get("heal_amount", 20))
-						g.profile.health = mini(60, int(g.profile.get("health", 60)) + heal_val)
-						g._toast(g.tf("ui.heal_toast", heal_val) if g.lang == "zh-Hans" else "+%d HP!" % heal_val, g.JADE)
+						g.profile.health = mini(g._computed_max_hp(), int(g.profile.get("health", 60)) + heal_val)
+						g._toast(g.tf("ui.heal_toast", heal_val), g.JADE)
 						_mark_stage_event_claimed(index)
 						SpiritSave.write(g.profile)
 						g.begin_battle(index)
@@ -1148,9 +1180,9 @@ func show_event(index: int, kind: String) -> void:
 							var win_val: int = int(choice.get("win_gold", 80))
 							g.profile.gold = int(g.profile.get("gold", 0)) + win_val
 							g._advance_quest("earn_gold", win_val)
-							g._toast("赌圣降临！赢得 %d 金币！" % win_val if g.lang == "zh-Hans" else "Jackpot! Won %d Gold!" % win_val, g.GOLD)
+							g._toast(g.tf("ui.event_gamble_win_toast", win_val), g.GOLD)
 						else:
-							g._toast("手气不佳，输掉了赌注！" if g.lang == "zh-Hans" else "Unlucky, lost the gamble!", g.MUTED)
+							g._toast(g.t("ui.event_gamble_lose_toast"), g.MUTED)
 						_mark_stage_event_claimed(index)
 						SpiritSave.write(g.profile)
 						g.begin_battle(index)
@@ -1161,11 +1193,21 @@ func show_event(index: int, kind: String) -> void:
 							_mark_stage_event_claimed(index)
 							g.begin_battle(index)
 						)
+					"purge_for_gold":
+						var gold_val: int = int(choice.get("gold_amount", 35))
+						g.show_deck_purge(func(): show_event(index, "event"), 0, func():
+							g.profile.gold = int(g.profile.get("gold", 0)) + gold_val
+							g._advance_quest("earn_gold", gold_val)
+							g._toast(g.tf("ui.event_purge_for_gold_toast", gold_val), g.GOLD)
+							_mark_stage_event_claimed(index)
+							SpiritSave.write(g.profile)
+							g.begin_battle(index)
+						)
 					"upgrade", "damage_and_upgrade", "upgrade_and_heal":
 						var hp_cost: int = int(choice.get("hp_cost", 0))
 						if hp_cost > 0: g.profile.health = maxi(1, int(g.profile.get("health", 60)) - hp_cost)
 						var heal_val: int = int(choice.get("heal_amount", 0))
-						if heal_val > 0: g.profile.health = mini(60, int(g.profile.get("health", 60)) + heal_val)
+						if heal_val > 0: g.profile.health = mini(g._computed_max_hp(), int(g.profile.get("health", 60)) + heal_val)
 						g.show_deck_upgrade(func(): show_event(index, "event"), func():
 							_mark_stage_event_claimed(index)
 							g.begin_battle(index)
@@ -1173,13 +1215,13 @@ func show_event(index: int, kind: String) -> void:
 					"pawn_relic":
 						var relics: Array = g.profile.get("relics", [])
 						if relics.is_empty():
-							g._toast("身上暂无法宝可供典当！" if g.lang == "zh-Hans" else "No relics to pawn!", g.EMBER)
+							g._toast(g.t("ui.event_no_relic_pawn_toast"), g.EMBER)
 							return
-						var sold_relic_id: String = str(relics.pop_back())
+						relics.pop_back()
 						var gold_gain: int = int(choice.get("gold_amount", 80))
 						g.profile.gold = int(g.profile.get("gold", 0)) + gold_gain
 						g._advance_quest("earn_gold", gold_gain)
-						g._toast("典当法宝，换得 %d 金币！" % gold_gain if g.lang == "zh-Hans" else "Pawned relic for %d Gold!" % gold_gain, g.GOLD)
+						g._toast(g.tf("ui.event_pawn_relic_toast", gold_gain), g.GOLD)
 						_mark_stage_event_claimed(index)
 						SpiritSave.write(g.profile)
 						g.begin_battle(index)
@@ -1189,9 +1231,10 @@ func show_event(index: int, kind: String) -> void:
 						var rare_cards: Array = g.content.cards.filter(func(c): return str(c.get("rarity", "")) == "Rare")
 						if not rare_cards.is_empty():
 							var picked_card: Dictionary = rare_cards[randi() % rare_cards.size()]
-							g.profile.deck.append(str(picked_card.get("id", "")))
-							var card_name: String = str(picked_card.zh if g.lang == "zh-Hans" else picked_card.en)
-							g._toast("太古血契达成！获得稀有卡牌：%s" % card_name if g.lang == "zh-Hans" else "Blood pact struck! Gained Rare: %s" % card_name, g.EMBER)
+							var picked_id: String = str(picked_card.get("id", ""))
+							_grant_event_card(picked_card)
+							var card_name: String = g._card_name(picked_card, picked_id)
+							g._toast(g.tf("ui.event_blood_pact_toast", card_name), g.EMBER)
 						_mark_stage_event_claimed(index)
 						SpiritSave.write(g.profile)
 						g.begin_battle(index)
@@ -1200,39 +1243,52 @@ func show_event(index: int, kind: String) -> void:
 						if int(g.profile.get("gold", 0)) < g_cost:
 							g._toast(g.t("ui.shop_need_gold"), g.EMBER)
 							return
-						g.profile.gold = int(g.profile.get("gold", 0)) - g_cost
 						g.show_deck_upgrade(func(): show_event(index, "event"), func():
-							_mark_stage_event_claimed(index)
-							g.begin_battle(index)
+							g.profile.gold = maxi(0, int(g.profile.get("gold", 0)) - g_cost)
+							SpiritSave.write(g.profile)
+							var has_upgradable := false
+							for cid in g.profile.deck:
+								if int(g.profile.upgrades.get(cid, 0)) < SpiritContent.MAX_CARD_UPGRADE:
+									has_upgradable = true
+									break
+							var finish_upgrade_two := func():
+								_mark_stage_event_claimed(index)
+								SpiritSave.write(g.profile)
+								g.begin_battle(index)
+							if has_upgradable:
+								g.show_deck_upgrade(finish_upgrade_two, finish_upgrade_two)
+							else:
+								finish_upgrade_two.call()
 						)
 					"laojun_heal":
 						var heal_val: int = int(choice.get("heal_amount", 30))
-						g.profile.health = mini(60, int(g.profile.get("health", 60)) + heal_val)
-						g._toast("吞服九转仙丹！恢复 %d 生命！" % heal_val if g.lang == "zh-Hans" else "Consumed Elixir! Healed %d HP!" % heal_val, g.JADE)
+						g.profile.health = mini(g._computed_max_hp(), int(g.profile.get("health", 60)) + heal_val)
+						g._toast(g.tf("ui.event_laojun_heal_toast", heal_val), g.JADE)
 						_mark_stage_event_claimed(index)
 						SpiritSave.write(g.profile)
 						g.begin_battle(index)
 					"gain_dust":
 						var d_amt: int = int(choice.get("dust_amount", 40))
 						g.profile.spirit_dust = int(g.profile.get("spirit_dust", 0)) + d_amt
-						g._toast("获得 %d 灵尘！" % d_amt if g.lang == "zh-Hans" else "Gained %d Spirit Dust!" % d_amt, g.GOLD)
+						g._toast(g.tf("ui.event_dust_gained_toast", d_amt), g.GOLD)
 						_mark_stage_event_claimed(index)
 						SpiritSave.write(g.profile)
 						g.begin_battle(index)
 					"gain_capstone":
-						var capstones: Array = ["samadhi_fire", "spirit_surge", "shield_slam", "bastion_form", "thousand_blades", "shadow_clone", "catalyst", "blood_pact"]
+						var capstones: Array[String] = SpiritContent.CAPSTONE_CARD_IDS
 						var picked_cap: String = capstones[randi() % capstones.size()]
-						g.profile.deck.append(picked_cap)
 						var c_info: Dictionary = g.content.card(picked_cap)
-						var c_title: String = str(c_info.get("zh", picked_cap) if g.lang == "zh-Hans" else c_info.get("en", picked_cap))
-						g._toast("领悟天阶大圣神技：%s！" % c_title if g.lang == "zh-Hans" else "Attuned Capstone Spell: %s!" % c_title, g.GOLD)
+						_grant_event_card(c_info)
+						var c_title: String = g._card_name(c_info, picked_cap)
+						g._toast(g.tf("ui.event_capstone_toast", c_title), g.GOLD)
 						_mark_stage_event_claimed(index)
 						SpiritSave.write(g.profile)
 						g.begin_battle(index)
 					"gain_peaches":
-						g.profile.health = mini(60, int(g.profile.get("health", 60)) + 20)
+						g.profile.health = mini(g._computed_max_hp(), int(g.profile.get("health", 60)) + 20)
 						g.profile.gold = int(g.profile.get("gold", 0)) + 30
-						g._toast("食仙桃，得造化！+20 HP, +30 金币！" if g.lang == "zh-Hans" else "Celestial Peaches! +20 HP, +30 Gold!", g.GOLD)
+						g._advance_quest("earn_gold", 30)
+						g._toast(g.tf("ui.event_peaches_toast", [20, 30]), g.GOLD)
 						_mark_stage_event_claimed(index)
 						SpiritSave.write(g.profile)
 						g.begin_battle(index)
@@ -1240,7 +1296,7 @@ func show_event(index: int, kind: String) -> void:
 						_mark_stage_event_claimed(index)
 						SpiritSave.write(g.profile)
 						g.begin_battle(index)
-			, Color("1f4a54"), Vector2(320, 42))
+			, Color("1f4a54"), Vector2(320, 44))
 			page.add_child(btn)
 	elif kind == "bonus":
 		page.add_child(g._button(g.t("ui.bonus_gold_choice"), func():
@@ -1266,13 +1322,13 @@ func show_event(index: int, kind: String) -> void:
 	elif kind == "rest":
 		g._maybe_show_tutorial("rest_purify")
 		page.add_child(g._button(g.t("ui.rest_heal_choice"), func():
-			g.profile.health = mini(60, int(g.profile.get("health", 60)) + 25)
+			g.profile.health = mini(g._computed_max_hp(), int(g.profile.get("health", 60)) + 25)
 			g.profile.gold += 35
 			g._advance_quest("earn_gold", 35)
 			_mark_stage_event_claimed(index)
 			SpiritSave.write(g.profile)
 			g._haptic("tap")
-			g._toast("打坐调息：生命回复 25 点！" if g.lang == "zh-Hans" else "Rested: Restored 25 HP!", g.JADE)
+			g._toast(g.tf("ui.rest_healed_toast", 25), g.JADE)
 			g.begin_battle(index)
 		, Color("21594e"), Vector2(300, 48)))
 		page.add_child(g._button(g.t("ui.rest_purify_choice"), func():
@@ -1537,15 +1593,26 @@ func _show_battle_chronicle_modal() -> void:
 	var mvp_c: String = str(stats.get("mvp_card", "strike"))
 	var mvp_dmg: int = int(stats.get("mvp_card_damage", 0))
 
-	vbox.add_child(g._label(g.tf("ui.chronicle_stat_dmg", dmg_dealt), 13, g.EMBER))
-	vbox.add_child(g._label(g.tf("ui.chronicle_stat_blk", sh_blocked), 13, Color("67e8f9")))
-	vbox.add_child(g._label(g.tf("ui.chronicle_stat_cards", cards_pl), 13, g.GOLD))
+	var add_chronicle_row := func(icon_kind: String, icon_name: String, text_str: String, font_sz: int, col: Color):
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		var ic := g._vector_icon(icon_kind, 14.0, col, icon_name)
+		ic.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(ic)
+		var lbl := g._label(text_str, font_sz, col, HORIZONTAL_ALIGNMENT_LEFT, true)
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(lbl)
+		vbox.add_child(row)
+
+	add_chronicle_row.call("crossed_swords", "ChronicleDmgIcon", g.tf("ui.chronicle_stat_dmg", dmg_dealt), 13, g.EMBER)
+	add_chronicle_row.call("shield", "ChronicleBlkIcon", g.tf("ui.chronicle_stat_blk", sh_blocked), 13, Color("67e8f9"))
+	add_chronicle_row.call("card_stack", "ChronicleCardsIcon", g.tf("ui.chronicle_stat_cards", cards_pl), 13, g.GOLD)
 	var card_data := g.content.card(mvp_c)
 	var mvp_name: String = g._card_name(card_data, mvp_c)
-	vbox.add_child(g._label(g.tf("ui.chronicle_stat_mvp", [mvp_name, mvp_dmg]), 13, Color("f472b6")))
+	add_chronicle_row.call("crown", "ChronicleMvpIcon", g.tf("ui.chronicle_stat_mvp", [mvp_name, mvp_dmg]), 13, Color("f472b6"))
 	var t_dmg: Array = stats.get("turn_damage", [])
 	if not t_dmg.is_empty():
-		vbox.add_child(g._label(g.tf("ui.chronicle_stat_turns", str(t_dmg)), 11, Color("94a3b8")))
+		add_chronicle_row.call("star", "ChronicleTurnsIcon", g.tf("ui.chronicle_stat_turns", str(t_dmg)), 11, Color("94a3b8"))
 
 func show_run_recap() -> void:
 	g._clear(); g._play_music(false)

@@ -1633,10 +1633,10 @@ func _build_player_stage() -> Control:
 	_apply_status_fx(stage, sprite, sprite.position, spr_size.x / 2.0, g.combat.state.player)
 
 	var max_hp: int = int(g.combat.state.player.get("max_health", 60))
-	var hp_bar_w := 148.0
-	var hp_bar := g._stat_bar(hp_bar_w, 21.0, int(g.combat.state.player.health), max_hp, Color("1e7e57"), "%s  ♥ %d/%d" % [g.t("ui.spirit_name"), g.combat.state.player.health, max_hp], 11, 2)
+	var hp_bar_w := 162.0
+	var hp_bar := g._stat_bar(hp_bar_w, 21.0, int(g.combat.state.player.health), max_hp, Color("1e7e57"), "%s ♥ %d/%d" % [g.content.hero_name(hero, g.lang), g.combat.state.player.health, max_hp], 11, 2)
 	hp_bar.name = "PlayerHealthBar"
-	hp_bar.position = Vector2(player_x - hp_bar_w / 2.0, 105.0)
+	hp_bar.position = Vector2(14.0, 107.0)
 	stage.add_child(hp_bar)
 
 	var max_hp_val: int = maxi(1, max_hp)
@@ -1850,7 +1850,7 @@ func _add_hand(page: VBoxContainer) -> void:
 
 	# Resource row sits on its own line; previously these floated over the fanned cards.
 	var status := HBoxContainer.new()
-	status.custom_minimum_size.y = 50
+	status.custom_minimum_size.y = 54
 	status.alignment = BoxContainer.ALIGNMENT_CENTER
 	status.add_theme_constant_override("separation", 2)
 	page.add_child(status)
@@ -1863,10 +1863,10 @@ func _add_hand(page: VBoxContainer) -> void:
 	# orb (not a row of used-up pips) is the one number that actually matters each turn.
 	var orb := Panel.new()
 	orb.name = "EnergyOrb"
-	orb.custom_minimum_size = Vector2(50, 50)
-	orb.pivot_offset = Vector2(25, 25)
+	orb.custom_minimum_size = Vector2(54, 54)
+	orb.pivot_offset = Vector2(27, 27)
 	orb.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var orb_style := g._panel(Color("0d3a4a"), 25, Color("6fd8ff"))
+	var orb_style := g._panel(Color("0d3a4a"), 27, Color("6fd8ff"))
 	orb_style.border_width_left = 2; orb_style.border_width_right = 2; orb_style.border_width_top = 2; orb_style.border_width_bottom = 2
 	orb_style.shadow_color = Color(0, 0, 0, 0.45)
 	orb_style.shadow_size = 4
@@ -1881,9 +1881,9 @@ func _add_hand(page: VBoxContainer) -> void:
 			orb_tw.tween_property(orb, "scale", Vector2(1.0, 1.0), 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 			var ripple := Panel.new()
 			ripple.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			ripple.custom_minimum_size = Vector2(50, 50)
-			ripple.pivot_offset = Vector2(25, 25)
-			var rip_style := g._panel(Color(0.2, 0.7, 1.0, 0.4), 25, Color("6fd8ff", 0.7))
+			ripple.custom_minimum_size = Vector2(54, 54)
+			ripple.pivot_offset = Vector2(27, 27)
+			var rip_style := g._panel(Color(0.2, 0.7, 1.0, 0.4), 27, Color("6fd8ff", 0.7))
 			rip_style.border_width_left = 2; rip_style.border_width_right = 2; rip_style.border_width_top = 2; rip_style.border_width_bottom = 2
 			ripple.add_theme_stylebox_override("panel", rip_style)
 			orb.add_child(ripple)
@@ -1923,7 +1923,7 @@ func _add_hand(page: VBoxContainer) -> void:
 			if not ult_desc.is_empty():
 				popup_detail += "\n\n" + ult_desc
 			_show_info_popup(g._vector_icon_badge("bolt", Color("7dd3fc"), 50, 24.0, "UltimateInfoBoltIcon"), popup_title, popup_detail, g.GOLD)
-	, ult_bg, Vector2(46, 44))
+	, ult_bg, Vector2(48, 46))
 	ult_btn.name = "UltimateQiMeter"
 	ult_btn.tooltip_text = g.t("ui.ultimate_ready") if can_ult else g.t("ui.ultimate_tooltip")
 	for st in ["normal", "hover", "pressed", "disabled"]:
@@ -1940,7 +1940,19 @@ func _add_hand(page: VBoxContainer) -> void:
 	ult_vbox.add_theme_constant_override("separation", 0)
 	ult_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
 	ult_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ult_vbox.add_child(g._vector_icon("bolt", 13.0, Color("fff5a0") if can_ult else Color("7dd3fc"), "QiBoltIcon"))
+	if can_ult:
+		ult_vbox.add_child(g._vector_icon("bolt", 13.0, Color("fff5a0"), "QiBoltIcon"))
+	else:
+		var ult_top_row := HBoxContainer.new()
+		ult_top_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		ult_top_row.add_theme_constant_override("separation", 1)
+		ult_top_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ult_top_row.add_child(g._vector_icon("bolt", 13.0, Color("7dd3fc"), "QiBoltIcon"))
+		var ult_tag := g._label(g.t("ui.cast_ultimate"), 10, Color("9bdcf5"), HORIZONTAL_ALIGNMENT_CENTER)
+		ult_tag.name = "UltimateQiTag"
+		ult_tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ult_top_row.add_child(ult_tag)
+		ult_vbox.add_child(ult_top_row)
 	var ult_lbl := g._label(g.t("ui.cast_ultimate") if can_ult else "%d%%" % qi_val, 10, Color("fff5a0") if can_ult else Color("d8ecf2"), HORIZONTAL_ALIGNMENT_CENTER)
 	ult_lbl.name = "UltimateQiLabel"
 	ult_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1954,12 +1966,12 @@ func _add_hand(page: VBoxContainer) -> void:
 		ult_btn.tree_exited.connect(u_tw.kill)
 	status.add_child(ult_btn)
 
-	var discard_chip := _pile_chip(g.combat.state.discard.size(), g.t("ui.discard_pile"), Color("a8b2b5"), func(): show_pile_inspector("ui.pile_discard_title", g.combat.state.discard), Vector2(50.0, 46.0))
+	var discard_chip := _pile_chip(g.combat.state.discard.size(), g.t("ui.discard_pile"), Color("a8b2b5"), func(): show_pile_inspector("ui.pile_discard_title", g.combat.state.discard), Vector2(56.0, 46.0))
 	discard_chip.name = "DiscardPileChip"
 	status.add_child(discard_chip)
 
 	if g.combat.state.get("exhaust", []).size() > 0:
-		var exhaust_chip := _pile_chip(g.combat.state.exhaust.size(), g.t("ui.exhaust_pile"), Color("b578c7"), func(): show_pile_inspector("ui.pile_exhaust_title", g.combat.state.exhaust))
+		var exhaust_chip := _pile_chip(g.combat.state.exhaust.size(), g.t("ui.exhaust_pile"), Color("b578c7"), func(): show_pile_inspector("ui.pile_exhaust_title", g.combat.state.exhaust), Vector2(50.0, 46.0))
 		exhaust_chip.name = "ExhaustPileChip"
 		status.add_child(exhaust_chip)
 
@@ -1993,6 +2005,11 @@ func _add_hand(page: VBoxContainer) -> void:
 
 	pass_btn = g._button(g.t("ui.pass_turn"), on_pass_click, Color("1c2a30"), Vector2(44, 44))
 	pass_btn.name = "PassTurnBtn"
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		var p_st := g._button_style(Color("1c2a30"), 8, Color.TRANSPARENT, st)
+		p_st.content_margin_left = 5
+		p_st.content_margin_right = 5
+		pass_btn.add_theme_stylebox_override(st, p_st)
 	var total_enemy_incoming: int = g.combat.total_incoming_damage() if g.combat else 0
 	var player_shield: int = int(g.combat.state.player.shield) if (g.combat and g.combat.state and g.combat.state.player) else 0
 	var player_hp: int = int(g.combat.state.player.health) if (g.combat and g.combat.state and g.combat.state.player) else 1
@@ -2003,6 +2020,7 @@ func _add_hand(page: VBoxContainer) -> void:
 		var pass_style := g._panel(Color("2a1414" if is_lethal else "221b14"), 8, warn_color)
 		pass_style.border_width_left = 2; pass_style.border_width_right = 2
 		pass_style.border_width_top = 2; pass_style.border_width_bottom = 2
+		pass_style.content_margin_left = 5; pass_style.content_margin_right = 5
 		pass_btn.add_theme_stylebox_override("normal", pass_style)
 		pass_btn.tooltip_text = g.t("ui.end_turn_lethal") if is_lethal else g.tf("ui.end_turn_leak", leak_dmg)
 
@@ -2023,6 +2041,8 @@ func _add_hand(page: VBoxContainer) -> void:
 		pass_btn.add_child(leak_badge)
 	elif g.combat != null and g.combat.state != null and int(g.combat.state.energy) == 0:
 		var ready_style := g._button_style(Color("223b32"), 8, Color("68d391"), "normal")
+		ready_style.content_margin_left = 5
+		ready_style.content_margin_right = 5
 		pass_btn.add_theme_stylebox_override("normal", ready_style)
 		var p_tw := pass_btn.create_tween().set_loops()
 		p_tw.tween_property(pass_btn, "modulate", Color(1.15, 1.15, 1.05, 1.0), 0.75).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -2031,12 +2051,37 @@ func _add_hand(page: VBoxContainer) -> void:
 	status.add_child(pass_btn)
 
 	if g.combat and g.combat.can_undo():
-		var undo_btn := g._button(g.t("ui.combat_undo"), func():
+		var undo_btn := g._button("", func():
 			if g.combat and g.combat.undo_last_card():
 				g._toast(g.t("ui.combat_undo_toast"), g.GOLD)
 				show_battle()
 		, Color("2d2218"), Vector2(44, 44))
 		undo_btn.name = "CombatUndoBtn"
+		undo_btn.tooltip_text = g.t("ui.combat_undo")
+		for st in ["normal", "hover", "pressed", "disabled"]:
+			var un_st := g._button_style(Color("2d2218"), 8, Color.TRANSPARENT, st)
+			un_st.content_margin_left = 3
+			un_st.content_margin_right = 3
+			un_st.content_margin_top = 2
+			un_st.content_margin_bottom = 2
+			undo_btn.add_theme_stylebox_override(st, un_st)
+		var undo_center := CenterContainer.new()
+		undo_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		undo_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var undo_vbox := VBoxContainer.new()
+		undo_vbox.alignment = BoxContainer.ALIGNMENT_CENTER
+		undo_vbox.add_theme_constant_override("separation", -2)
+		undo_vbox.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var undo_glyph := g._label("↺", 13, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+		undo_glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		undo_vbox.add_child(undo_glyph)
+		var undo_word: String = g.t("ui.combat_undo").replace("↺", "").strip_edges()
+		var undo_lbl := g._label(undo_word, 10, Color("f3e8cf"), HORIZONTAL_ALIGNMENT_CENTER)
+		undo_lbl.name = "CombatUndoLabel"
+		undo_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		undo_vbox.add_child(undo_lbl)
+		undo_center.add_child(undo_vbox)
+		undo_btn.add_child(undo_center)
 		status.add_child(undo_btn)
 
 	var hand_zone := Control.new()
@@ -2829,19 +2874,19 @@ func _has_combat_synergy(card: Dictionary, primary_enemy: Dictionary) -> bool:
 		var e_shield: int = int(primary_enemy.get("shield", 0))
 		var e_vuln: int = int(primary_enemy.get("vulnerable", 0))
 
-		if e_burn > 0 and (c_elem == "fire" or c_spec == "samadhi_burst" or c_id in ["foxfire", "wildSpark", "samadhi_fire"]):
+		if e_burn > 0 and (c_elem == "fire" or c_spec == "samadhi_burst" or c_id in ["foxfire", "wildSpark", "samadhiFire"]):
 			return true
 		if e_poison > 0 and (c_elem == "poison" or c_spec == "catalyst_poison" or c_id in ["catalyst", "venomFang", "decayWave"]):
 			return true
 		if e_vuln > 0 and _card_is_attack(card):
 			return true
-		if e_shield >= 6 and (c_spec in ["pierce", "shield_slam"] or c_id in ["stoneBreaker", "shield_slam"]):
+		if e_shield >= 6 and (c_spec in ["pierce", "shield_slam"] or c_id in ["stoneBreaker", "shieldSlam"]):
 			return true
 
 	# 3. Player status synergy (e.g. Shield Slam with high shield)
 	if g.combat != null and g.combat.state != null and g.combat.state.has("player"):
 		var p_shield: int = int(g.combat.state.player.get("shield", 0))
-		if p_shield >= 10 and (c_spec in ["shield_slam", "shield_rebound"] or c_id in ["shield_slam", "stoneRebound", "bastion_form"]):
+		if p_shield >= 10 and (c_spec in ["shield_slam", "shield_rebound"] or c_id in ["shieldSlam", "stoneRebound", "bastionForm"]):
 			return true
 
 	return false
@@ -2909,7 +2954,7 @@ func _card_view(instance: Dictionary, index: int, count: int) -> HandCard:
 	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var card_rarity: String = str(card.get("rarity", "Common"))
-	var is_capstone: bool = bool(card.get("is_capstone", false)) or card.id in ["samadhi_fire", "spirit_surge", "shield_slam", "bastion_form", "thousand_blades", "shadow_clone", "catalyst", "blood_pact"]
+	var is_capstone: bool = bool(card.get("is_capstone", false)) or SpiritContent.CAPSTONE_CARD_IDS.has(str(card.id))
 	_apply_card_foil(art, card_rarity, up_lvl > 0, is_capstone or is_foil)
 	card_clip.add_child(art)
 
@@ -3169,7 +3214,7 @@ func _card_view(instance: Dictionary, index: int, count: int) -> HandCard:
 func _animate_card_draw_in(tile: HandCard, stagger_index: int) -> void:
 	var is_cap := false
 	if tile.card_data:
-		is_cap = bool(tile.card_data.get("is_capstone", false)) or tile.card_data.id in ["samadhi_fire", "spirit_surge", "shield_slam", "bastion_form", "thousand_blades", "shadow_clone", "catalyst", "blood_pact"]
+		is_cap = bool(tile.card_data.get("is_capstone", false)) or SpiritContent.CAPSTONE_CARD_IDS.has(str(tile.card_data.id))
 	if is_cap:
 		g.play_sfx("card_draw", 0.02, 2.5)
 		g._haptic("tap")
@@ -3470,7 +3515,7 @@ func _build_pile_element_summary(pile: Array, is_draw_pile: bool = false) -> Con
 		var p_atk: int = int(round(float(atk_c) / float(counted) * 100.0))
 		var p_skl: int = int(round(float(skl_c) / float(counted) * 100.0))
 		var p_pwr: int = maxi(0, 100 - p_atk - p_skl)
-		var forecast_lbl := g._label(g.tf("ui.draw_forecast_fmt", [p_atk, p_skl, p_pwr]), 9, Color("a5f3fc"), HORIZONTAL_ALIGNMENT_CENTER)
+		var forecast_lbl := g._label(g.tf("ui.draw_forecast_fmt", [p_atk, p_skl, p_pwr]), 10, Color("a5f3fc"), HORIZONTAL_ALIGNMENT_CENTER)
 		forecast_lbl.name = "DrawPileForecastLabel"
 		root_col.add_child(forecast_lbl)
 
@@ -3487,12 +3532,28 @@ func _build_pile_element_summary(pile: Array, is_draw_pile: bool = false) -> Con
 		orc_vbox.add_theme_constant_override("separation", 2)
 		oracle_panel.add_child(orc_vbox)
 
-		orc_vbox.add_child(g._label("🔮 " + g.t("ui.deck_oracle_title"), 10, Color("38bdf8"), HORIZONTAL_ALIGNMENT_CENTER))
+		var orc_title_row := HBoxContainer.new()
+		orc_title_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		orc_title_row.add_theme_constant_override("separation", 4)
+		orc_title_row.add_child(g._vector_icon("orb", 12.0, Color("38bdf8"), "OracleOrbIcon"))
+		orc_title_row.add_child(g._label(g.t("ui.deck_oracle_title"), 10, Color("38bdf8"), HORIZONTAL_ALIGNMENT_CENTER))
+		orc_vbox.add_child(orc_title_row)
+
 		var orc_row := HBoxContainer.new()
 		orc_row.alignment = BoxContainer.ALIGNMENT_CENTER
 		orc_row.add_theme_constant_override("separation", 12)
-		orc_row.add_child(g._label("⚔️ %s: %d%%" % [g.t("ui.deck_oracle_odds_atk"), p_atk_draw], 9, Color("f87171")))
-		orc_row.add_child(g._label("🛡️ %s: %d%%" % [g.t("ui.deck_oracle_odds_def"), p_def_draw], 9, Color("60a5fa")))
+		var atk_row := HBoxContainer.new()
+		atk_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		atk_row.add_theme_constant_override("separation", 3)
+		atk_row.add_child(g._vector_icon("crossed_swords", 12.0, Color("f87171"), "OracleAtkIcon"))
+		atk_row.add_child(g._label("%s: %d%%" % [g.t("ui.deck_oracle_odds_atk"), p_atk_draw], 10, Color("f87171")))
+		orc_row.add_child(atk_row)
+		var def_row := HBoxContainer.new()
+		def_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		def_row.add_theme_constant_override("separation", 3)
+		def_row.add_child(g._vector_icon("shield", 12.0, Color("60a5fa"), "OracleDefIcon"))
+		def_row.add_child(g._label("%s: %d%%" % [g.t("ui.deck_oracle_odds_def"), p_def_draw], 10, Color("60a5fa")))
+		orc_row.add_child(def_row)
 		orc_vbox.add_child(orc_row)
 		root_col.add_child(oracle_panel)
 
@@ -3843,7 +3904,7 @@ func _spawn_ultimate_cinematic(hero_class: String, ult_name: String) -> void:
 	vbox.add_theme_constant_override("separation", 8)
 	cinem.add_child(vbox)
 
-	var title_lbl := g._label(g.t("ui.ultimate_ready") if g.lang == "en" else "✦ 绝技觉醒 ✦", 20, Color("facc15"), HORIZONTAL_ALIGNMENT_CENTER)
+	var title_lbl := g._label(g.t("ui.ultimate_cinematic_banner"), 20, Color("facc15"), HORIZONTAL_ALIGNMENT_CENTER)
 	vbox.add_child(title_lbl)
 	var ult_lbl := g._label(ult_name, 32, Color("fff1b8"), HORIZONTAL_ALIGNMENT_CENTER)
 	vbox.add_child(ult_lbl)
@@ -3851,7 +3912,7 @@ func _spawn_ultimate_cinematic(hero_class: String, ult_name: String) -> void:
 	g.overlay.add_child(cinem)
 	_shake_screen(12.0, 0.4)
 	_camera_punch(1.04, 0.25)
-	_spawn_radial_shockwave(Vector2(640, 360), Color("facc15"))
+	_spawn_radial_shockwave(Vector2(g.MAP_WIDTH * 0.5, 422.0), Color("facc15"))
 	g.play_sfx("boss_phase2")
 	g._haptic("heavy")
 
@@ -4453,15 +4514,25 @@ func _animate_player_shield_gain(amount: int) -> void:
 
 	g._haptic("impact")
 
-	# Floating shield text popup: "+X 🛡"
-	var popup := g._label("+%d 🛡" % amount, 36, Color("9fd8ff"), HORIZONTAL_ALIGNMENT_CENTER)
+	# Floating shield popup: vector GameIcon("shield") + "+X"
+	var popup := HBoxContainer.new()
+	popup.name = "ShieldGainPopup"
+	popup.alignment = BoxContainer.ALIGNMENT_CENTER
+	popup.add_theme_constant_override("separation", 4)
+	popup.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	popup.position = target_pos - Vector2(60, 40)
 	popup.size = Vector2(120, 40)
 	popup.z_index = 380
 	popup.scale = Vector2(0.4, 0.4)
 	popup.pivot_offset = Vector2(60, 20)
-	popup.add_theme_color_override("font_outline_color", Color(0.04, 0.08, 0.18, 0.95))
-	popup.add_theme_constant_override("outline_size", 6)
+	var shield_icon := g._vector_icon("shield", 24.0, Color("9fd8ff"), "ShieldGainIcon")
+	shield_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	popup.add_child(shield_icon)
+	var popup_lbl := g._label("+%d" % amount, 32, Color("9fd8ff"), HORIZONTAL_ALIGNMENT_CENTER)
+	popup_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	popup_lbl.add_theme_color_override("font_outline_color", Color(0.04, 0.08, 0.18, 0.95))
+	popup_lbl.add_theme_constant_override("outline_size", 6)
+	popup.add_child(popup_lbl)
 	g.overlay.add_child(popup)
 	var pop_punch := popup.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	pop_punch.tween_property(popup, "scale", Vector2(1.30, 1.30), g._battle_delay(0.16))

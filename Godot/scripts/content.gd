@@ -5,6 +5,11 @@ var raw: Dictionary
 var cards: Array
 var encounters: Array[Dictionary] = []
 
+const CAPSTONE_CARD_IDS: Array[String] = [
+	"samadhiFire", "spiritSurge", "shieldSlam", "bastionForm",
+	"thousandBlades", "shadowClone", "catalyst", "bloodPact"
+]
+
 const CHAPTER_NAMES_ZH = [
 	"雾林", "烬河三角洲", "雷鸣群峰", "岩甲城塞", "荆棘荒野", "万灵潮汐", "翠玉圣域", "幻雾长原", "怒焰火山", "万象熔炉",
 	"沉沦废墟", "暗涌深渊", "亡灵回廊", "血月峡谷", "蚀骨沼泽", "寂静墓园", "裂魂断崖", "幽冥深渊", "噬影荒原", "深渊之王座",
@@ -1884,7 +1889,7 @@ const LETHAL_PUZZLES: Array[Dictionary] = [
 		"desc_en": "Convert towering stone shields into a crushing strike for instant victory!",
 		"energy": 3,
 		"player_hp": 40,
-		"deck": ["ward", "bastion_form", "shield_slam"],
+		"deck": ["ward", "bastionForm", "shieldSlam"],
 		"enemy": {"name": "崩山巨猿", "name_en": "Mountain Ape", "health": 20, "shield": 0, "damage": 30, "art": "m_s005.png"}
 	}
 ]
@@ -1932,7 +1937,7 @@ const FATE_ENCOUNTERS: Array[Dictionary] = [
 		"desc_zh": "荒古剑冢万剑齐鸣。你愿以神魂精血为引，叩问通灵神剑，还是退避三舍？",
 		"desc_en": "Thousands of blades hum in the ancient tomb. Will you offer soul blood to claim an ancient blade?",
 		"choices": [
-			{"id": "claim_blade", "text_zh": "以血祭剑 (-10 生命，得核心金卡)", "text_en": "Sacrifice Blood (-10 HP, Gain Gold Card)", "hp_cost": 10, "reward_card": "thousand_blades"},
+			{"id": "claim_blade", "text_zh": "以血祭剑 (-10 生命，得核心金卡)", "text_en": "Sacrifice Blood (-10 HP, Gain Gold Card)", "hp_cost": 10, "reward_card": "thousandBlades"},
 			{"id": "leave", "text_zh": "躬身退去 (无事发生)", "text_en": "Depart Peacefully (Nothing happens)"}
 		]
 	},
@@ -2056,7 +2061,7 @@ func phantom_arena_encounter(unlocked: int, seed_idx: int = 0) -> Dictionary:
 
 const RANDOM_STORY_EVENTS: Array[Dictionary] = [
 	{
-		"id": "ancient_sanctum", "icon": "⛩️", "color": "ffd700",
+		"id": "ancient_sanctum", "icon": "⛩️", "icon_kind": "crown", "color": "ffd700",
 		"title_zh": "古修遗府", "title_en": "Ancient Sanctum",
 		"desc_zh": "你在绝壁间发现了一座上古大能的遗留洞府，石门半掩，古老的符光在昏暗中流转。案几上摆放着灵光闪烁的法宝残片，石榻旁则有一炉温热的洗髓灵泉。",
 		"desc_en": "You stumble upon an ancient immortal's hidden dwelling. Glimmering relic fragments rest on a stone altar beside a steaming cleansing spring.",
@@ -2067,7 +2072,7 @@ const RANDOM_STORY_EVENTS: Array[Dictionary] = [
 		]
 	},
 	{
-		"id": "mystic_spring", "icon": "🍵", "color": "78e9ff",
+		"id": "mystic_spring", "icon": "🍵", "icon_kind": "drop", "color": "78e9ff",
 		"title_zh": "迷雾泉眼", "title_en": "Mystic Spring",
 		"desc_zh": "林深雾浓处，一湾泛着幽蓝光晕的泉眼静静流淌。微风拂过，水面荡起净化心灵的涟漪，似乎能涤除体内沉淀的浊气与执念。",
 		"desc_en": "Deep in the misty woods lies an azure spring. Its ripples carry pure spiritual essence capable of cleansing corruption.",
@@ -2078,7 +2083,7 @@ const RANDOM_STORY_EVENTS: Array[Dictionary] = [
 		]
 	},
 	{
-		"id": "sword_graveyard", "icon": "⚔️", "color": "ff7373",
+		"id": "sword_graveyard", "icon": "⚔️", "icon_kind": "crossed_swords", "color": "ff7373",
 		"title_zh": "万剑古冢", "title_en": "Sword Graveyard",
 		"desc_zh": "残阳如血，千百柄锈蚀斑斑的古剑斜插在荒丘之上。其中一柄青锋虽断，却依然发出摄人心魄的龙吟之声，狂暴的煞气环绕其侧。",
 		"desc_en": "Countless rusted blades pierce this barren mound. A broken blade among them still hums with lethal intent and lingering wrath.",
@@ -2089,7 +2094,7 @@ const RANDOM_STORY_EVENTS: Array[Dictionary] = [
 		]
 	},
 	{
-		"id": "wishing_well", "icon": "🏺", "color": "ffe08a",
+		"id": "wishing_well", "icon": "🏺", "icon_kind": "coin_stack", "color": "ffe08a",
 		"title_zh": "祈愿古井", "title_en": "Wishing Well",
 		"desc_zh": "一口爬满青苔的古井横在荒野路旁，井底深不见底，偶尔闪过幽绿的金光。路旁的残碑记载：诚心投金者，井神必有所酬。",
 		"desc_en": "An ancient moss-covered well sits along the road. Ancient runes suggest that sincere offerings are rewarded.",
@@ -2100,7 +2105,7 @@ const RANDOM_STORY_EVENTS: Array[Dictionary] = [
 		]
 	},
 	{
-		"id": "cursed_altar", "icon": "🩸", "color": "ff5252",
+		"id": "cursed_altar", "icon": "🩸", "icon_kind": "skull", "color": "ff5252",
 		"title_zh": "祭血邪坛", "title_en": "Blood Altar",
 		"desc_zh": "幽暗的密林深处耸立着一座以黑曜石雕凿的祭坛，其上刻满了噬血符文。空气中弥漫着淡淡的血腥气，低沉的呢喃声在脑海中回荡。",
 		"desc_en": "An ominous obsidian altar pulses in the shadows. Dark whispers promise immense power in exchange for life essence.",
@@ -2111,7 +2116,7 @@ const RANDOM_STORY_EVENTS: Array[Dictionary] = [
 		]
 	},
 	{
-		"id": "alchemy_furnace", "icon": "♨️", "color": "ff9868",
+		"id": "alchemy_furnace", "icon": "♨️", "icon_kind": "campfire", "color": "ff9868",
 		"title_zh": "残破丹炉", "title_en": "Ancient Crucible",
 		"desc_zh": "一座丈高的青铜丹炉倾覆在废墟中，炉膛内余烬未熄，阵阵奇异的药香扑鼻而来。炉壁上似乎还残留着未成型的极品丹药。",
 		"desc_en": "A bronze alchemy furnace rests among ruins. Embers still flicker within, radiating a warm, restorative scent.",
@@ -2122,7 +2127,7 @@ const RANDOM_STORY_EVENTS: Array[Dictionary] = [
 		]
 	},
 	{
-		"id": "fox_spirit_shrine", "icon": "🦊", "color": "ffb765",
+		"id": "fox_spirit_shrine", "icon": "🦊", "icon_kind": "flame", "color": "ffb765",
 		"title_zh": "灵狐古祠", "title_en": "Fox Spirit Shrine",
 		"desc_zh": "一座供奉九尾灵狐神祇的木制小祠，祠前供桌洁净，红烛摇曳。神龛中隐隐传来狐仙的温和呼唤，似乎在注视着同族的求道者。",
 		"desc_en": "A delicate wooden shrine dedicated to the celestial nine-tailed fox. Warm candles flicker before a serene effigy.",
@@ -2133,7 +2138,7 @@ const RANDOM_STORY_EVENTS: Array[Dictionary] = [
 		]
 	},
 	{
-		"id": "shadow_gambler", "icon": "🎲", "color": "b9a2ff",
+		"id": "shadow_gambler", "icon": "🎲", "icon_kind": "sigil", "color": "b9a2ff",
 		"title_zh": "幽冥赌坊", "title_en": "Ghost Casino",
 		"desc_zh": "黑雾中浮现出一张发光的石桌，一位头戴斗笠的幽冥客正在百无聊赖地抛掷着骨骰。他抬起头，露出一抹诡异的笑容：'道友，要来赌一把命数么？'",
 		"desc_en": "A shadowy figure sits by a luminous stone table, tossing bone dice. 'Care to test your destiny, traveler?'",
@@ -2144,18 +2149,18 @@ const RANDOM_STORY_EVENTS: Array[Dictionary] = [
 		]
 	},
 	{
-		"id": "spirit_tree", "icon": "🌳", "color": "8ff5cf",
+		"id": "spirit_tree", "icon": "🌳", "icon_kind": "leaf", "color": "8ff5cf",
 		"title_zh": "通天神木", "title_en": "Spirit Arbor",
 		"desc_zh": "一棵遮天蔽日的参天古树傲立在天地之间，每一片碧绿的树叶都在吞吐着纯净的日月精华。树枝上结着数颗青翠欲滴的灵果。",
 		"desc_en": "A colossal arbor pierces the clouds. Every emerald leaf breathes cosmic vitality, bearing luminescent spiritual fruits.",
 		"choices": [
-			{"label_zh": "采摘灵果（恢复全部已损生命的 50%）", "label_en": "Eat Fruit (Heal 25 HP)", "type": "heal", "heal_amount": 25},
+			{"label_zh": "采摘灵果（恢复 25 点生命）", "label_en": "Eat Fruit (Heal 25 HP)", "type": "heal", "heal_amount": 25},
 			{"label_zh": "折取神枝（从牌组移除 1 张卡牌）", "label_en": "Break Branch (Purge 1 Card)", "type": "purge"},
 			{"label_zh": "席地悟道（获得 40 金币）", "label_en": "Meditate (Gain 40 Gold)", "type": "gold", "gold_amount": 40}
 		]
 	},
 	{
-		"id": "meteor_crater", "icon": "☄️", "color": "c9a6ff",
+		"id": "meteor_crater", "icon": "☄️", "icon_kind": "star", "color": "c9a6ff",
 		"title_zh": "陨星天坑", "title_en": "Meteor Crater",
 		"desc_zh": "地面裂开巨大的焦黑巨坑，天坑中央沉睡着一颗散发着冰冷星辉的天外陨铁，周围环绕着扭曲空间的狂乱引力波。",
 		"desc_en": "A smoldering crater cradles fallen celestial meteoric iron, distorting gravity and humming with cosmic power.",
@@ -2166,7 +2171,7 @@ const RANDOM_STORY_EVENTS: Array[Dictionary] = [
 		]
 	},
 	{
-		"id": "lost_traveler", "icon": "🧳", "color": "fff59d",
+		"id": "lost_traveler", "icon": "🧳", "icon_kind": "coin_stack", "color": "fff59d",
 		"title_zh": "迷途行商", "title_en": "Lost Peddler",
 		"desc_zh": "一名背着巨大行囊的游方行商正对着残缺的地图愁眉苦脸。见到你走来，他如释重负：'多谢仙长！若能为小人指明出山路径，必有重谢！'",
 		"desc_en": "A peddler with an enormous pack sighs over a ruined map. 'Noble traveler, guide me through this labyrinth!'",
@@ -2177,7 +2182,7 @@ const RANDOM_STORY_EVENTS: Array[Dictionary] = [
 		]
 	},
 	{
-		"id": "phantom_duel", "icon": "🪞", "color": "e1bee7",
+		"id": "phantom_duel", "icon": "🪞", "icon_kind": "eye", "color": "e1bee7",
 		"title_zh": "心魔古镜", "title_en": "Mirror of Shadows",
 		"desc_zh": "半空中悬浮着一面水银凝固般的平光宝镜，镜中映出的倒影不仅没有你的面容，反而狞笑着拔出利刃，向你的神识刺来！",
 		"desc_en": "A mercurial mirror floats in midair. Your reflection grins sinisterly and strikes at your conscious mind.",
@@ -2188,7 +2193,7 @@ const RANDOM_STORY_EVENTS: Array[Dictionary] = [
 		]
 	},
 	{
-		"id": "monk_meditation", "icon": "🧘", "color": "d4a373",
+		"id": "monk_meditation", "icon": "🧘", "icon_kind": "orb", "color": "d4a373",
 		"title_zh": "禅林僧庐", "title_en": "Zen Hermitage",
 		"desc_zh": "山崖松柏间隐约露出一座枯木草堂，一缕檀香徐徐升起。一位老僧端坐蒲团，闭目合十：'施主风尘仆仆，何不歇息片刻？'",
 		"desc_en": "A quiet thatched cottage nestled in pine trees. An elderly monk offers serene shelter from the arduous path.",
@@ -2199,7 +2204,7 @@ const RANDOM_STORY_EVENTS: Array[Dictionary] = [
 		]
 	},
 	{
-		"id": "beast_carcass", "icon": "🦴", "color": "aed581",
+		"id": "beast_carcass", "icon": "🦴", "icon_kind": "boulder", "color": "aed581",
 		"title_zh": "远古巨兽遗骸", "title_en": "Beast Carcass",
 		"desc_zh": "山谷中横陈着一具长达数十丈的上古蛮兽骸骨，骨节晶莹剔透，胸腔内似乎还封存着未曾散尽的狂暴兽核。",
 		"desc_en": "The petrified skeleton of a primordial titan lies in the valley. A crystalline core still hums inside its ribs.",
@@ -2210,7 +2215,7 @@ const RANDOM_STORY_EVENTS: Array[Dictionary] = [
 		]
 	},
 	{
-		"id": "abandoned_mine", "icon": "⛏️", "color": "ffd54f",
+		"id": "abandoned_mine", "icon": "⛏️", "icon_kind": "boulder", "color": "ffd54f",
 		"title_zh": "废弃灵矿", "title_en": "Abandoned Mine",
 		"desc_zh": "深邃的灵矿坑道入口散落着数辆生锈的矿车，岩壁深处依稀闪烁着未开采完的灵石光泽，但隐约传来妖兽的低吼。",
 		"desc_en": "An overgrown spirit mine opening. Uncut gemstone veins glint deep in the shafts alongside distant beast growls.",
@@ -2221,7 +2226,7 @@ const RANDOM_STORY_EVENTS: Array[Dictionary] = [
 		]
 	},
 	{
-		"id": "celestial_chess", "icon": "♟️", "color": "90a4ae",
+		"id": "celestial_chess", "icon": "♟️", "icon_kind": "sigil", "color": "90a4ae",
 		"title_zh": "残局仙弈", "title_en": "Celestial Chess",
 		"desc_zh": "青石棋盘上黑白棋子布列玄奥，天元之位空悬。棋局散发出古老悠远的推演法则，仿佛在等待一位有缘人落子破局。",
 		"desc_en": "A celestial Weiqi board carved from mountain granite. The unresolved game radiates deep cosmic harmony.",
@@ -2232,7 +2237,7 @@ const RANDOM_STORY_EVENTS: Array[Dictionary] = [
 		]
 	},
 	{
-		"id": "poison_swamp", "icon": "🍄", "color": "9b59b6",
+		"id": "poison_swamp", "icon": "🍄", "icon_kind": "mist", "color": "9b59b6",
 		"title_zh": "幽腐毒沼", "title_en": "Putrid Mire",
 		"desc_zh": "泥沼中咕嘟冒泡，散发着甜腻而危险的腐臭。几株极其罕见的七彩毒灵芝在烂木上静静绽放，价值连城却剧毒无比。",
 		"desc_en": "Bubbling violet bogs emit sweet, perilous vapors. Rare rainbow death-mushrooms blossom atop decaying roots.",
@@ -2243,7 +2248,7 @@ const RANDOM_STORY_EVENTS: Array[Dictionary] = [
 		]
 	},
 	{
-		"id": "reincarnation_well", "icon": "🌀", "color": "80cbc4",
+		"id": "reincarnation_well", "icon": "🌀", "icon_kind": "orb", "color": "80cbc4",
 		"title_zh": "轮回残碑", "title_en": "Pillar of Rebirth",
 		"desc_zh": "断裂的黑玉石碑孤零零矗立在阴阳交界处。碑文记载着上古轮回法门，抚摸石碑能让你窥见几世前斩断宿命的因果。",
 		"desc_en": "A fractured black jade stele rests on the threshold of life and death, whispering ancient laws of karmic rebirth.",
@@ -2254,7 +2259,7 @@ const RANDOM_STORY_EVENTS: Array[Dictionary] = [
 		]
 	},
 	{
-		"id": "ruined_library", "icon": "📖", "color": "ffcc80",
+		"id": "ruined_library", "icon": "📖", "icon_kind": "scroll", "color": "ffcc80",
 		"title_zh": "倾塌藏经阁", "title_en": "Ruined Archive",
 		"desc_zh": "昔日仙门的藏经重地如今已大半沉入地脉，金丝玉简散落一地。翻阅这些残卷，或许能寻得失传已久的秘术真传。",
 		"desc_en": "A half-sunken repository of ancient doctrines. Golden bamboo scrolls litter the dust, holding forgotten arts.",
@@ -2265,7 +2270,7 @@ const RANDOM_STORY_EVENTS: Array[Dictionary] = [
 		]
 	},
 	{
-		"id": "celestial_merchant", "icon": "💎", "color": "ff4081",
+		"id": "celestial_merchant", "icon": "💎", "icon_kind": "pendant", "color": "ff4081",
 		"title_zh": "太虚幻商", "title_en": "Void Smuggler",
 		"desc_zh": "一扇虚空裂隙悄然在面前展开，一名浑身裹在星屑斗篷下的商人探出身来：'来自异界的道友，我这里有凡间难得一见的奇珍异宝……'",
 		"desc_en": "A rift opens in reality. A smuggler cloaked in starlight emerges, offering wonders beyond mundane realms.",
@@ -2276,29 +2281,29 @@ const RANDOM_STORY_EVENTS: Array[Dictionary] = [
 		]
 	},
 	{
-		"id": "black_market", "icon": "⚖️", "color": "e0a96d",
+		"id": "black_market", "icon": "⚖️", "icon_kind": "coin_stack", "color": "e0a96d",
 		"title_zh": "黑市秘境典当行", "title_en": "Black Market Pawn",
 		"desc_zh": "幽暗隐蔽的地下石坊中挂着一面斑驳的青铜当字幌子。帷幕后的掌柜压低嗓音：'法宝、精血、寿元……只要押上等价之物，包道友满意。'",
 		"desc_en": "In a veiled subterranean enclave, a weathered brass pawnbroker scales gleam in candlelight: 'Relics, lifeblood, essence... all tradeable at true market value.'",
 		"choices": [
 			{"label_zh": "典当法宝（出让 1 件法宝，换取 80 金币）", "label_en": "Pawn Relic (Sacrifice 1 Relic for 80 Gold)", "type": "pawn_relic", "gold_amount": 80},
-			{"label_zh": "太古血契（献祭 15 生命上限，获得 1 张稀有卡牌）", "label_en": "Blood Pact (-15 Max HP, Gain Rare Card)", "type": "blood_pact", "hp_cost": 15},
+			{"label_zh": "太古血契（献祭 15 生命，获得 1 张稀有卡牌）", "label_en": "Blood Pact (-15 HP, Gain Rare Card)", "type": "blood_pact", "hp_cost": 15},
 			{"label_zh": "明哲保身离去", "label_en": "Decline & Leave", "type": "leave"}
 		]
 	},
 	{
-		"id": "immortal_laojun", "icon": "🔥", "color": "f59e0b",
+		"id": "immortal_laojun", "icon": "🔥", "icon_kind": "campfire", "color": "f59e0b",
 		"title_zh": "太上老君兜率残炉", "title_en": "Laojun's Crucible",
 		"desc_zh": "云雾缭绕的山崖中矗立着半座八卦紫金残炉，三昧神火仍自虚空中隐隐吞吐。炉畔刻有仙界篆文：'百炼归元，脱胎换骨。'",
 		"desc_en": "A remnant of the mythical Eight-Trigrams Crucible rests in the mist, flickering with eternal celestial flame.",
 		"choices": [
 			{"label_zh": "炼丹淬道（花费 40 金币，强化牌组中 2 张卡牌）", "label_en": "Crucible Smelt (40 Gold: Upgrade 2 Cards)", "type": "upgrade_two", "gold_cost": 40},
-			{"label_zh": "吞服九转仙丹（恢复 30 生命并获得 10 护盾）", "label_en": "Consume Elixir (+30 HP, +10 Shield)", "type": "laojun_heal", "heal_amount": 30},
+			{"label_zh": "吞服九转仙丹（恢复 30 点生命）", "label_en": "Consume Elixir (+30 HP)", "type": "laojun_heal", "heal_amount": 30},
 			{"label_zh": "躬身敬拜离去", "label_en": "Brave Departure", "type": "leave"}
 		]
 	},
 	{
-		"id": "immortal_mengpo", "icon": "🍵", "color": "a855f7",
+		"id": "immortal_mengpo", "icon": "🍵", "icon_kind": "drop", "color": "a855f7",
 		"title_zh": "忘川孟婆石亭", "title_en": "Meng Po's Pavilion",
 		"desc_zh": "黄泉彼岸花开处，一位老妪在石亭中轻摇陶勺：'来往皆为修道客，前尘何必苦执着。饮下此汤，杂念俱消。'",
 		"desc_en": "Beside crimson equinox flowers, an elder stirs her caldron: 'Drink to forget worldly sorrow and sever mortal shackles.'",
@@ -2309,7 +2314,7 @@ const RANDOM_STORY_EVENTS: Array[Dictionary] = [
 		]
 	},
 	{
-		"id": "immortal_wukong", "icon": "🐒", "color": "ef4444",
+		"id": "immortal_wukong", "icon": "🐒", "icon_kind": "staff", "color": "ef4444",
 		"title_zh": "大圣齐天遗迹石台", "title_en": "Monkey King's Stone Dais",
 		"desc_zh": "五行崩摧之处，赫然屹立着一尊斜插大地的铁棒虚影。石台金光灿烂，隐隐回荡着破九天、碎凌霄的桀骜战意。",
 		"desc_en": "A towering phantom of a gold-banded staff pierces the sky, resonating with untamed celestial defiance.",
@@ -2426,6 +2431,7 @@ func ghost_arena_encounter(ghost_name: String, ghost_char_id: String, category: 
 	enc.name = ghost_name
 	enc.name_en = ghost_name
 	enc.art = ghost_char_id
+	enc["is_ghost"] = true
 	return enc
 
 # Every leaderboard category encodes score differently (see the _submit_*_record() call sites
@@ -4013,9 +4019,9 @@ const UI_TEXT = {
 	"ui.samsara_enter_btn": {"zh-Hans":"开启轮回 · 逆天改命", "en":"Enter Samsara"},
 	"ui.samsara_modal_title": {"zh-Hans":"六道轮回 · 涅槃重生", "en":"Samsara Rebirth Ceremony"},
 	"ui.samsara_modal_lore": {"zh-Hans":"散尽凡躯凡尘路，九死一生踏仙途。\n轮回将重置主线关卡进度，但你收集的所有卡牌、装备、金币灵玉与流派修为将永驻道基！", "en":"Shed the mortal coil to ascend higher into the immortal path.\nReincarnation restarts campaign stages, while preserving all your cards, equipment, currencies, masteries, and memories!"},
-	"ui.samsara_modal_kept": {"zh-Hans":"✅ 永久保留: 全卡组收藏、强化、装备符文、金币灵玉、流派熟练度与图鉴成就", "en":"✅ Preserved: All cards, upgrades, equipment, runes, currencies, masteries, and achievements"},
-	"ui.samsara_modal_reset": {"zh-Hans":"🔄 重新开始: 关卡进度重置为第1章第1关，刷新奇遇与推图奖励", "en":"🔄 Reset: Campaign progress resets to Chapter 1, Stage 1 to earn new rewards"},
-	"ui.samsara_modal_gain": {"zh-Hans":"🌟 获得加护: 轮回等级提升，解锁永久战斗属性加成与更高难度挑战！", "en":"🌟 Gained: Reincarnation tier rises, granting permanent combat boosts & higher difficulty"},
+	"ui.samsara_modal_kept": {"zh-Hans":"✦ 永久保留: 全卡组收藏、强化、装备符文、金币灵玉、流派熟练度与图鉴成就", "en":"✦ Preserved: All cards, upgrades, equipment, runes, currencies, masteries, and achievements"},
+	"ui.samsara_modal_reset": {"zh-Hans":"↻ 重新开始: 关卡进度重置为第1章第1关，刷新奇遇与推图奖励", "en":"↻ Reset: Campaign progress resets to Chapter 1, Stage 1 to earn new rewards"},
+	"ui.samsara_modal_gain": {"zh-Hans":"★ 获得加护: 轮回等级提升，解锁永久战斗属性加成与更高难度挑战！", "en":"★ Gained: Reincarnation tier rises, granting permanent combat boosts & higher difficulty"},
 	"ui.samsara_confirm_btn": {"zh-Hans":"确认轮回 · 散功再修", "en":"Confirm Reincarnation"},
 	"ui.samsara_toast_success": {"zh-Hans":"轮回成功！褪去凡胎，道行晋升为: %s", "en":"Reincarnation complete! Ascended to: %s"},
 	"ui.camp_tier_a6_name": {"zh-Hans":"A6 · 万劫归一", "en":"A6 · Cataclysm"},
@@ -4050,7 +4056,7 @@ const UI_TEXT = {
 	"ui.inscribe_title": {"zh-Hans":"灵纹洗练", "en":"Inscription Affixes"},
 	"ui.inscribe_btn": {"zh-Hans":"洗练灵纹", "en":"Roll Inscriptions"},
 	"ui.inscribe_cost_fmt": {"zh-Hans":"洗练消耗: %d 金币 + %d 灵尘", "en":"Roll Cost: %d Gold + %d Dust"},
-	"ui.inscribe_slot_locked": {"zh-Hans":"🔒 升至【%s】解锁此灵纹槽", "en":"🔒 Reach [%s] to unlock slot"},
+	"ui.inscribe_slot_locked": {"zh-Hans":"◈ 升至【%s】解锁此灵纹槽", "en":"◈ Reach [%s] to unlock slot"},
 	"ui.inscribe_empty": {"zh-Hans":"尚未洗练灵纹，点击下方洗练！", "en":"No inscriptions yet. Tap below to roll!"},
 	"ui.inscribe_toast_success": {"zh-Hans":"洗练完成！已为装备淬炼出新灵纹！", "en":"Inscriptions rolled successfully!"},
 	"ui.inscribe_no_slots": {"zh-Hans":"当前品阶暂无可用灵纹槽，请先升阶！", "en":"No affix slots unlocked. Ascend tier first!"},
@@ -4267,39 +4273,39 @@ const UI_TEXT = {
 	"ui.combat_boss_enraged_float": {"zh-Hans":"⚠️ 狂暴 MAX!", "en":"⚠️ ENRAGED MAX!"},
 	"ui.combat_boss_enraged_toast": {"zh-Hans":"首领陷入狂暴状态！攻击力大幅提升！", "en":"Boss is Enraged! Attack power surged!"},
 	"ui.combat_boss_calmed": {"zh-Hans":"怒气平息", "en":"Rage Calmed"},
-	"ui.combat_dual_vaporize": {"zh-Hans":"💨 蒸腾 +%d", "en":"💨 Vaporize +%d"},
-	"ui.combat_dual_magma": {"zh-Hans":"🌋 崩岳 +%d", "en":"🌋 Magma +%d"},
-	"ui.combat_dual_thunder_earth": {"zh-Hans":"⚡ 碎岳夺甲 -%d", "en":"⚡ Sunder Armor -%d"},
-	"ui.combat_familiar_assist": {"zh-Hans":"🐾 灵宠庇护 +%d", "en":"🐾 Familiar Guard +%d"},
-	"ui.combat_leyline_surge": {"zh-Hans":"🌀 地脉灵涌 +%d 灵气", "en":"🌀 Leyline Surge +%d Qi"},
+	"ui.combat_dual_vaporize": {"zh-Hans":"◈ 蒸腾 +%d", "en":"◈ Vaporize +%d"},
+	"ui.combat_dual_magma": {"zh-Hans":"❖ 崩岳 +%d", "en":"❖ Magma +%d"},
+	"ui.combat_dual_thunder_earth": {"zh-Hans":"✦ 碎岳夺甲 -%d", "en":"✦ Sunder Armor -%d"},
+	"ui.combat_familiar_assist": {"zh-Hans":"✦ 灵宠庇护 +%d", "en":"✦ Familiar Guard +%d"},
+	"ui.combat_leyline_surge": {"zh-Hans":"◈ 地脉灵涌 +%d 灵气", "en":"◈ Leyline Surge +%d Qi"},
 	"ui.combat_cycle_default": {"zh-Hans":"☯ 五行相生", "en":"☯ Elemental Cycle"},
 	"ui.combat_cycle_wood_fire": {"zh-Hans":"☯ 木生火 · 炽烈爆燃", "en":"☯ Wood→Fire · Blaze"},
 	"ui.combat_cycle_fire_earth": {"zh-Hans":"☯ 火生土 · 熔岩凝甲", "en":"☯ Fire→Earth · Molten Armor"},
 	"ui.combat_cycle_earth_metal": {"zh-Hans":"☯ 土生金 · 金石破障", "en":"☯ Earth→Metal · Shatter"},
 	"ui.combat_cycle_metal_water": {"zh-Hans":"☯ 金生水 · 甘霖反哺", "en":"☯ Metal→Water · Refresh"},
 	"ui.combat_cycle_water_wood": {"zh-Hans":"☯ 水生木 · 万物滋荣", "en":"☯ Water→Wood · Flourish"},
-	"ui.combat_great_wheel_float": {"zh-Hans":"⚡【大五行造化圆满】-%d!⚡", "en":"⚡ [GREAT CYCLE] -%d! ⚡"},
-	"ui.combat_great_wheel_toast": {"zh-Hans":"⚡ 天地共鸣！大五行造化圆满降临！", "en":"⚡ Cosmic Resonance! Great Elemental Wheel triggered!"},
+	"ui.combat_great_wheel_float": {"zh-Hans":"✦【大五行造化圆满】-%d! ✦", "en":"✦ [GREAT CYCLE] -%d! ✦"},
+	"ui.combat_great_wheel_toast": {"zh-Hans":"✦ 天地共鸣！大五行造化圆满降临！", "en":"✦ Cosmic Resonance! Great Elemental Wheel triggered!"},
 	"ui.combat_boon_default": {"zh-Hans":"✦ 仙命觉醒 ✦", "en":"✦ Destiny Boon ✦"},
-	"ui.combat_boon_roots": {"zh-Hans":"🌱 天灵根 · 灵气回流 +1", "en":"🌱 Heavenly Roots · +1 Energy"},
-	"ui.combat_boon_thunder": {"zh-Hans":"⚡ 雷霆化身 · 天雷轰顶 -%d", "en":"⚡ Thunder Avatar · Strike -%d"},
-	"ui.combat_boon_pure_mind": {"zh-Hans":"💧 清心无妄 · 涤尘回春 +%d", "en":"💧 Pure Mind · Heal +%d"},
-	"ui.combat_boon_phoenix": {"zh-Hans":"🔥 涅槃真火 · 死境重生 +%d!", "en":"🔥 Phoenix Rebirth · Revive +%d!"},
-	"ui.combat_arch_proc_wind": {"zh-Hans":"🌪️ 疾风连击 +1 能量", "en":"🌪️ Tempest +1 Energy"},
+	"ui.combat_boon_roots": {"zh-Hans":"◈ 天灵根 · 灵气回流 +1", "en":"◈ Heavenly Roots · +1 Energy"},
+	"ui.combat_boon_thunder": {"zh-Hans":"✦ 雷霆化身 · 天雷轰顶 -%d", "en":"✦ Thunder Avatar · Strike -%d"},
+	"ui.combat_boon_pure_mind": {"zh-Hans":"◈ 清心无妄 · 涤尘回春 +%d", "en":"◈ Pure Mind · Heal +%d"},
+	"ui.combat_boon_phoenix": {"zh-Hans":"★ 涅槃真火 · 死境重生 +%d!", "en":"★ Phoenix Rebirth · Revive +%d!"},
+	"ui.combat_arch_proc_wind": {"zh-Hans":"◈ 疾风连击 +1 能量", "en":"◈ Tempest +1 Energy"},
 	"ui.combat_arch_proc_stone": {"zh-Hans":"❖ 金刚磐石 +3 护盾", "en":"❖ Bastion +3 Shield"},
-	"ui.combat_arch_proc_fire": {"zh-Hans":"🔥 烈火焚身 +1 灼烧", "en":"🔥 Inferno +1 Burn"},
-	"ui.combat_dmg_lethal_fmt": {"zh-Hans":"☠ −%d 诛", "en":"☠ −%d SLAY"},
-	"ui.combat_dmg_pierce_fmt": {"zh-Hans":"🗡 −%d 破", "en":"🗡 −%d PIERCE"},
-	"ui.combat_shatter_toast": {"zh-Hans":"❄ 寒霜碎裂 −%d", "en":"❄ Frost Shatter −%d"},
-	"ui.combat_dodge_toast": {"zh-Hans":"⚡ 闪避 (DODGE)!", "en":"⚡ DODGE!"},
+	"ui.combat_arch_proc_fire": {"zh-Hans":"✦ 烈火焚身 +1 灼烧", "en":"✦ Inferno +1 Burn"},
+	"ui.combat_dmg_lethal_fmt": {"zh-Hans":"★ −%d 诛", "en":"★ −%d SLAY"},
+	"ui.combat_dmg_pierce_fmt": {"zh-Hans":"◈ −%d 破", "en":"◈ −%d PIERCE"},
+	"ui.combat_shatter_toast": {"zh-Hans":"◈ 寒霜碎裂 −%d", "en":"◈ Frost Shatter −%d"},
+	"ui.combat_dodge_toast": {"zh-Hans":"✦ 闪避 (DODGE)!", "en":"✦ DODGE!"},
 	"ui.combat_mirror_negated_toast": {"zh-Hans":"✦ 镜盾抵消 (NEGATED) ✦", "en":"✦ Mirror Shield NEGATED ✦"},
-	"ui.combat_undying_toast": {"zh-Hans":"☠ 不灭复生 (UNDYING)!", "en":"☠ UNDYING Revival!"},
-	"ui.combat_mark_toast": {"zh-Hans":"🎯 猎人印记 −%d", "en":"🎯 Hunter's Mark −%d"},
-	"ui.combat_counterspell_toast": {"zh-Hans":"⚡ 咒法反制: 灼烧 +%d", "en":"⚡ Counterspell: Burn +%d"},
-	"ui.combat_absorb_burn_toast": {"zh-Hans":"🔥 灼烧汲取: 护盾 +%d", "en":"🔥 Absorb Burn: Shield +%d"},
-	"ui.combat_enrage_toast": {"zh-Hans":"💢 激怒: 攻击 +%d", "en":"💢 Enrage: ATK +%d"},
-	"ui.combat_soul_tide_toast": {"zh-Hans":"🌀 魂潮侵蚀: 诅咒入魂", "en":"🌀 Soul Tide: Curse added"},
-	"ui.combat_mirror_built_toast": {"zh-Hans":"🛡 镜盾构筑完成", "en":"🛡 Mirror Shield Ready"},
+	"ui.combat_undying_toast": {"zh-Hans":"★ 不灭复生 (UNDYING)!", "en":"★ UNDYING Revival!"},
+	"ui.combat_mark_toast": {"zh-Hans":"◈ 猎人印记 −%d", "en":"◈ Hunter's Mark −%d"},
+	"ui.combat_counterspell_toast": {"zh-Hans":"✦ 咒法反制: 灼烧 +%d", "en":"✦ Counterspell: Burn +%d"},
+	"ui.combat_absorb_burn_toast": {"zh-Hans":"✦ 灼烧汲取: 护盾 +%d", "en":"✦ Absorb Burn: Shield +%d"},
+	"ui.combat_enrage_toast": {"zh-Hans":"❖ 激怒: 攻击 +%d", "en":"❖ Enrage: ATK +%d"},
+	"ui.combat_soul_tide_toast": {"zh-Hans":"◈ 魂潮侵蚀: 诅咒入魂", "en":"◈ Soul Tide: Curse added"},
+	"ui.combat_mirror_built_toast": {"zh-Hans":"❖ 镜盾构筑完成", "en":"❖ Mirror Shield Ready"},
 	"ui.victory_scroll_sub": {"zh-Hans":"太上清微 · 降魔伏妖录", "en":"Celestial Record · Vanquished Foes"},
 	"ui.victory_scroll_stage_fmt": {"zh-Hans":"关卡 %d", "en":"Stage %d"},
 	"ui.victory_scroll_foe_fmt": {"zh-Hans":"✦ 降伏妖魔: %s", "en":"✦ Vanquished: %s"},
@@ -4312,15 +4318,15 @@ const UI_TEXT = {
 	"ui.victory_scroll_copy_btn": {"zh-Hans":"复制战绩密卷", "en":"Copy Battle Scroll"},
 	"ui.victory_scroll_share_fmt": {"zh-Hans":"【灵缚·降妖画卷】\n关卡: %s\n回合: %d | 伤害: %d | 抵御: %d\n本命神牌: %s\n印戳: 诛邪降魔印", "en":"[Spiritbound · Victory Scroll]\nStage: %s\nTurns: %d | DMG: %d | Blocked: %d\nMVP Card: %s"},
 	"ui.victory_card_share_fmt": {"zh-Hans":"【Spiritbound 灵界之契】道印战报\n称号：%s\n首领战：%s\n战绩：%d回合 | 输出%d | 护盾%d\nMVP神牌：%s", "en":"[Spiritbound] Battle Seal\nTitle: %s\nEncounter: %s\nStats: %d Turns | %d DMG | %d Shield\nMVP Card: %s"},
-	"ui.chronicle_stat_dmg": {"zh-Hans":"⚔️ 总伤害: %d", "en":"⚔️ Total Damage: %d"},
-	"ui.chronicle_stat_blk": {"zh-Hans":"🛡️ 护盾抵御: %d", "en":"🛡️ Shield Blocked: %d"},
-	"ui.chronicle_stat_cards": {"zh-Hans":"🎴 出牌总数: %d", "en":"🎴 Cards Played: %d"},
-	"ui.chronicle_stat_mvp": {"zh-Hans":"👑 核心斩敌单卡: %s (%d 伤害)", "en":"👑 MVP Card: %s (%d DMG)"},
-	"ui.chronicle_stat_turns": {"zh-Hans":"📈 各回合输出推演: %s", "en":"📈 Damage per Turn: %s"},
+	"ui.chronicle_stat_dmg": {"zh-Hans":"总伤害: %d", "en":"Total Damage: %d"},
+	"ui.chronicle_stat_blk": {"zh-Hans":"护盾抵御: %d", "en":"Shield Blocked: %d"},
+	"ui.chronicle_stat_cards": {"zh-Hans":"出牌总数: %d", "en":"Cards Played: %d"},
+	"ui.chronicle_stat_mvp": {"zh-Hans":"核心斩敌单卡: %s (%d 伤害)", "en":"MVP Card: %s (%d DMG)"},
+	"ui.chronicle_stat_turns": {"zh-Hans":"各回合输出推演: %s", "en":"Damage per Turn: %s"},
 	"ui.chapter_jump_title": {"zh-Hans":"行历画卷 · 快速跳转", "en":"Chronicle · Quick Jump"},
 	"ui.chapter_jump_sub": {"zh-Hans":"点击已解锁章节，快速穿梭画卷", "en":"Tap an unlocked chapter to travel"},
 	"ui.chapter_jump_item_fmt": {"zh-Hans":"第 %d 章 · %s%s", "en":"Ch. %d · %s%s"},
-	"ui.familiar_fox_label": {"zh-Hans":"🦊 灵狐", "en":"🦊 Spirit Fox"},
+	"ui.familiar_fox_label": {"zh-Hans":"✦ 灵狐", "en":"✦ Spirit Fox"},
 	"ui.familiar_affinity_fmt": {"zh-Hans":"契合: %d/100", "en":"Bond: %d/100"},
 	"ui.familiar_max_stage": {"zh-Hans":"★ 极境成道 ★", "en":"★ Ascended ★"},
 	"ui.familiar_breakthrough_toast": {"zh-Hans":"✦ 灵狐突破！升至【%s】！", "en":"✦ Spirit Fox ascended to [%s]!"},
@@ -4360,6 +4366,7 @@ const UI_TEXT = {
 	"ui.elem_pill_stone": {"zh-Hans":"岩 %d", "en":"Stone %d"},
 	"ui.elem_pill_poison": {"zh-Hans":"毒 %d", "en":"Poison %d"},
 	"ui.elem_pill_void": {"zh-Hans":"虚 %d", "en":"Void %d"},
+	"ui.elem_pill_spirit": {"zh-Hans":"灵 %d", "en":"Spirit %d"},
 	"ui.stance_fire": {"zh-Hans":"纯阳烈火流", "en":"Pure Flame Stance"},
 	"ui.stance_frost": {"zh-Hans":"玄阴霜魄流", "en":"Frost Soul Stance"},
 	"ui.stance_thunder": {"zh-Hans":"疾风迅雷流", "en":"Tempest Flash Stance"},
@@ -4473,6 +4480,24 @@ const UI_TEXT = {
 	"element.wood": {"zh-Hans":"木", "en":"WOOD"},
 	"element.earth": {"zh-Hans":"土", "en":"EARTH"},
 	"element.celestial": {"zh-Hans":"天", "en":"CELESTIAL"},
+	"ui.event_gold_gained_toast": {"zh-Hans":"+%d 金币！", "en":"+%d Gold!"},
+	"ui.event_damage_for_gold_toast": {"zh-Hans":"获得 %d 金币，损失 %d 生命", "en":"+%d Gold, -%d HP"},
+	"ui.event_relic_gained_toast": {"zh-Hans":"获得遗物：%s", "en":"Gained Relic: %s"},
+	"ui.event_gamble_win_toast": {"zh-Hans":"赌圣降临！赢得 %d 金币！", "en":"Jackpot! Won %d Gold!"},
+	"ui.event_gamble_lose_toast": {"zh-Hans":"手气不佳，输掉了赌注！", "en":"Unlucky, lost the gamble!"},
+	"ui.event_no_relic_pawn_toast": {"zh-Hans":"身上暂无法宝可供典当！", "en":"No relics to pawn!"},
+	"ui.event_pawn_relic_toast": {"zh-Hans":"典当法宝，换得 %d 金币！", "en":"Pawned relic for %d Gold!"},
+	"ui.event_blood_pact_toast": {"zh-Hans":"太古血契达成！获得稀有卡牌：%s", "en":"Blood Pact struck! Gained Rare: %s"},
+	"ui.event_laojun_heal_toast": {"zh-Hans":"吞服九转仙丹！恢复 %d 生命！", "en":"Consumed Elixir! Healed %d HP!"},
+	"ui.event_dust_gained_toast": {"zh-Hans":"获得 %d 灵尘！", "en":"Gained %d Spirit Dust!"},
+	"ui.event_capstone_toast": {"zh-Hans":"领悟天阶大圣神技：%s！", "en":"Attuned Capstone Spell: %s!"},
+	"ui.event_peaches_toast": {"zh-Hans":"食仙桃，得造化！+%d 生命，+%d 金币！", "en":"Celestial Peaches! +%d HP, +%d Gold!"},
+	"ui.event_purge_for_gold_toast": {"zh-Hans":"售出秘宝，获得 %d 金币！", "en":"Sold card for %d Gold!"},
+	"ui.rest_healed_toast": {"zh-Hans":"打坐调息：生命回复 %d 点！", "en":"Rested: Restored %d HP!"},
+	"ui.ultimate_cinematic_banner": {"zh-Hans":"✦ 绝技觉醒 ✦", "en":"✦ ULTIMATE AWAKENED ✦"},
+	"ui.recap_mvp_impact_fmt": {"zh-Hans":"✦ MVP: %s (+%d 战效) ✦", "en":"✦ MVP: %s (+%d Impact) ✦"},
+	"ui.recap_mvp_count_fmt": {"zh-Hans":"✦ MVP: %s ×%d ✦", "en":"✦ MVP: %s ×%d ✦"},
+	"ui.season_1_name": {"zh-Hans":"灵火初醒", "en":"Ember Awakening"},
 	"kind.short.Attack": {"zh-Hans":"攻", "en":"ATK"},
 	"kind.short.Skill": {"zh-Hans":"技", "en":"SKL"},
 	"kind.short.Power": {"zh-Hans":"能", "en":"PWR"},
@@ -4624,17 +4649,52 @@ const HERO_ULTIMATES = {
 		"shield": 0,
 		"color": "e11d48"
 	},
-	"ironclad_sentinel": {
-		"id": "ult_ironclad_sentinel",
+	"stone_sentinel": {
+		"id": "ult_stone_sentinel",
 		"name_zh": "万钧神盾击",
 		"name_en": "Titan Slam",
-		"desc_zh": "坚如磐石，立即获得 25 点重甲护盾，并对目标造成当前总护盾值 200% 的灭顶重击。",
-		"desc_en": "Gain 25 Bastion Shield, then slam target for 200% of your total current Shield value.",
+		"desc_zh": "坚如磐石，立即获得 25 点重甲护盾，并对目标造成当前总护盾值 200% 的穿透重击。",
+		"desc_en": "Gain 25 Bastion Shield, then slam target for 200% of your total current Shield as piercing damage.",
 		"damage_shield_mult": 2.0,
 		"shield": 25,
 		"burn": 0,
 		"stun": 0,
 		"color": "f59e0b"
+	},
+	"ironclad_sentinel": {
+		"id": "ult_stone_sentinel",
+		"name_zh": "万钧神盾击",
+		"name_en": "Titan Slam",
+		"desc_zh": "坚如磐石，立即获得 25 点重甲护盾，并对目标造成当前总护盾值 200% 的穿透重击。",
+		"desc_en": "Gain 25 Bastion Shield, then slam target for 200% of your total current Shield as piercing damage.",
+		"damage_shield_mult": 2.0,
+		"shield": 25,
+		"burn": 0,
+		"stun": 0,
+		"color": "f59e0b"
+	},
+	"shadow_stalker": {
+		"id": "ult_shadow_stalker",
+		"name_zh": "影杀千刃斩",
+		"name_en": "Eclipse Execution",
+		"desc_zh": "隐入幽影瞬间破防，施加 2 层易伤并对目标造成 32 点穿透斩击，同时抽取 2 张手牌。",
+		"desc_en": "Inflict 2 Vulnerable on target, deal 32 piercing damage, and draw 2 cards.",
+		"damage": 32,
+		"vulnerable": 2,
+		"draw": 2,
+		"shield": 0,
+		"color": "a855f7"
+	},
+	"miasma_witch": {
+		"id": "ult_miasma_witch",
+		"name_zh": "万蛊噬魂阵",
+		"name_en": "Blight Cataclysm",
+		"desc_zh": "引动万蛊剧毒，为全体敌方施加 6 层中毒，并立即引爆各自全部中毒层数的 200% 穿透毒伤。",
+		"desc_en": "Apply 6 Poison to all enemies, then immediately detonate all Poison stacks for 200% piercing damage.",
+		"poison": 6,
+		"poison_detonate_mult": 2.0,
+		"shield": 0,
+		"color": "22c55e"
 	}
 }
 
@@ -4756,7 +4816,7 @@ static func get_daily_challenge_info(date_str: String = "") -> Dictionary:
 		var dt := Time.get_date_dict_from_system(true)
 		date_str = "%04d-%02d-%02d" % [int(dt.get("year", 2026)), int(dt.get("month", 1)), int(dt.get("day", 1))]
 	var seed_hash: int = hash(date_str)
-	var heroes := ["fox_spirit", "ironclad_sentinel"]
+	var heroes := ["fox_spirit", "stone_sentinel", "shadow_stalker", "miasma_witch"]
 	var hero: String = heroes[abs(seed_hash) % heroes.size()]
 	var weathers := ["solar", "frost", "thunder", "leyline"]
 	var weather: String = weathers[abs(seed_hash / 7) % weathers.size()]
