@@ -63,10 +63,22 @@ Deno.serve(async (req) => {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 
-  // Belt-and-braces: make sure the user's own rows are gone even if the client's DELETE call
-  // failed or was skipped. Safe to run twice.
-  await admin.from("player_saves").delete().eq("user_id", userId);
-  await admin.from("leaderboards").delete().eq("user_id", userId);
+  // Belt-and-braces: clean all 4 user-linked tables even if the client's DELETE calls failed
+  // or were skipped. Individual table errors are logged as warnings (e.g. if an optional table
+  // is not yet provisioned in a staging DB) rather than aborting auth.admin.deleteUser(userId),
+  // keeping deletion idempotent and fail-safe for Apple Guideline 5.1.1(v).
+  const { error: savesErr } = await admin.from("player_saves").delete().eq("user_id", userId);
+  if (savesErr) console.warn("delete-account: player_saves cleanup warning:", savesErr.message);
+
+  const { error: lbErr } = await admin.from("leaderboards").delete().eq("user_id", userId);
+  if (lbErr) console.warn("delete-account: leaderboards cleanup warning:", lbErr.message);
+
+  const { error: entErr } = await admin.from("entitlements").delete().eq("user_id", userId);
+  if (entErr) console.warn("delete-account: entitlements cleanup warning:", entErr.message);
+
+  // De-identify analytics/crash rows while preserving aggregate telemetry.
+  const { error: evErr } = await admin.from("client_events").update({ user_id: null }).eq("user_id", userId);
+  if (evErr) console.warn("delete-account: client_events de-identification warning:", evErr.message);
 
   // The step that actually requires elevation.
   const { error: delErr } = await admin.auth.admin.deleteUser(userId);

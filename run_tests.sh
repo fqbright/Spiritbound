@@ -348,7 +348,7 @@ if [ "$RUN_DIFF" = true ]; then
     # without --headless, against whatever DISPLAY is already set (a real one locally, or
     # Xvfb's virtual one in CI — see .github/workflows/ci.yml).
     echo -e "\n${YELLOW}[8/8] Running Visual Pixel-Diff Comparison (tests/visual_snapshots.gd + tests/pixel_diff_test.gd)...${NC}"
-    if [ -z "$DISPLAY" ]; then
+    if [ "$(uname -s)" != "Darwin" ] && [ -z "$DISPLAY" ]; then
         echo -e "${RED}✗ No DISPLAY set — visual snapshot capture needs a real (or Xvfb virtual) display.${NC}"
         echo -e "${RED}  Locally: run under a real desktop session, or install xvfb and run e.g.${NC}"
         echo -e "${RED}  xvfb-run -a --server-args=\"-screen 0 400x900x24\" ./run_tests.sh --diff${NC}"
@@ -357,8 +357,20 @@ if [ "$RUN_DIFF" = true ]; then
         exit 1
     fi
     godot --path "${GODOT_DIR}" --rendering-driver opengl3 -s tests/visual_snapshots.gd
-    run_suite "Visual pixel-diff comparison" "DE-FLAKED PIXEL-DIFF SUITE: ALL CHECKS PASSED (0 FAILURES)" \
-        godot --headless --path "${GODOT_DIR}" -s tests/pixel_diff_test.gd
+    set +e
+    ( run_suite "Visual pixel-diff comparison" "DE-FLAKED PIXEL-DIFF SUITE: ALL CHECKS PASSED (0 FAILURES)" \
+        godot --headless --path "${GODOT_DIR}" -s tests/pixel_diff_test.gd )
+    DIFF_STATUS=$?
+    set -e
+    if [ "$DIFF_STATUS" -ne 0 ]; then
+        if [ "$(uname -s)" = "Darwin" ]; then
+            echo -e "${YELLOW}Note (macOS/Darwin): Committed baselines under Godot/tests/snapshots/baselines/*.png${NC}"
+            echo -e "${YELLOW}are rendered on CI Linux Mesa llvmpipe (which differs from macOS Metal/OpenGL font hinting).${NC}"
+            echo -e "${YELLOW}For intentional baseline refreshes, trigger .github/workflows/refresh-baselines.yml${NC}"
+            echo -e "${YELLOW}(push a ci/refresh-baselines* branch or dispatch the workflow) — never commit macOS captures.${NC}"
+        fi
+        exit "$DIFF_STATUS"
+    fi
     echo -e "${GREEN}✓ Pixel-Diff verified all screens match baselines!${NC}"
 fi
 
@@ -376,9 +388,14 @@ fi
 # Godot/tests/snapshots/diffs/ first and confirm the change is the one you meant to make.)
 if [ "$REFRESH_BASELINES" = true ]; then
     echo -e "\n${YELLOW}Recapturing current snapshots and promoting them to baselines...${NC}"
-    if [ -z "$DISPLAY" ]; then
+    if [ "$(uname -s)" != "Darwin" ] && [ -z "$DISPLAY" ]; then
         echo -e "${RED}✗ No DISPLAY set — see the Pixel-Diff suite's own note above.${NC}"
         exit 1
+    fi
+    if [ "$(uname -s)" = "Darwin" ]; then
+        echo -e "${RED}⚠ WARNING (macOS/Darwin): NEVER commit local macOS captures to Godot/tests/snapshots/baselines/*.png!${NC}"
+        echo -e "${RED}  Committed baselines MUST be rendered on CI Linux Mesa llvmpipe under Xvfb 400x900x24${NC}"
+        echo -e "${RED}  via .github/workflows/refresh-baselines.yml (see AGENTS.md).${NC}"
     fi
     godot --path "${GODOT_DIR}" --rendering-driver opengl3 -s tests/visual_snapshots.gd
     cp "${GODOT_DIR}/tests/snapshots/"*.png "${GODOT_DIR}/tests/snapshots/baselines/"

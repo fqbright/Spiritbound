@@ -275,8 +275,12 @@ func test_retreat_confirmation_modal_and_progressive_unlocks():
 	assert_not_null(auto_btn, "AutoBattleToggle exists")
 	assert_not_null(leave_btn, "LeaveBattleBtn exists")
 
-	assert_true(speed_btn.text.begins_with("🔒"), "SpeedToggle shows locked at stage 0")
-	assert_true(auto_btn.text.begins_with("🔒"), "AutoBattleToggle shows locked at stage 0")
+	assert_true(bool(speed_btn.get_meta("locked", false)), "SpeedToggle shows locked at stage 0")
+	assert_not_null(speed_btn.find_child("LockIcon", true, false), "SpeedToggle renders vector LockIcon at stage 0")
+	assert_false("🔒" in speed_btn.text, "SpeedToggle has no raw lock emoji at stage 0")
+	assert_true(bool(auto_btn.get_meta("locked", false)), "AutoBattleToggle shows locked at stage 0")
+	assert_not_null(auto_btn.find_child("LockIcon", true, false), "AutoBattleToggle renders vector LockIcon at stage 0")
+	assert_false("🔒" in auto_btn.text, "AutoBattleToggle has no raw lock emoji at stage 0")
 
 	# Tapping leave button opens confirmation modal without immediately exiting
 	leave_btn.pressed.emit()
@@ -308,8 +312,12 @@ func test_retreat_confirmation_modal_and_progressive_unlocks():
 	game.begin_battle(4)
 	speed_btn = game.root.find_child("SpeedToggle", true, false) as Button
 	auto_btn = game.root.find_child("AutoBattleToggle", true, false) as Button
-	assert_true(speed_btn.text.begins_with("🔒"), "Speed locked in Chapter 1")
-	assert_true(auto_btn.text.begins_with("🔒"), "Auto locked in Chapter 1")
+	assert_true(bool(speed_btn.get_meta("locked", false)), "Speed locked in Chapter 1")
+	assert_not_null(speed_btn.find_child("LockIcon", true, false), "Speed LockIcon present in Chapter 1")
+	assert_false("🔒" in speed_btn.text, "Speed has no raw lock emoji in Chapter 1")
+	assert_true(bool(auto_btn.get_meta("locked", false)), "Auto locked in Chapter 1")
+	assert_not_null(auto_btn.find_child("LockIcon", true, false), "Auto LockIcon present in Chapter 1")
+	assert_false("🔒" in auto_btn.text, "Auto has no raw lock emoji in Chapter 1")
 
 	# Chapter 2 (unlocked >= 5): Speed 2x unlocked, auto still locked
 	game.profile.unlocked = 5
@@ -317,8 +325,12 @@ func test_retreat_confirmation_modal_and_progressive_unlocks():
 	game.begin_battle(5)
 	speed_btn = game.root.find_child("SpeedToggle", true, false) as Button
 	auto_btn = game.root.find_child("AutoBattleToggle", true, false) as Button
-	assert_false(speed_btn.text.begins_with("🔒"), "Speed unlocked at Chapter 2")
-	assert_true(auto_btn.text.begins_with("🔒"), "Auto still locked at Chapter 2")
+	assert_false(bool(speed_btn.get_meta("locked", false)), "Speed unlocked at Chapter 2")
+	assert_null(speed_btn.find_child("LockIcon", true, false), "Speed LockIcon absent at Chapter 2")
+	assert_false("🔒" in speed_btn.text, "Speed has no raw lock emoji at Chapter 2")
+	assert_true(bool(auto_btn.get_meta("locked", false)), "Auto still locked at Chapter 2")
+	assert_not_null(auto_btn.find_child("LockIcon", true, false), "Auto LockIcon present at Chapter 2")
+	assert_false("🔒" in auto_btn.text, "Auto has no raw lock emoji at Chapter 2")
 	speed_btn.pressed.emit()
 	assert_eq(game.battle_speed, 2.0, "Speed cycles to 2x in Chapter 2")
 	speed_btn.pressed.emit()
@@ -330,8 +342,12 @@ func test_retreat_confirmation_modal_and_progressive_unlocks():
 	game.begin_battle(10)
 	speed_btn = game.root.find_child("SpeedToggle", true, false) as Button
 	auto_btn = game.root.find_child("AutoBattleToggle", true, false) as Button
-	assert_false(speed_btn.text.begins_with("🔒"), "Speed unlocked at Chapter 3")
-	assert_false(auto_btn.text.begins_with("🔒"), "Auto unlocked at Chapter 3")
+	assert_false(bool(speed_btn.get_meta("locked", false)), "Speed unlocked at Chapter 3")
+	assert_null(speed_btn.find_child("LockIcon", true, false), "Speed LockIcon absent at Chapter 3")
+	assert_false("🔒" in speed_btn.text, "Speed has no raw lock emoji at Chapter 3")
+	assert_false(bool(auto_btn.get_meta("locked", false)), "Auto unlocked at Chapter 3")
+	assert_null(auto_btn.find_child("LockIcon", true, false), "Auto LockIcon absent at Chapter 3")
+	assert_false("🔒" in auto_btn.text, "Auto has no raw lock emoji at Chapter 3")
 	speed_btn.pressed.emit()
 	assert_eq(game.battle_speed, 2.0, "Speed cycles to 2x in Chapter 3")
 	speed_btn.pressed.emit()
@@ -344,7 +360,9 @@ func test_retreat_confirmation_modal_and_progressive_unlocks():
 	game.battle_speed = 1.0
 	game.begin_battle(15)
 	speed_btn = game.root.find_child("SpeedToggle", true, false) as Button
-	assert_false(speed_btn.text.begins_with("🔒"), "Speed unlocked at Chapter 4")
+	assert_false(bool(speed_btn.get_meta("locked", false)), "Speed unlocked at Chapter 4")
+	assert_null(speed_btn.find_child("LockIcon", true, false), "Speed LockIcon absent at Chapter 4")
+	assert_false("🔒" in speed_btn.text, "Speed has no raw lock emoji at Chapter 4")
 	assert_eq(game.get_max_allowed_speed(), 4.0, "Max allowed speed is 4x at Chapter 4")
 
 	game.free()

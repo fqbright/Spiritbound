@@ -42,6 +42,7 @@ func _draw() -> void:
 		"scroll": _draw_scroll_body(s)
 		"quest": _draw_quest_body(s)
 		"profile": _draw_profile_body(s)
+		"lock": _draw_lock_body(s)
 		_: _draw_sword_body(s)
 	if not flourish.is_empty(): _draw_mark(flourish, s, Vector2(s, s) / 2.0, s * 0.34)
 
@@ -286,6 +287,25 @@ func _draw_profile_body(s: float) -> void:
 		c + Vector2(0.28, 0.34) * s,
 	])
 	draw_colored_polygon(torso, icon_color)
+
+# Crisp vector padlock silhouette: semicircular shackle + solid body + keyhole cutout
+func _draw_lock_body(s: float) -> void:
+	var c := Vector2(s, s) / 2.0
+	var shackle_pts := PackedVector2Array()
+	var shackle_r: float = s * 0.21
+	var shackle_cy: float = c.y - s * 0.12
+	shackle_pts.append(Vector2(c.x - shackle_r, c.y - s * 0.01))
+	for i in 13:
+		var t: float = float(i) / 12.0
+		var a: float = lerp(PI, 0.0, t)
+		shackle_pts.append(Vector2(c.x + cos(a) * shackle_r, shackle_cy - sin(a) * shackle_r))
+	shackle_pts.append(Vector2(c.x + shackle_r, c.y - s * 0.01))
+	draw_polyline(shackle_pts, icon_color, maxf(1.2, s * 0.11), true)
+	var body_rect := Rect2(c + Vector2(-0.32, -0.02) * s, Vector2(0.64, 0.44) * s)
+	draw_rect(body_rect, icon_color)
+	var keyhole := Color(0.05, 0.09, 0.11, 0.92)
+	draw_circle(c + Vector2(0.0, 0.15) * s, maxf(1.0, s * 0.075), keyhole)
+	draw_rect(Rect2(c + Vector2(-0.035, 0.18) * s, Vector2(0.07, 0.14) * s), keyhole)
 
 # ---- flourishes / marks, drawn as a small overlay centred at `center` with radius `r` ----
 func _draw_mark(mark: String, s: float, center: Vector2, r: float) -> void:

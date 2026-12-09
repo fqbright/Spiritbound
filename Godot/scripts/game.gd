@@ -128,17 +128,7 @@ var _sfx_pool_index: int = 0
 var _sfx_cache: Dictionary = {}
 const SFX_POOL_SIZE := 8
 static func _load_game_font() -> Font:
-	var en_font: FontFile = load("res://assets/fonts/Cinzel-SemiBold.ttf")
-	var cjk_font: FontFile = load("res://assets/fonts/LXGWWenKai-Medium.ttf")
-	if en_font and cjk_font:
-		var arr: Array[Font] = [cjk_font]
-		en_font.fallbacks = arr
-		return en_font
-	elif cjk_font:
-		return cjk_font
-	elif en_font:
-		return en_font
-	return null
+	return SpiritContent.load_game_font()
 
 var font_cjk: Font = _load_game_font()
 
@@ -729,9 +719,10 @@ func _cycle_speed(max_allowed_speed: float = 0.0) -> void:
 			_toast(t("ui.speed_hint_ch3"), MUTED)
 		elif max_allowed_speed < 4.0:
 			_toast(t("ui.speed_hint_ch4"), MUTED)
-	var speed_label: String = "⚡4x" if battle_speed >= 4.0 else ((str(int(battle_speed)) if battle_speed == float(int(battle_speed)) else str(battle_speed)) + "x")
+	var speed_label: String = "✦4x" if battle_speed >= 4.0 else ((str(int(battle_speed)) if battle_speed == float(int(battle_speed)) else str(battle_speed)) + "x")
 	var speed_btn: Button = root.find_child("SpeedToggle", true, false) as Button if root != null and is_instance_valid(root) else null
 	if speed_btn != null and is_instance_valid(speed_btn):
+		_clear_locked_button_content(speed_btn)
 		speed_btn.text = speed_label
 		var speed_color: Color = JADE
 		if battle_speed >= 4.0: speed_color = Color("a855f7")
@@ -1033,7 +1024,7 @@ func show_title_screen() -> void:
 	bot_row.add_theme_constant_override("separation", 8)
 	bot_row.alignment = BoxContainer.ALIGNMENT_CENTER
 
-	var lang_btn := _button("中 / EN", func():
+	var lang_btn := _button(t("ui.lang_toggle"), func():
 		lang = "en" if lang == "zh-Hans" else "zh-Hans"
 		profile.language = lang
 		SpiritSave.write(profile)
@@ -1759,6 +1750,12 @@ func _exit_tree() -> void:
 	_stop_and_clear_audio()
 
 func _build_sfx() -> void:
+	for old_player in _sfx_pool:
+		if old_player != null and is_instance_valid(old_player):
+			old_player.stop()
+			if old_player.get_parent() != null:
+				old_player.get_parent().remove_child(old_player)
+			old_player.free()
 	_sfx_pool.clear()
 	for i in range(SFX_POOL_SIZE):
 		var player := AudioStreamPlayer.new()
@@ -2207,6 +2204,77 @@ func _named_icon(res_path: String, px := 16) -> TextureRect:
 	tex.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return tex
+
+func _lock_icon(px: float = 12.0, col: Color = MUTED) -> GameIcon:
+	var icon := GameIcon.new()
+	icon.name = "LockIcon"
+	icon.kind = "lock"
+	icon.icon_color = col
+	icon.custom_minimum_size = Vector2(px, px)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return icon
+
+func _locked_label_row(text: String, font_size: int = 10, text_color: Color = MUTED, icon_color: Color = Color.TRANSPARENT, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_LEFT, wrap: bool = false) -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if align == HORIZONTAL_ALIGNMENT_CENTER:
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+	elif align == HORIZONTAL_ALIGNMENT_RIGHT:
+		row.alignment = BoxContainer.ALIGNMENT_END
+	else:
+		row.alignment = BoxContainer.ALIGNMENT_BEGIN
+	var ic_col: Color = text_color if icon_color == Color.TRANSPARENT else icon_color
+	row.add_child(_lock_icon(maxf(10.0, float(font_size)), ic_col))
+	var use_wrap: bool = wrap
+	if use_wrap and align == HORIZONTAL_ALIGNMENT_CENTER and font_cjk != null:
+		var scaled_fs: int = int(round(font_size * float(profile.get("text_scale", 1.0))))
+		if font_cjk.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, scaled_fs).x <= 260.0:
+			use_wrap = false
+	var lbl := _label(text, font_size, text_color, HORIZONTAL_ALIGNMENT_LEFT if use_wrap else align, use_wrap)
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if use_wrap:
+		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(lbl)
+	return row
+
+func _clear_locked_button_content(btn: Button) -> void:
+	if btn == null or not is_instance_valid(btn):
+		return
+	var old_holder: Node = btn.get_node_or_null("LockedContentHolder")
+	if old_holder != null:
+		btn.remove_child(old_holder)
+		old_holder.free()
+	btn.set_meta("locked", false)
+
+func _apply_locked_button_content(btn: Button, text: String, font_size: int = 11, text_color: Color = MUTED, icon_px: float = 11.0, max_text_width: float = -1.0) -> void:
+	_clear_locked_button_content(btn)
+	btn.text = ""
+	btn.set_meta("locked", true)
+	var holder := CenterContainer.new()
+	holder.name = "LockedContentHolder"
+	holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 3)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(_lock_icon(icon_px, text_color))
+	var chosen_fs: int = font_size
+	var scale_f: float = float(profile.get("text_scale", 1.0))
+	if max_text_width > 0.0 and font_cjk != null:
+		while chosen_fs > 9 and font_cjk.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(round(chosen_fs * scale_f))).x > max_text_width:
+			chosen_fs -= 1
+	var lbl := _label(text, chosen_fs, text_color, HORIZONTAL_ALIGNMENT_CENTER)
+	lbl.name = "LockedContentLabel"
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(lbl)
+	holder.add_child(row)
+	btn.add_child(holder)
+	if btn.custom_minimum_size.x <= 0.0 and not (btn.size_flags_horizontal & Control.SIZE_EXPAND_FILL):
+		var measured_w: float = font_cjk.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(round(chosen_fs * scale_f))).x if font_cjk != null else float(text.length() * chosen_fs)
+		btn.custom_minimum_size.x = maxf(44.0, ceilf(icon_px + 3.0 + measured_w + 18.0))
 
 func _currency_amount(kind: String, amount: int, px := 15, color := TEXT, font_size := 11) -> HBoxContainer:
 	var row := HBoxContainer.new()
@@ -3902,7 +3970,7 @@ func play_intro_cutscene(on_done: Callable = Callable()) -> IntroCutscene:
 	cutscene.setup(lang, func():
 		if on_done.is_valid():
 			on_done.call()
-	)
+	, _safe_top(), font_cjk)
 	add_child(cutscene)
 	return cutscene
 
@@ -4190,8 +4258,14 @@ func _change_battle_speed(new_speed: float) -> void:
 	if root != null and is_instance_valid(root):
 		var speed_btn: Button = root.find_child("SpeedToggle", true, false) as Button
 		if speed_btn != null and is_instance_valid(speed_btn):
-			var speed_label: String = "⚡4x" if battle_speed >= 4.0 else ((str(int(battle_speed)) if battle_speed == float(int(battle_speed)) else str(battle_speed)) + "x")
+			_clear_locked_button_content(speed_btn)
+			var speed_label: String = "✦4x" if battle_speed >= 4.0 else ((str(int(battle_speed)) if battle_speed == float(int(battle_speed)) else str(battle_speed)) + "x")
 			speed_btn.text = speed_label
+			var speed_color: Color = JADE
+			if battle_speed >= 4.0: speed_color = Color("a855f7")
+			elif battle_speed >= 3.0: speed_color = EMBER
+			elif battle_speed >= 2.0: speed_color = GOLD
+			speed_btn.add_theme_color_override("font_color", speed_color)
 	if auto_battle_active and not resolving and combat != null and combat.state.phase == "player":
 		_battle_screen._maybe_step_auto_battle()
 	_close_settings()
@@ -4858,7 +4932,7 @@ func _show_replay_mode_prompt(_index: int) -> void:
 	nav_box.add_theme_constant_override("separation", 8)
 
 	var captured_idx: int = _index
-	var sweep_btn := _button("⚡ %s (%s)" % [t("ui.quick_sweep"), t("ui.sweep_cost")], func():
+	var sweep_btn := _button("%s (%s)" % [t("ui.quick_sweep"), t("ui.sweep_cost")], func():
 		_sweep_stage(captured_idx)
 	, EMBER, Vector2(0, 44))
 	sweep_btn.name = "PurifiedSweepBtn"
@@ -4927,9 +5001,9 @@ func _sweep_stage(stage_idx: int) -> void:
 	_haptic("heavy")
 	play_sfx("chest_open")
 	play_sfx("coin")
-	_show_sweep_result_modal(stage_idx, gold_gain, dust_gain)
+	_show_sweep_result_modal(stage_idx, gold_gain, dust_gain, 12, 35)
 
-func _show_sweep_result_modal(stage_idx: int, gold: int, dust: int) -> void:
+func _show_sweep_result_modal(stage_idx: int, gold: int, dust: int, mastery_xp: int = 12, season_xp: int = 35) -> void:
 	if overlay == null: return
 	var existing: Node = overlay.get_node_or_null("SweepResultModal")
 	if existing:
@@ -4963,13 +5037,31 @@ func _show_sweep_result_modal(stage_idx: int, gold: int, dust: int) -> void:
 
 	list.add_child(_label(tf("ui.sweep_stage_title", stage_idx + 1), 16, GOLD, HORIZONTAL_ALIGNMENT_CENTER, true))
 
-	var rew_row := HBoxContainer.new()
-	rew_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	rew_row.add_theme_constant_override("separation", 16)
-	rew_row.add_child(_label("+%d 🪙" % gold, 14, GOLD))
-	rew_row.add_child(_label("+%d 🔮" % dust, 14, Color("c084fc")))
-	rew_row.add_child(_label("+12 🌟", 14, JADE))
-	list.add_child(rew_row)
+	var cur_row := HBoxContainer.new()
+	cur_row.name = "SweepCurrencyRow"
+	cur_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	cur_row.add_theme_constant_override("separation", 16)
+	var gold_box := HBoxContainer.new()
+	gold_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	gold_box.add_theme_constant_override("separation", 4)
+	gold_box.add_child(_currency_icon("gold", 18))
+	gold_box.add_child(_label("+%d" % gold, 14, GOLD))
+	cur_row.add_child(gold_box)
+	var dust_box := HBoxContainer.new()
+	dust_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	dust_box.add_theme_constant_override("separation", 4)
+	dust_box.add_child(_currency_icon("dust", 18))
+	dust_box.add_child(_label("+%d" % dust, 14, Color("c084fc")))
+	cur_row.add_child(dust_box)
+	list.add_child(cur_row)
+
+	var xp_row := HBoxContainer.new()
+	xp_row.name = "SweepXpRow"
+	xp_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	xp_row.add_theme_constant_override("separation", 14)
+	xp_row.add_child(_label(tf("ui.sweep_mastery_xp_fmt", mastery_xp), 12, JADE))
+	xp_row.add_child(_label(tf("ui.sweep_season_xp_fmt", season_xp), 12, Color("7dd3fc")))
+	list.add_child(xp_row)
 
 	var ok_btn := _button(t("ui.confirm"), func():
 		var m_ex: Node = overlay.get_node_or_null("SweepResultModal")

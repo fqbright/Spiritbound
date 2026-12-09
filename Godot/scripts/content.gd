@@ -2784,7 +2784,7 @@ func _build_encounters() -> void:
 
 const UI_TEXT = {
 	"ui.choose_dest": {"zh-Hans":"沿灵迹选择目的地", "en":"Follow the spirit trail"},
-	"ui.lang_toggle": {"zh-Hans":"中/EN", "en":"EN/中"},
+	"ui.lang_toggle": {"zh-Hans":"中 / EN", "en":"中 / EN"},
 	"ui.deck_btn": {"zh-Hans":"牌组", "en":"Deck"},
 	"ui.equip_btn": {"zh-Hans":"装备", "en":"Gear"},
 	"ui.trial_btn": {"zh-Hans":"试炼", "en":"Trials"},
@@ -3470,7 +3470,7 @@ const UI_TEXT = {
 	"ui.deck_type_attack": {"zh-Hans":"攻击", "en":"Attack"},
 	"ui.deck_type_skill": {"zh-Hans":"技能", "en":"Skill"},
 	"ui.deck_type_power": {"zh-Hans":"能力", "en":"Power"},
-	"ui.deck_type_tactic": {"zh-Hans":"谋略", "en":"Tactic"},
+	"ui.deck_type_tactic": {"zh-Hans":"战术", "en":"Tactic"},
 	"ui.deck_type_curse": {"zh-Hans":"诅咒", "en":"Curse"},
 	"ui.win_streak_badge": {"zh-Hans":"%d 连胜！", "en":"%d-Win Streak!"},
 	"ui.win_streak_bonus": {"zh-Hans":"连胜加成", "en":"Streak Bonus"},
@@ -3695,7 +3695,17 @@ const UI_TEXT = {
 	"ui.auth_title_account_status": {"zh-Hans":"账号状态", "en":"Account Status"},
 	"ui.auth_apple_unavailable": {"zh-Hans":"Apple 登录暂不可用，请稍后重试或使用邮箱登录同步云存档。", "en":"Apple Sign-In is temporarily unavailable. Please try again later or sign in with Email to sync."},
 	"ui.auth_google_unavailable": {"zh-Hans":"Google 登录暂不可用，请稍后重试或使用邮箱登录同步云存档。", "en":"Google Sign-In is temporarily unavailable. Please try again later or sign in with Email to sync."},
-	"ui.intro_skip": {"zh-Hans":"跳过 ⏭", "en":"Skip ⏭"},
+	"ui.intro_skip": {"zh-Hans":"跳过", "en":"Skip"},
+	"ui.intro_skip_countdown_fmt": {"zh-Hans":"跳过 %ds", "en":"Skip %ds"},
+	"ui.intro_timeline_act1": {"zh-Hans":"混沌初开 · 万灵归虚", "en":"From primordial chaos, mystical essence awakens..."},
+	"ui.intro_timeline_act2": {"zh-Hans":"五行流转 · 万法争鸣", "en":"The five elemental forces surge across heaven and earth..."},
+	"ui.intro_timeline_act3": {"zh-Hans":"灵狐降世 · 宿命抉择", "en":"The Spirit Fox awakens to defy destiny..."},
+	"ui.intro_timeline_act4": {"zh-Hans":"灵契缔结 · 踏破轮回", "en":"A spirit pact is forged to break the cycle of samsara..."},
+	"ui.ink_transition_seal": {"zh-Hans":"✦  天 道 浩 瀚  ✦", "en":"✦  THE DAO ENDURES  ✦"},
+	"ui.ink_transition_heading_fmt": {"zh-Hans":"第 %d 章 · %s", "en":"Chapter %d · %s"},
+	"ui.ink_transition_default_sub": {"zh-Hans":"天道浩瀚 · 踏破虚空", "en":"Vast is the Dao · Pierce the Void"},
+	"ui.sweep_mastery_xp_fmt": {"zh-Hans":"专精经验 +%d", "en":"Mastery +%d XP"},
+	"ui.sweep_season_xp_fmt": {"zh-Hans":"赛季经验 +%d", "en":"Season +%d XP"},
 	"ui.intro_act1": {"zh-Hans":"混沌初开 · 万灵归虚", "en":"From primordial chaos, spirits arose..."},
 	"ui.intro_act2": {"zh-Hans":"远古封印 · 灵潮涌动", "en":"Ancient seals shatter, mystical tides surge..."},
 	"ui.intro_act3": {"zh-Hans":"灵狐降世 · 宿命抉择", "en":"The Spirit Fox awakens to defy destiny..."},
@@ -4443,6 +4453,25 @@ const UI_TEXT = {
 	"element.short.earth": {"zh-Hans":"土", "en":"ERT"},
 	"element.short.celestial": {"zh-Hans":"天", "en":"CEL"}
 }
+
+static func load_game_font() -> Font:
+	var en_font: FontFile = load("res://assets/fonts/Cinzel-SemiBold.ttf")
+	var cjk_font: FontFile = load("res://assets/fonts/LXGWWenKai-Medium.ttf")
+	if en_font and cjk_font:
+		var arr: Array[Font] = [cjk_font]
+		en_font.fallbacks = arr
+		return en_font
+	elif cjk_font:
+		return cjk_font
+	elif en_font:
+		return en_font
+	return null
+
+static func ui_text(key: String, lang_code: String = "zh-Hans") -> String:
+	var entry: Dictionary = UI_TEXT.get(key, {})
+	if entry.is_empty():
+		return key
+	return str(entry.get(lang_code, entry.get("en", key)))
 
 func ui(key: String, language := "zh-Hans") -> String:
 	var entry: Dictionary = UI_TEXT.get(key, {})

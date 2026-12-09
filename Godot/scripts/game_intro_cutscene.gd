@@ -15,10 +15,23 @@ var _skip_btn: Button
 var _fader: ColorRect
 var _audio_player: AudioStreamPlayer
 var _lang := "zh-Hans"
+var _safe_top_px: int = -1
+var _font: Font = null
 
-func setup(lang_code: String = "zh-Hans", on_done: Callable = Callable()) -> void:
+func setup(lang_code: String = "zh-Hans", on_done: Callable = Callable(), safe_top_px: int = -1, font: Font = null) -> void:
 	_lang = lang_code
 	_callback = on_done
+	_safe_top_px = safe_top_px
+	_font = font
+
+func _resolve_safe_top() -> int:
+	if _safe_top_px >= 0:
+		return _safe_top_px
+	var safe := DisplayServer.get_display_safe_area()
+	var win_h := DisplayServer.window_get_size().y
+	if win_h > 0 and safe.position.y > 0:
+		return int(round(float(safe.position.y) * 844.0 / float(win_h)))
+	return 46
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -55,39 +68,46 @@ func _ready() -> void:
 	if _video_player.stream != null:
 		_video_player.play()
 
+	var display_font: Font = _font if _font != null else SpiritContent.load_game_font()
+
 	# 3. Cinematic Subtitle Narrative Caption (Bottom Center)
 	_act_label = Label.new()
 	_act_label.name = "IntroActLabel"
 	_act_label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	_act_label.offset_bottom = -130
-	_act_label.offset_top = -190
+	_act_label.offset_left = 24
+	_act_label.offset_right = -24
+	_act_label.offset_bottom = -115
+	_act_label.offset_top = -205
+	_act_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_act_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_act_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_act_label.add_theme_font_size_override("font_size", 16)
 	_act_label.add_theme_color_override("font_color", Color("83e4c1"))
+	_act_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.92))
+	_act_label.add_theme_constant_override("outline_size", 3)
 	_act_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.9))
 	_act_label.add_theme_constant_override("shadow_offset_x", 1)
 	_act_label.add_theme_constant_override("shadow_offset_y", 2)
-	var cjk_font: FontFile = load("res://assets/fonts/LXGWWenKai-Medium.ttf")
-	if cjk_font != null:
-		_act_label.add_theme_font_override("font", cjk_font)
+	if display_font != null:
+		_act_label.add_theme_font_override("font", display_font)
 	_act_label.modulate.a = 0.0
 	_act_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_act_label)
 
 	# 4. Top-Right Skip Button with Countdown
+	var top_y: int = maxi(_resolve_safe_top() + 8, 64)
 	_skip_btn = Button.new()
 	_skip_btn.name = "IntroSkipBtn"
-	_skip_btn.text = "跳过 20s ⏭" if _lang == "zh-Hans" else "Skip 20s ⏭"
+	_skip_btn.text = SpiritContent.ui_text("ui.intro_skip_countdown_fmt", _lang) % int(DURATION)
 	_skip_btn.custom_minimum_size = Vector2(100, 44)
 	_skip_btn.anchor_left = 1.0
 	_skip_btn.anchor_right = 1.0
 	_skip_btn.anchor_top = 0.0
 	_skip_btn.anchor_bottom = 0.0
 	_skip_btn.offset_left = -116
-	_skip_btn.offset_top = 48
+	_skip_btn.offset_top = top_y
 	_skip_btn.offset_right = -16
-	_skip_btn.offset_bottom = 92
+	_skip_btn.offset_bottom = top_y + 44
 
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(0.06, 0.12, 0.15, 0.8)
@@ -107,8 +127,8 @@ func _ready() -> void:
 	_skip_btn.add_theme_stylebox_override("pressed", sb_hover)
 	_skip_btn.add_theme_color_override("font_color", Color("f7f3e8"))
 	_skip_btn.add_theme_font_size_override("font_size", 12)
-	if cjk_font != null:
-		_skip_btn.add_theme_font_override("font", cjk_font)
+	if display_font != null:
+		_skip_btn.add_theme_font_override("font", display_font)
 	_skip_btn.pressed.connect(func(): _finish_intro(true))
 	add_child(_skip_btn)
 
@@ -152,19 +172,19 @@ func _process(delta: float) -> void:
 	var rem := int(ceil(maxf(0.0, DURATION - _elapsed)))
 	if _skip_btn != null:
 		if rem > 0:
-			_skip_btn.text = ("跳过 %ds ⏭" if _lang == "zh-Hans" else "Skip %ds ⏭") % rem
+			_skip_btn.text = SpiritContent.ui_text("ui.intro_skip_countdown_fmt", _lang) % rem
 		else:
-			_skip_btn.text = "跳过 ⏭" if _lang == "zh-Hans" else "Skip ⏭"
+			_skip_btn.text = SpiritContent.ui_text("ui.intro_skip", _lang)
 
 	# Four-Act Cinematic Timeline Subtitles (20-second progression)
 	if _elapsed < 5.0:
-		_act_step("混沌初开 · 万灵归虚" if _lang == "zh-Hans" else "From primordial chaos, mystical essence awakens...", _elapsed / 5.0)
+		_act_step(SpiritContent.ui_text("ui.intro_timeline_act1", _lang), _elapsed / 5.0)
 	elif _elapsed < 10.0:
-		_act_step("五行流转 · 万法争鸣" if _lang == "zh-Hans" else "The five elemental forces surge across heaven and earth...", (_elapsed - 5.0) / 5.0)
+		_act_step(SpiritContent.ui_text("ui.intro_timeline_act2", _lang), (_elapsed - 5.0) / 5.0)
 	elif _elapsed < 15.0:
-		_act_step("灵狐降世 · 宿命抉择" if _lang == "zh-Hans" else "The Spirit Fox awakens to defy destiny...", (_elapsed - 10.0) / 5.0)
+		_act_step(SpiritContent.ui_text("ui.intro_timeline_act3", _lang), (_elapsed - 10.0) / 5.0)
 	elif _elapsed < 19.5:
-		_act_step("灵契缔结 · 踏破轮回" if _lang == "zh-Hans" else "A spirit pact is forged to break the cycle of samsara...", (_elapsed - 15.0) / 4.5)
+		_act_step(SpiritContent.ui_text("ui.intro_timeline_act4", _lang), (_elapsed - 15.0) / 4.5)
 	else:
 		_finish_intro(false)
 
