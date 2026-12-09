@@ -478,6 +478,7 @@ func show_map() -> void:
 	g.traveler = Sprite2D.new()
 	var current_hero: Dictionary = g.content.hero_class(str(g.profile.get("hero_class", "fox_spirit")))
 	g.traveler.texture = g._get_character_texture(str(current_hero.get("sprite", "fox")))
+	g.traveler.modulate = g._active_hero_skin_tint()
 	# Scaled off the actual loaded texture's width, not a hardcoded atlas-cell constant — a
 	# standalone hero portrait (e.g. miasma_witch, 512px) isn't the same pixel size as an
 	# atlas cell (341.33px) and would render at the wrong size against a fixed divisor.
@@ -2087,7 +2088,8 @@ func show_chapter_transition(cleared_ch: int, next_ch: int, on_complete := Calla
 	if wp0.x < 120: start_offset = Vector2(75, 80)
 	var start_pos: Vector2 = target_pos + start_offset
 	traveler_spr.position = start_pos
-	traveler_spr.modulate = Color(1.3, 1.3, 1.3, 0.0)
+	var st: Color = g._active_hero_skin_tint()
+	traveler_spr.modulate = Color(st.r * 1.3, st.g * 1.3, st.b * 1.3, 0.0)
 	transition_layer.add_child(traveler_spr)
 
 	# Touch-to-skip backdrop button

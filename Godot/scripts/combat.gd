@@ -50,6 +50,8 @@ func create(seed: int, encounter: Dictionary, deck: Array, player_health: int, u
 	if asc_level >= 15 and (bool(encounter.get("is_boss", false)) or bool(encounter.get("is_great_boss", false)) or str(encounter.get("kind", "")) in ["boss", "greatboss"]):
 		health_scale *= 1.25
 	var boss_art: String = str(encounter.get("art_key", encounter.get("art", "m_s001")))
+	if boss_art.contains("/") or boss_art.contains("."):
+		boss_art = boss_art.get_file().get_basename()
 	var enc_name: String = str(encounter.get("name", "妖灵"))
 	var enc_health: int = int(encounter.get("health", 20))
 	var enc_damage: int = int(encounter.get("damage", 0))
@@ -57,9 +59,13 @@ func create(seed: int, encounter: Dictionary, deck: Array, player_health: int, u
 	var enc_chapter: int = int(encounter.get("chapter", 1))
 	var enemies: Array = [_enemy("boss", enc_name, str(encounter.get("name_en", enc_name)), boss_art, int(round(enc_health * health_scale)), int(round((enc_damage + damage_bonus) * damage_mult)), enc_mech)]
 	enemies[0]["tier"] = int(encounter.get("tier", 1))
+	enemies[0]["shield"] = maxi(int(enemies[0].get("shield", 0)), int(encounter.get("starting_shield", 0)))
+	enemies[0]["poison"] = int(encounter.get("starting_poison", 0))
 	if bool(encounter.get("is_ghost", false)):
 		enemies[0]["is_ghost"] = true
 	var add_art: String = str(encounter.get("add_art_key", encounter.get("art_key", boss_art)))
+	if add_art.contains("/") or add_art.contains("."):
+		add_art = add_art.get_file().get_basename()
 	var add_name: String = str(encounter.get("add_name", "灵迹随从"))
 	var add_name_en: String = str(encounter.get("add_name_en", "Spirit Minion"))
 	for add_index in int(encounter.get("adds", 0)) + int(modifier.get("extra_enemy", 0)):
@@ -90,7 +96,7 @@ func create(seed: int, encounter: Dictionary, deck: Array, player_health: int, u
 	elif int(elem_tally.get("wind", 0)) >= 4 or int(elem_tally.get("thunder", 0)) >= 4:
 		dominant_archetype = "archetype_wind"
 	state = {
-		"player":{"health":player_health,"max_health":60,"shield":0,"burn":0,"focus":0,"strength":0}, "enemies":enemies,
+		"player":{"health":player_health,"max_health":60,"shield":0,"burn":0,"poison":0,"focus":0,"strength":0}, "enemies":enemies,
 		"draw":draw_pile,"hand":[],"discard":[],"exhaust":[],"energy":2,"turn":1,"phase":"player",
 		"boomerang_queue":[],"reverb_queue":[],"overload_pending":0,
 		"upgrades":upgrades.duplicate(true),"card_branches":card_branches.duplicate(true),"equipment":equipment.duplicate(),"runes":card_runes.duplicate(true),
@@ -322,9 +328,14 @@ func _is_card_awakened(card_id: String) -> bool:
 	return count >= 60
 
 func _is_defense_card(card: Dictionary) -> bool:
+	var cid: String = str(card.get("id", ""))
+	if cid in ["ward", "defend"]: return true
 	var kind: String = str(card.get("kind", ""))
 	if kind in ["Defense", "Shield"]: return true
-	if card.id == "defend" or int(card.get("shield", 0)) > 0: return true
+	if int(card.get("shield", 0)) > 0: return true
+	for effect in card.get("effects", []):
+		if effect is Dictionary and str(effect.get("operation", "")) == "shield":
+			return true
 	return false
 
 func use_alchemy_pill(pill_id: String) -> bool:
@@ -346,6 +357,7 @@ func use_alchemy_pill(pill_id: String) -> bool:
 		state.player.health = mini(state.player.max_health, state.player.health + gain_h)
 	if bool(eff.get("cleanse", false)):
 		state.player.burn = 0
+		state.player.poison = 0
 		if state.player.has("vulnerable"): state.player.vulnerable = 0
 		if state.player.has("weak"): state.player.weak = 0
 	emit_signal("event", "pill_used", {"pill_id": pill_id, "recipe": recipe})
@@ -430,6 +442,10 @@ func _execute_intent(enemy_index: int) -> void:
 				if burn_hit > 0:
 					state.player.burn = int(state.player.get("burn", 0)) + burn_hit
 					emit_signal("event","boss_mechanic",{"enemy":enemy_index,"kind":"burn_on_hit","amount":burn_hit})
+			var poison_hit: int = int(enemy.mechanics.get("poison_on_hit", enemy.mechanics.get("poison", 0)))
+			if poison_hit > 0 and amount > 0:
+				state.player.poison = int(state.player.get("poison", 0)) + poison_hit
+				emit_signal("event","boss_mechanic",{"enemy":enemy_index,"kind":"poison_on_hit","amount":poison_hit})
 			# Blood Price (Chapter 35): heals off its own swings. Applied whenever it attacks at
 			# all — including a swing the player fully blocked — because the mechanic is "every
 			# attack", not "every point of damage that got through".
@@ -627,14 +643,14 @@ func play(hand_index: int, target_index := -1) -> bool:
 			state.player.shield += 3
 			state.taiji_retained_shield = int(state.get("taiji_retained_shield", 0)) + 3
 			emit_signal("event", "card_awakened_proc", {"card": card.id, "bonus": "taiji"})
-		elif card.id == "spirit_surge":
+		elif card.id in ["spiritSurge", "spirit_surge"]:
 			state.energy += 1
 			state.player.focus = int(state.player.get("focus", 0)) + 1
-			emit_signal("event", "card_awakened_proc", {"card": "spirit_surge", "bonus": "energy_focus"})
-		elif card.id == "samadhi_fire":
+			emit_signal("event", "card_awakened_proc", {"card": card.id, "bonus": "energy_focus"})
+		elif card.id in ["samadhiFire", "samadhi_fire"]:
 			for en in state.enemies:
 				if en.health > 0: en.burn = int(en.get("burn", 0)) + 3
-			emit_signal("event", "card_awakened_proc", {"card": "samadhi_fire", "bonus": "aoe_burn"})
+			emit_signal("event", "card_awakened_proc", {"card": "samadhiFire", "bonus": "aoe_burn"})
 	var cur_weather: String = str(state.get("weather_affix", ""))
 	if cur_weather == "rain":
 		var card_el: String = str(card.get("element", "")).to_lower()
@@ -751,7 +767,9 @@ func play(hand_index: int, target_index := -1) -> bool:
 	if rune == "guardian":
 		state.player.shield += 4
 		if state.has("stats"): state.stats.shield_gained = int(state.stats.get("shield_gained", 0)) + 4
-	if rune == "cleanse": state.player.burn = 0
+	if rune == "cleanse":
+		state.player.burn = 0
+		state.player.poison = 0
 	var element: String = card.get("element","")
 	if not element.is_empty():
 		state.elements[element] = state.elements.get(element,0) + 1
@@ -846,7 +864,7 @@ func play(hand_index: int, target_index := -1) -> bool:
 		emit_signal("event", "spirit_surge", {})
 	elif sp == "shield_slam" and target_index >= 0:
 		var slam_dmg: int = maxi(1, int(state.player.shield))
-		if _is_card_awakened("shield_slam"):
+		if _is_card_awakened("shieldSlam") or _is_card_awakened("shield_slam"):
 			slam_dmg = int(round(slam_dmg * 1.5))
 			if state.enemies[target_index].health > 0:
 				state.enemies[target_index].stun = int(state.enemies[target_index].get("stun", 0)) + 1
@@ -958,7 +976,9 @@ func end_turn() -> void:
 		enemy.shield = enemy.mechanics.get("shield_per_turn",0)
 		enemy.health = mini(enemy.max_health, enemy.health + enemy.mechanics.get("regeneration",0))
 		if enemy.stun > 0: enemy.stun -= 1
-		else: _execute_intent(enemy_index)
+		else:
+			_execute_intent(enemy_index)
+			if state.phase != "player": return
 		if enemy.burn > 0 and enemy.health > 0:
 			var burn_damage: int = enemy.burn + (1 if _has_relic("emberCore") else 0) + (1 if _has_resonance("res_star_flame") else 0)
 			if _has_resonance("res_phoenix_fire"):
@@ -994,6 +1014,14 @@ func end_turn() -> void:
 		state.player.health = maxi(0, state.player.health - self_burn)
 		state.player.burn = maxi(0, self_burn - 1)
 		emit_signal("event","player_burn",{"amount":self_burn})
+		if state.player.health <= 0:
+			state.phase = "lost"
+			return
+	if int(state.player.get("poison", 0)) > 0:
+		var self_poison: int = int(state.player.poison)
+		state.player.health = maxi(0, state.player.health - self_poison)
+		state.player.poison = maxi(0, self_poison - 1)
+		emit_signal("event","player_poison",{"amount":self_poison})
 		if state.player.health <= 0:
 			state.phase = "lost"
 			return
@@ -1649,7 +1677,8 @@ func _shuffle(cards: Array) -> void:
 		var value = cards[i]; cards[i] = cards[j]; cards[j] = value
 
 func _enemy(id: String, title: String, title_en: String, art: String, health: int, damage: int, mechanics: Dictionary) -> Dictionary:
-	return {"id":id,"name":title,"name_en":title_en,"art":art,"art_key":art,"health":health,"max_health":health,"shield":mechanics.get("shield_per_turn",0),"damage":damage,"burn":0,"poison":0,"stun":0,"vulnerable":0,"weak":0,"attacks":0,"hits":0,"revived":false,"intent":{},"mechanics":mechanics.duplicate(true),"rage":0,"rage_max":100,"is_enraged":false}
+	var start_shield: int = maxi(int(mechanics.get("shield_per_turn", 0)), int(mechanics.get("starting_shield", int(mechanics.get("shield", 0)))))
+	return {"id":id,"name":title,"name_en":title_en,"art":art,"art_key":art,"health":health,"max_health":health,"shield":start_shield,"damage":damage,"burn":0,"poison":0,"stun":0,"vulnerable":0,"weak":0,"attacks":0,"hits":0,"revived":false,"intent":{},"mechanics":mechanics.duplicate(true),"rage":0,"rage_max":100,"is_enraged":false}
 
 func _is_attack(card: Dictionary) -> bool:
 	for effect in card.effects:

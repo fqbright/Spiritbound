@@ -4722,6 +4722,8 @@ func _english_localization_and_modal_checks(game: Control) -> void:
 			check(game.overlay.get_node_or_null("CombatPillModal") == null, "CombatPillModal closes cleanly after using pill")
 
 	# Test 3 — CardFusionModal in en + End-to-End Synthesis + Persistence
+	game.profile.gold = maxi(int(game.profile.get("gold", 0)), 200)
+	game.profile.spirit_dust = maxi(int(game.profile.get("spirit_dust", 0)), 100)
 	game.show_camp()
 	await process_frame
 	game._camp_screen.show_card_fusion_modal()
@@ -4752,6 +4754,7 @@ func _english_localization_and_modal_checks(game: Control) -> void:
 			await process_frame
 			check(game.profile.get("fused_cards") is Dictionary and (game.profile.get("fused_cards") as Dictionary).size() >= 1,
 				"CardFusion synthesis stores fused card in profile.fused_cards Dictionary")
+			check(game.profile.deck.size() == 25, "CardFusion synthesis preserves 25-card deck invariant (got %d)" % game.profile.deck.size())
 			var has_fused_in_deck := false
 			var fused_key := ""
 			for cid in game.profile.deck:
@@ -4760,9 +4763,39 @@ func _english_localization_and_modal_checks(game: Control) -> void:
 					fused_key = str(cid)
 					break
 			check(has_fused_in_deck, "synthesized fused_* card id is added to profile.deck")
+			check(int(game.profile.collection.get(fused_key, 0)) >= 1, "synthesized fused_* card is registered in profile.collection")
 			var reloaded := SpiritSave.load_profile(game.content)
 			check(reloaded.get("fused_cards") is Dictionary and (reloaded.get("fused_cards") as Dictionary).has(fused_key),
 				"SpiritSave.load_profile() preserves synthesized fused card '%s'" % fused_key)
+
+	# Test 3b — Settings OneHandedBtn_left + Deck Inspector zero [branch.*] brackets
+	game._close_settings()
+	game.show_settings()
+	await process_frame
+	var oh_left_btn := game.overlay.find_child("OneHandedBtn_left", true, false) as Button
+	check_clickable(oh_left_btn, "OneHandedBtn_left")
+	if oh_left_btn != null:
+		oh_left_btn.pressed.emit()
+		await process_frame
+		check(str(game.profile.get("one_handed_mode", "")) == "left", "Settings OneHandedBtn_left sets profile.one_handed_mode == 'left'")
+		game.profile.one_handed_mode = "off"
+	game._close_settings()
+
+	game._camp_screen._show_player_deck_inspector_modal("SmokeRival", "fox_spirit", "abyss", 5)
+	await process_frame
+	var di_smoke_modal: Node = game.overlay.get_node_or_null("PlayerDeckInspectorModal")
+	check(di_smoke_modal != null, "PlayerDeckInspectorModal opens in overlay")
+	if di_smoke_modal != null:
+		var has_raw_branch_key := false
+		var stack_di: Array[Node] = [di_smoke_modal]
+		while not stack_di.is_empty():
+			var cur_n: Node = stack_di.pop_back()
+			if cur_n is Label and "[branch." in (cur_n as Label).text:
+				has_raw_branch_key = true
+			for ch_n in cur_n.get_children():
+				stack_di.append(ch_n)
+		check(not has_raw_branch_key, "DeckInspectorModal has zero raw [branch.*] bracket leaks")
+		di_smoke_modal.queue_free()
 
 	# Test 4 — ChapterJumpModal, VictoryScrollModal, BattleChronicleModal & DeckLensModal in en
 	game.profile.unlocked = 10

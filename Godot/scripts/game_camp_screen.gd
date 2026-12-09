@@ -6,6 +6,9 @@ class_name CampScreen
 # screen's function goes through it.
 var g: SpiritGame
 
+const CARD_FUSION_GOLD_COST := 60
+const CARD_FUSION_DUST_COST := 20
+
 func _init(game: SpiritGame) -> void:
 	g = game
 
@@ -1094,11 +1097,14 @@ func _claim_seven_day_reward(day_num: int, task: Dictionary) -> void:
 
 	var card_id: String = str(task.get("reward_card", ""))
 	if not card_id.is_empty():
-		g.profile.collection[card_id] = int(g.profile.collection.get(card_id, 0)) + 1
-		if not g.profile.deck.has(card_id):
-			g.profile.deck.append(card_id)
+		var reward_card: Dictionary = g.content.card(card_id)
+		if not reward_card.is_empty():
+			g._rewards_screen._grant_event_card(reward_card)
 	g.profile.gold += int(task.get("gold", 100))
 	g.profile.spirit_jade = int(g.profile.get("spirit_jade", 0)) + int(task.get("jade", 20))
+	if g.profile.get("deck_presets") is Dictionary:
+		g.profile.deck_presets[str(g.profile.get("active_deck_preset", 1))] = g.profile.deck.duplicate()
+	g._deck_entry_snapshot = g.profile.deck.duplicate()
 	SpiritSave.write(g.profile)
 	g._haptic("heavy")
 	g._toast(g.tf("ui.seven_day_journey_reward_toast", day_num), g.GOLD)
@@ -1881,6 +1887,7 @@ func _hero_spotlight_section() -> Control:
 	spr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	spr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	spr.texture = g._get_character_texture(hero_sprite_key)
+	spr.modulate = g._active_hero_skin_tint(current_class_id)
 	portrait_holder.add_child(spr)
 
 	var tw := portrait_holder.create_tween().set_loops()
@@ -3295,7 +3302,8 @@ func _show_player_deck_inspector_modal(player_name: String, char_id: String, cat
 
 	var info_box := VBoxContainer.new()
 	info_box.add_child(g._label(player_name, 12, Color.WHITE))
-	info_box.add_child(g._label("%s · %s" % [cat.capitalize(), g.tf("ui.leaderboard_score_pts", score_num)], 10, g.JADE))
+	var cat_label: String = g.t("ui.leaderboard_tab_abyss") if cat == "abyss" else (g.t("ui.leaderboard_tab_daily") if cat == "daily_trial" else (g.t("ui.leaderboard_tab_samsara") if cat == "samsara" else cat.capitalize()))
+	info_box.add_child(g._label("%s · %s" % [cat_label, g.tf("ui.leaderboard_score_pts", score_num)], 10, g.JADE))
 	p_row.add_child(info_box)
 	vbox.add_child(p_row)
 
@@ -3386,13 +3394,13 @@ func _show_player_deck_inspector_modal(player_name: String, char_id: String, cat
 
 		if is_cap:
 			var branch_tag := "[%s]" % (g.t("branch.flow_name") if branch_type == "flow" else g.t("branch.surge_name"))
-			c_row.add_child(g._label(branch_tag, 9, Color("ffd700")))
+			c_row.add_child(g._label(branch_tag, 10, Color("ffd700")))
 
-		c_row.add_child(g._label(g.t("rarity.%s" % str(c_data.get("rarity", "Common"))), 9, g.GOLD if is_cap else g.MUTED))
+		c_row.add_child(g._label(g.t("rarity.%s" % str(c_data.get("rarity", "Common"))), 10, g.GOLD if is_cap else g.MUTED))
 		card_list.add_child(c_panel)
 
 	# Footer runes & inscriptions
-	vbox.add_child(g._label(g.t("ui.deck_inspector_runes") + ": " + g.t("ui.deck_inspector_runes_sample"), 9, Color("78e9c0"), HORIZONTAL_ALIGNMENT_CENTER))
+	vbox.add_child(g._label(g.t("ui.deck_inspector_runes") + ": " + g.t("ui.deck_inspector_runes_sample"), 10, Color("78e9c0"), HORIZONTAL_ALIGNMENT_CENTER))
 
 func begin_daily_trial() -> void:
 	g._maybe_show_tutorial("daily_trial")
@@ -4913,6 +4921,13 @@ func show_meridian_modal() -> void:
 		var tab_b := g._button(tab_names[branch_key], Callable(), Color("0f191b"), Vector2(0, 44))
 		tab_b.name = "MeridianTab_" + branch_key
 		tab_b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tab_b.add_theme_font_size_override("font_size", 10)
+		tab_b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		for st_name in ["normal", "hover", "pressed", "disabled"]:
+			var sb: StyleBox = tab_b.get_theme_stylebox(st_name)
+			if sb is StyleBoxFlat:
+				(sb as StyleBoxFlat).content_margin_left = 4
+				(sb as StyleBoxFlat).content_margin_right = 4
 		tab_b.pressed.connect(func(): _refresh_meridian_modal(branch_key, meridian_state))
 		tab_buttons[branch_key] = tab_b
 		tab_row.add_child(tab_b)
@@ -4933,7 +4948,10 @@ func _refresh_meridian_modal(branch: String, state: Dictionary) -> void:
 		if btn_obj != null:
 			var active: bool = (b == branch)
 			var b_col: Color = g.JADE if b == "ren" else (g.EMBER if b == "du" else g.GOLD)
-			btn_obj.add_theme_stylebox_override("normal", g._panel(Color("162a2d") if active else Color("0f191b"), 6, b_col if active else Color("233c42")))
+			var tab_sb: StyleBoxFlat = g._panel(Color("162a2d") if active else Color("0f191b"), 6, b_col if active else Color("233c42"))
+			tab_sb.content_margin_left = 4
+			tab_sb.content_margin_right = 4
+			btn_obj.add_theme_stylebox_override("normal", tab_sb)
 
 	for ch in constellation_box.get_children():
 		constellation_box.remove_child(ch)
@@ -5043,7 +5061,14 @@ func begin_lethal_puzzle_battle(puzzle_id: String) -> void:
 	var enc: Dictionary = g.content.lethal_puzzle_encounter(p)
 	g.in_sandbox = true
 	g.current_stage = 0
-	g.active_modifier = {"is_puzzle": true, "puzzle_id": puzzle_id}
+	g.active_modifier = {
+		"is_puzzle": true,
+		"puzzle_id": puzzle_id,
+		"name": str(p.get("title_zh", puzzle_id)),
+		"name_en": str(p.get("title_en", puzzle_id)),
+		"detail": str(p.get("desc_zh", "")),
+		"detail_en": str(p.get("desc_en", ""))
+	}
 	g.combat = SpiritCombat.new(g.content)
 	g.combat.create(g._battle_seed(), enc, p.deck, int(p.get("player_hp", 30)), {}, [], {}, g.active_modifier, [], {})
 	g.combat.state.energy = int(p.get("energy", 3))
@@ -5233,12 +5258,22 @@ func _lethal_puzzles_section() -> Control:
 		var pid: String = str(p.get("id", ""))
 		var is_done: bool = cleared_arr.has(pid)
 		var p_title: String = str(p.get("title_zh", pid)) if g.lang == "zh-Hans" else str(p.get("title_en", pid))
+		var p_desc: String = str(p.get("desc_zh", "")) if g.lang == "zh-Hans" else str(p.get("desc_en", ""))
 		var btn_text: String = ("✓ " + p_title) if is_done else p_title
+		var item_box := VBoxContainer.new()
+		item_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		item_box.add_theme_constant_override("separation", 3)
 		var p_btn := g._button(btn_text, func(): begin_lethal_puzzle_battle(pid), g.JADE if is_done else Color("2c1c38"), Vector2(0, 44))
 		p_btn.name = "PuzzleBtn_%s" % pid
 		p_btn.add_theme_font_size_override("font_size", 11)
 		p_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(p_btn)
+		item_box.add_child(p_btn)
+		if not p_desc.is_empty():
+			var p_desc_lbl := g._label(p_desc, 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true)
+			p_desc_lbl.name = "PuzzleDesc_%s" % pid
+			p_desc_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			item_box.add_child(p_desc_lbl)
+		row.add_child(item_box)
 	vbox.add_child(row)
 	return panel
 
@@ -5764,10 +5799,21 @@ func show_card_fusion_modal() -> void:
 	vbox.add_child(hdr)
 
 	vbox.add_child(g._label(g.t("ui.card_fusion_sub"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	var cost_lbl := g._label(g.tf("ui.card_fusion_cost_fmt", [CARD_FUSION_GOLD_COST, CARD_FUSION_DUST_COST]), 10, g.GOLD, HORIZONTAL_ALIGNMENT_LEFT, true)
+	cost_lbl.name = "CardFusionCostLabel"
+	vbox.add_child(cost_lbl)
 
 	var deck: Array = g.profile.get("deck", []).duplicate()
-	if deck.size() < 2:
-		vbox.add_child(g._label(g.t("ui.card_fusion_need_two"), 12, Color("ef4444"), HORIZONTAL_ALIGNMENT_CENTER))
+	var eligible_indices: Array[int] = []
+	for i in range(deck.size()):
+		var check_cid: String = str(deck[i])
+		if check_cid.begins_with("fused_"):
+			continue
+		if g.content.card(check_cid).is_empty():
+			continue
+		eligible_indices.append(i)
+	if eligible_indices.size() < 2:
+		vbox.add_child(g._label(g.t("ui.card_fusion_no_eligible"), 12, Color("ef4444"), HORIZONTAL_ALIGNMENT_CENTER, true))
 		return
 
 	var pick_state: Dictionary = {"c1": -1, "c2": -1, "synth_btn": null}
@@ -5785,8 +5831,7 @@ func show_card_fusion_modal() -> void:
 	card_list.add_theme_constant_override("separation", 6)
 	scroll.add_child(card_list)
 
-	for i in range(deck.size()):
-		var idx: int = i
+	for idx in eligible_indices:
 		var cid: String = str(deck[idx])
 		var c_data: Dictionary = g.content.card(cid)
 		if c_data.is_empty(): continue
@@ -5834,6 +5879,10 @@ func show_card_fusion_modal() -> void:
 
 	var fuse_action_btn := g._button(g.t("ui.card_fusion_synthesize"), func():
 		if pick_state.c1 >= 0 and pick_state.c2 >= 0 and pick_state.c1 != pick_state.c2:
+			if int(g.profile.get("gold", 0)) < CARD_FUSION_GOLD_COST or int(g.profile.get("spirit_dust", 0)) < CARD_FUSION_DUST_COST:
+				g._toast(g.tf("ui.card_fusion_need_cost", [CARD_FUSION_GOLD_COST, CARD_FUSION_DUST_COST]), g.EMBER)
+				return
+
 			var idx1: int = pick_state.c1
 			var idx2: int = pick_state.c2
 			var c1_id: String = str(deck[idx1])
@@ -5853,7 +5902,7 @@ func show_card_fusion_modal() -> void:
 				"name_en": fused_name_en,
 				"cost": mini(int(c1_data.get("cost", 1)), int(c2_data.get("cost", 1))),
 				"kind": c1_data.get("kind", "Attack"),
-				"element": "%s_%s" % [c1_data.get("element", "fire"), c2_data.get("element", "metal")],
+				"element": str(c1_data.get("element", "fire")),
 				"damage": _card_base_stat(c1_data, "damage") + _card_base_stat(c2_data, "damage"),
 				"shield": _card_base_stat(c1_data, "shield") + _card_base_stat(c2_data, "shield"),
 				"draw": maxi(_card_base_stat(c1_data, "draw"), _card_base_stat(c2_data, "draw")),
@@ -5867,15 +5916,46 @@ func show_card_fusion_modal() -> void:
 			fused_card["desc_en"] = g._card_description(fused_card)
 			g.lang = prev_lang
 
+			# 1. Deduct Gold & Spirit Dust
+			g.profile.gold = maxi(0, int(g.profile.get("gold", 0)) - CARD_FUSION_GOLD_COST)
+			g.profile.spirit_dust = maxi(0, int(g.profile.get("spirit_dust", 0)) - CARD_FUSION_DUST_COST)
+
+			# 2. Register fused card
 			if not (g.profile.get("fused_cards") is Dictionary): g.profile["fused_cards"] = {}
 			g.profile.fused_cards[fused_id] = fused_card
 			g.content.register_custom_card(fused_card)
 
-			# Remove the two consumed cards and add the fused one
-			var remove_indices := [mini(idx1, idx2), maxi(idx1, idx2)]
-			g.profile.deck.remove_at(remove_indices[1])
-			g.profile.deck.remove_at(remove_indices[0])
-			g.profile.deck.append(fused_id)
+			# 3. Update collection ownership
+			g.profile.collection[c1_id] = maxi(0, int(g.profile.collection.get(c1_id, 0)) - 1)
+			g.profile.collection[c2_id] = maxi(0, int(g.profile.collection.get(c2_id, 0)) - 1)
+			g.profile.collection[fused_id] = int(g.profile.collection.get(fused_id, 0)) + 1
+
+			# 4. Replace idx1 with fused card and vacate idx2 BEFORE scanning collection for backfill
+			g.profile.deck[idx1] = fused_id
+			g.profile.deck[idx2] = ""
+			var best_backfill_id: String = ""
+			var best_backfill_score: float = -INF
+			for raw_cid in g.profile.collection.keys():
+				var cand_id: String = str(raw_cid)
+				if int(g.profile.collection.get(cand_id, 0)) <= g.profile.deck.count(cand_id):
+					continue
+				var cand_card: Dictionary = g.content.card(cand_id)
+				if cand_card.is_empty() or str(cand_card.get("rarity", "")) == "Curse":
+					continue
+				var sc: float = g._card_build_score(cand_card)
+				if sc > best_backfill_score:
+					best_backfill_score = sc
+					best_backfill_id = cand_id
+			if not best_backfill_id.is_empty():
+				g.profile.deck[idx2] = best_backfill_id
+			else:
+				g.profile.collection["strike"] = int(g.profile.collection.get("strike", 0)) + 1
+				g.profile.deck[idx2] = "strike"
+
+			# 5. Sync active preset & entry snapshot, then save
+			if g.profile.get("deck_presets") is Dictionary:
+				g.profile.deck_presets[str(g.profile.get("active_deck_preset", 1))] = g.profile.deck.duplicate()
+			g._deck_entry_snapshot = g.profile.deck.duplicate()
 			SpiritSave.write(g.profile)
 
 			g.play_sfx("card_upgrade")

@@ -2725,6 +2725,51 @@ func run() -> void:
 		check(uc.cast_ultimate(0), "M15: %s ultimate casts cleanly" % h_id)
 		check(str(uc.state.phase) == "won", "M15: %s lethal ultimate sets phase == 'won'" % h_id)
 
+	# Milestone #017 core rules assertions: _is_defense_card, Pagoda Floor 2/3 affixes, awakened camelCase IDs
+	var m17_c := SpiritCombat.new(content)
+	m17_c.create(1701, encounter(50, 5), content.raw.startingDeck, 60)
+	check(m17_c._is_defense_card(content.card("ward")), "M17: _is_defense_card returns true for ward")
+	check(m17_c._is_defense_card(content.card("ironHide")), "M17: _is_defense_card returns true for ironHide")
+	check(m17_c._is_defense_card(content.card("bastionForm")), "M17: _is_defense_card returns true for bastionForm")
+	check(not m17_c._is_defense_card(content.card("strike")), "M17: _is_defense_card returns false for strike")
+	check(not m17_c._is_defense_card(content.card("cinderHex")), "M17: _is_defense_card returns false for cinderHex")
+
+	var m17_p2_enc: Dictionary = content.pagoda_encounter(2)
+	var m17_p2 := SpiritCombat.new(content)
+	m17_p2.create(1702, m17_p2_enc, content.raw.startingDeck, 60)
+	check(int(m17_p2.state.enemies[0].shield) >= 8, "M17: Pagoda Floor 2 enemy spawns with shield_per_turn")
+
+	var m17_p3_enc: Dictionary = content.pagoda_encounter(3)
+	var m17_p3 := SpiritCombat.new(content)
+	m17_p3.create(1703, m17_p3_enc, content.raw.startingDeck, 60)
+	m17_p3.state.enemies[0].intent = {"kind": "attack", "amount": 4}
+	m17_p3.end_turn()
+	check(int(m17_p3.state.player.health) == 54 and int(m17_p3.state.player.poison) == 1,
+		"M17: Pagoda Floor 3 applies poison_on_hit on Turn 1 and ticks/decays player poison")
+
+	check(SpiritContent.AWAKENED_CARDS.has("spiritSurge") and SpiritContent.AWAKENED_CARDS.has("samadhiFire") and SpiritContent.AWAKENED_CARDS.has("shieldSlam"),
+		"M17: AWAKENED_CARDS uses canonical camelCase capstone IDs")
+	var m17_awk := SpiritCombat.new(content)
+	m17_awk.create(1704, encounter(80, 0), ["spiritSurge", "samadhiFire", "shieldSlam"], 60, {}, [], {}, {}, [], {"awakened_cards": ["spiritSurge", "samadhiFire", "shieldSlam"]})
+	m17_awk.state.hand = [{"card_id": "spiritSurge"}]
+	m17_awk.state.energy = 2
+	m17_awk.play(0, 0)
+	check(int(m17_awk.state.energy) == 2 and int(m17_awk.state.player.focus) == 1, "M17: awakened spiritSurge triggers +1 energy & +1 focus")
+	m17_awk.state.spirit_surge_active = false
+	m17_awk.state.player.focus = 0
+	m17_awk.state.hand = [{"card_id": "samadhiFire"}]
+	m17_awk.state.energy = 2
+	m17_awk.play(0, 0)
+	check(int(m17_awk.state.enemies[0].burn) >= 3, "M17: awakened samadhiFire triggers +3 AoE Burn")
+	m17_awk.state.enemies[0].health = 80
+	m17_awk.state.player.shield = 10
+	m17_awk.state.last_element = ""
+	m17_awk.state.hand = [{"card_id": "shieldSlam"}]
+	m17_awk.state.energy = 2
+	m17_awk.play(0, 0)
+	check(int(m17_awk.state.enemies[0].health) == 61 and int(m17_awk.state.enemies[0].stun) == 1,
+		"M17: awakened shieldSlam deals 1.5x shield damage (4 + 15 = 19) and stuns")
+
 	print("SPIRITBOUND TESTS: %d checks, %d failures" % [checks,failures])
 	await process_frame
 	await create_timer(0.25).timeout

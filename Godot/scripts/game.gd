@@ -321,6 +321,29 @@ const CARD_ATLAS_2_POS = {
 	"moltenCore": Vector2i(0, 1),
 }
 
+func _card_upgrade_gold_cost(base_cost: int) -> int:
+	if profile != null and profile.get("relics", []).has("goldenAbacus"):
+		return maxi(1, int(round(float(base_cost) * 0.75)))
+	return base_cost
+
+func _apply_hex_dui_spoils(amount: int) -> int:
+	if amount > 0 and profile != null and str(profile.get("active_hexagram", "")) == "hex_dui":
+		return int(round(float(amount) * 1.2))
+	return amount
+
+func _active_hero_skin_tint(hero_class_id: String = "") -> Color:
+	var h_id: String = hero_class_id if not hero_class_id.is_empty() else str(profile.get("hero_class", "fox_spirit"))
+	var skin_id: String = str(profile.get("hero_skins", {}).get(h_id, "default"))
+	if skin_id.is_empty() or skin_id == "default":
+		return Color.WHITE
+	var raw_skins: Array = SpiritContent.HERO_SKINS.get(h_id, [])
+	for sk in raw_skins:
+		if sk is Dictionary and str(sk.get("id", "")) == skin_id:
+			var hex_str: String = str(sk.get("color", ""))
+			if not hex_str.is_empty():
+				return Color.WHITE.lerp(Color(hex_str), 0.45)
+	return Color.WHITE
+
 func _leaderboard_char_id(hero_id: String) -> String:
 	var k: String = hero_id.strip_edges().to_lower()
 	if k == "fox_spirit" or k.begins_with("fox"): return "fox_spirit"
@@ -366,15 +389,24 @@ func _get_character_texture(key: String) -> Texture2D:
 	return atlas
 
 func _art_key_for_enemy(enemy: Dictionary) -> String:
-	if enemy.has("art_key") and not str(enemy.get("art_key", "")).is_empty():
-		return str(enemy.get("art_key"))
 	var art_str: String = str(enemy.get("art", ""))
+	var raw_key: String = str(enemy.get("art_key", ""))
 	if bool(enemy.get("is_ghost", false)):
-		var ghost_hero_key := _hero_portrait_key(art_str)
+		var ghost_src: String = raw_key if not raw_key.is_empty() else art_str
+		var ghost_hero_key := _hero_portrait_key(ghost_src)
 		if not ghost_hero_key.is_empty() and ResourceLoader.exists("res://assets/characters/%s.png" % ghost_hero_key):
 			return ghost_hero_key
+	if not raw_key.is_empty():
+		var norm_key: String = raw_key
+		if norm_key.contains("/") or norm_key.contains("."):
+			norm_key = norm_key.get_file().get_basename()
+		if norm_key == "sentinel-v1":
+			norm_key = "sentinel"
+		return norm_key
 	if not art_str.is_empty():
 		var base_art := art_str.get_file().get_basename()
+		if base_art == "sentinel-v1":
+			base_art = "sentinel"
 		if ResourceLoader.exists("res://assets/characters/monsters/%s.png" % base_art):
 			return base_art
 		if ResourceLoader.exists("res://assets/characters/%s.png" % base_art) and not base_art.begins_with("hero_"):
@@ -3238,6 +3270,7 @@ func enter_samsara() -> void:
 	profile.samsara_count = new_count
 	var s_bonuses: Dictionary = content.samsara_bonuses(new_count)
 	profile.gold = int(profile.get("gold", 0)) + int(s_bonuses.get("starting_gold", 0))
+	profile.spiritual_root_points = int(profile.get("spiritual_root_points", 0)) + 3
 	profile.unlocked = 0
 	profile.position = 0
 	profile.claimed_stage_events = []
@@ -3253,8 +3286,9 @@ func enter_samsara() -> void:
 	_refresh_achievements()
 	_submit_samsara_record(new_count)
 	var realm_title := content.samsara_title(new_count, lang)
-	_toast(tf("ui.samsara_toast_success", realm_title), GOLD)
 	show_camp()
+	_toast(tf("ui.samsara_toast_success", realm_title), GOLD)
+	_toast(tf("ui.spiritual_root_point_earned_toast", 3), JADE)
 
 func show_samsara_modal() -> void:
 	var existing: Node = overlay.get_node_or_null("SamsaraModal")
@@ -3779,6 +3813,35 @@ func show_settings() -> void:
 	text_size_box.add_child(text_size_row)
 	list.add_child(text_size_box)
 
+	# 9b. One-Handed Mode Option
+	var one_handed_box := VBoxContainer.new()
+	one_handed_box.add_theme_constant_override("separation", 6)
+	one_handed_box.add_child(_label(t("ui.settings_one_handed"), 12, TEXT))
+	one_handed_box.add_child(_label(t("ui.settings_one_handed_desc"), 10, MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	var one_handed_row := HBoxContainer.new()
+	one_handed_row.add_theme_constant_override("separation", 8)
+	var cur_oh: String = str(profile.get("one_handed_mode", "off"))
+	for oh_opt in [["off", "ui.one_handed_off"], ["left", "ui.one_handed_left"], ["right", "ui.one_handed_right"]]:
+		var oh_val: String = str(oh_opt[0])
+		var oh_key: String = str(oh_opt[1])
+		var is_oh_active: bool = (cur_oh == oh_val)
+		var oh_btn := _button(t(oh_key), func():
+			profile["one_handed_mode"] = oh_val
+			SpiritSave.write(profile)
+			_close_settings()
+			show_settings()
+		, JADE if is_oh_active else Color("1c333a"), Vector2(44, 44))
+		oh_btn.name = "OneHandedBtn_%s" % oh_val
+		oh_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for st_name in ["normal", "hover", "pressed", "disabled"]:
+			var sb: StyleBox = oh_btn.get_theme_stylebox(st_name)
+			if sb is StyleBoxFlat:
+				(sb as StyleBoxFlat).content_margin_left = 4
+				(sb as StyleBoxFlat).content_margin_right = 4
+		one_handed_row.add_child(oh_btn)
+	one_handed_box.add_child(one_handed_row)
+	list.add_child(one_handed_box)
+
 	# 10. Frame Rate / FPS & Eco Mode Option
 	var fps_box := VBoxContainer.new()
 	fps_box.add_theme_constant_override("separation", 6)
@@ -3791,11 +3854,11 @@ func show_settings() -> void:
 		var is_fps_active: bool = (current_fps == fps_val)
 		var label_str: String = "%d FPS" % fps_val
 		if fps_val == 30:
-			label_str += " (省电)" if is_zh else " (Eco)"
+			label_str += " (%s)" % t("ui.fps_eco")
 		elif fps_val == 60:
-			label_str += " (流畅)" if is_zh else " (Std)"
+			label_str += " (%s)" % t("ui.fps_std")
 		else:
-			label_str += " (极速)" if is_zh else " (Max)"
+			label_str += " (%s)" % t("ui.fps_max")
 		var fps_btn := _button(label_str, func():
 			SpiritSave.set_target_fps(profile, fps_val)
 			_apply_performance_settings()
