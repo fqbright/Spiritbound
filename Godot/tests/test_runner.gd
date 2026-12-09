@@ -1727,8 +1727,10 @@ func run() -> void:
 
 	check(content.ui("ui.settings_sfx", "zh-Hans") == "战斗音效", "settings sfx localized in Chinese")
 	check(content.ui("ui.settings_sfx", "en") == "Combat SFX", "settings sfx localized in English")
-	check(content.ui("ui.settings_sfx_on", "zh-Hans") == "音效 ⚔", "settings sfx on localized in Chinese")
-	check(content.ui("ui.settings_sfx_off", "zh-Hans") == "静音 ⚔", "settings sfx off localized in Chinese")
+	check(content.ui("ui.settings_sfx_on", "zh-Hans") == "音效 开", "settings sfx on localized in Chinese")
+	check(content.ui("ui.settings_sfx_off", "zh-Hans") == "音效 关", "settings sfx off localized in Chinese")
+	check(content.ui("ui.settings_sfx_on", "en") == "SFX On", "settings sfx on localized in English")
+	check(content.ui("ui.settings_sfx_off", "en") == "SFX Off", "settings sfx off localized in English")
 
 	# Test SpiritGame SFX methods
 	var game_script: Script = load("res://scripts/game.gd")
@@ -2516,24 +2518,24 @@ func run() -> void:
 	var zero_texts := ""
 	for lbl in zero_recap.find_children("", "Label", true, false):
 		zero_texts += (lbl as Label).text + " | "
-	check(not ("Rank S" in zero_texts) and ("Rank B" in zero_texts),
-		"_build_victory_recap_card() does not award Rank S on zero-telemetry battle (got '%s')" % zero_texts)
+	check(not ("Rank S" in zero_texts) and not ("【" in zero_texts) and ("[Dao Rank: B]" in zero_texts),
+		"_build_victory_recap_card() does not award S rank on zero-telemetry battle (got '%s')" % zero_texts)
 	zero_recap.free()
 
 	var zero_dmg_recap: Control = m4_game._build_victory_recap_card({"turns_taken": 2, "damage_dealt": 0, "direct_damage": 0, "dot_damage": 0, "cards_played": 0})
 	var zero_dmg_texts := ""
 	for lbl in zero_dmg_recap.find_children("", "Label", true, false):
 		zero_dmg_texts += (lbl as Label).text + " | "
-	check(not ("Rank S" in zero_dmg_texts) and ("Rank B" in zero_dmg_texts),
-		"_build_victory_recap_card() does not award Rank S on zero-damage/zero-card telemetry (got '%s')" % zero_dmg_texts)
+	check(not ("Rank S" in zero_dmg_texts) and not ("【" in zero_dmg_texts) and ("[Dao Rank: B]" in zero_dmg_texts),
+		"_build_victory_recap_card() does not award S rank on zero-damage/zero-card telemetry (got '%s')" % zero_dmg_texts)
 	zero_dmg_recap.free()
 
 	var real_recap: Control = m4_game._build_victory_recap_card({"turns_taken": 3, "damage_dealt": 48, "direct_damage": 48, "dot_damage": 6, "shield_blocked": 12, "cards_played": 6})
 	var real_texts := ""
 	for lbl in real_recap.find_children("", "Label", true, false):
 		real_texts += (lbl as Label).text + " | "
-	check("Rank S" in real_texts,
-		"_build_victory_recap_card() awards Rank S for fast high-HP battle with real telemetry (got '%s')" % real_texts)
+	check(("[Dao Rank: S]" in real_texts) and not ("Rank S" in real_texts) and not ("【" in real_texts),
+		"_build_victory_recap_card() awards [Dao Rank: S] for fast high-HP battle with real telemetry (got '%s')" % real_texts)
 	real_recap.free()
 	m4_game.free()
 

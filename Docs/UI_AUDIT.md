@@ -20,7 +20,7 @@ holding a phone. Nothing here would have failed a headless test — a 26-pixel-t
 Thresholds are borrowed, not invented: 44x44 pt is Apple's HIG minimum for a hit target; 4.5:1 and
 3.0:1 are WCAG 2.1 AA for normal and large text.
 
-## Measured state (Milestone #006 — 14 screens × 2 locales = 28 audits)
+## Measured state (Milestone #007 — 14 screens × 2 locales = 28 audits)
 
 `Godot/tools/ui_audit.gd` was expanded from 9 to 14 screens (adding Title Screen, Account Setup, Settings Modal, Season Pass, and Expanded Deck Tools Drawer) and hardened to detect non-clipping parent overflow (`parent_overflow` on enclosing `Button` / `PanelContainer` ancestors) as well as single-line label truncation against enclosing containers.
 

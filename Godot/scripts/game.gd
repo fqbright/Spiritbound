@@ -1004,93 +1004,49 @@ func show_title_screen() -> void:
 	auth_row.add_child(auth_btn)
 	page.add_child(auth_row)
 
-	# Quick OAuth row: Apple, Google, Guest only shown when not yet linked
+	# Quick OAuth stack: Apple HIG Sign in with Apple & Google buttons shown when not yet linked
 	if not is_linked:
-		var oauth_row := HBoxContainer.new()
-		oauth_row.add_theme_constant_override("separation", 6)
+		var oauth_stack := VBoxContainer.new()
+		oauth_stack.name = "TitleOAuthStack"
+		oauth_stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		oauth_stack.add_theme_constant_override("separation", 6)
 
-		var apple_btn := _button("Apple", func():
+		oauth_stack.add_child(_oauth_button("apple", func():
 			SpiritAuth.sign_in_with_apple(self, func(_ok, _p): show_map())
-		, Color("080808"), Vector2(0, 44))
-		apple_btn.name = "TitleAppleBtn"
-		apple_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if font_cjk: apple_btn.add_theme_font_override("font", font_cjk)
-		apple_btn.add_theme_font_size_override("font_size", 11)
-		for st in ["normal", "hover", "pressed"]:
-			var s := _button_style(Color("080808"), 8, Color("444444"), st)
-			s.content_margin_left = 4; s.content_margin_right = 4
-			apple_btn.add_theme_stylebox_override(st, s)
-		var apple_icon := TextureRect.new()
-		apple_icon.name = "OAuthIcon"
-		apple_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		apple_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		apple_icon.texture = load("res://assets/icons/icon_apple.png")
-		apple_icon.custom_minimum_size = Vector2(16, 16)
-		apple_icon.anchor_left = 0.0; apple_icon.anchor_top = 0.0
-		apple_icon.anchor_right = 0.0; apple_icon.anchor_bottom = 0.0
-		apple_icon.offset_left = 8.0; apple_icon.offset_top = 14.0
-		apple_icon.offset_right = 24.0; apple_icon.offset_bottom = 30.0
-		apple_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		apple_btn.add_child(apple_icon)
-		oauth_row.add_child(apple_btn)
-
-		var google_btn := _button("Google", func():
+		, "TitleAppleBtn"))
+		oauth_stack.add_child(_oauth_button("google", func():
 			SpiritAuth.sign_in_with_google(self, func(_ok, _p): show_map())
-		, Color("f0f2f5"), Vector2(0, 44))
-		google_btn.name = "TitleGoogleBtn"
-		google_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		google_btn.add_theme_color_override("font_color", Color("1f1f1f"))
-		google_btn.add_theme_color_override("font_hover_color", Color("111111"))
-		google_btn.add_theme_color_override("font_pressed_color", Color("000000"))
-		if font_cjk: google_btn.add_theme_font_override("font", font_cjk)
-		google_btn.add_theme_font_size_override("font_size", 11)
-		for st in ["normal", "hover", "pressed"]:
-			var s := _button_style(Color("f0f2f5"), 8, Color("cbd5e1"), st)
-			s.content_margin_left = 4; s.content_margin_right = 4
-			google_btn.add_theme_stylebox_override(st, s)
-		var google_icon := TextureRect.new()
-		google_icon.name = "OAuthIcon"
-		google_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		google_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		google_icon.texture = load("res://assets/icons/icon_google.png")
-		google_icon.custom_minimum_size = Vector2(16, 16)
-		google_icon.anchor_left = 0.0; google_icon.anchor_top = 0.0
-		google_icon.anchor_right = 0.0; google_icon.anchor_bottom = 0.0
-		google_icon.offset_left = 8.0; google_icon.offset_top = 14.0
-		google_icon.offset_right = 24.0; google_icon.offset_bottom = 30.0
-		google_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		google_btn.add_child(google_icon)
-		oauth_row.add_child(google_btn)
+		, "TitleGoogleBtn"))
 
-		var guest_label: String = t("ui.auth_guest_short")
-		var guest_btn := _button(guest_label, func():
+		page.add_child(oauth_stack)
+
+	# Bottom utility row: Guest (unlinked only), Language & Settings (44pt Apple HIG) + centered Version row below
+	var bot_row := HBoxContainer.new()
+	bot_row.name = "TitleBotRow"
+	bot_row.add_theme_constant_override("separation", 8)
+	bot_row.alignment = BoxContainer.ALIGNMENT_CENTER
+
+	if not is_linked:
+		var guest_btn := _button(t("ui.auth_guest_short"), func():
 			if not SpiritSave.has_account_name(profile):
 				_create_account(t("ui.default_player_name"))
 			show_map()
-		, Color("17363e"), Vector2(0, 44))
+		, Color("17363e"), Vector2(104, 44))
 		guest_btn.name = "TitleGuestBtn"
-		guest_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		if font_cjk: guest_btn.add_theme_font_override("font", font_cjk)
 		guest_btn.add_theme_font_size_override("font_size", 11)
 		for st in ["normal", "hover", "pressed"]:
 			var s := _button_style(Color("17363e"), 8, Color("2a4e58"), st)
-			s.content_margin_left = 4; s.content_margin_right = 4
+			s.content_margin_left = 6; s.content_margin_right = 6
 			guest_btn.add_theme_stylebox_override(st, s)
-		oauth_row.add_child(guest_btn)
-
-		page.add_child(oauth_row)
-
-	# Bottom utility row: Language & Settings (44pt Apple HIG) + centered Version row below
-	var bot_row := HBoxContainer.new()
-	bot_row.add_theme_constant_override("separation", 8)
-	bot_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		bot_row.add_child(guest_btn)
 
 	var lang_btn := _button("中 / EN", func():
 		lang = "en" if lang == "zh-Hans" else "zh-Hans"
 		profile.language = lang
 		SpiritSave.write(profile)
 		show_title_screen()
-	, Color("142226"), Vector2(110, 44))
+	, Color("142226"), Vector2(104, 44))
 	lang_btn.name = "TitleLangBtn"
 	if font_cjk: lang_btn.add_theme_font_override("font", font_cjk)
 	lang_btn.add_theme_font_size_override("font_size", 11)
@@ -1098,7 +1054,7 @@ func show_title_screen() -> void:
 
 	var set_btn := _button(t("ui.nav_settings"), func():
 		show_settings()
-	, Color("142226"), Vector2(110, 44))
+	, Color("142226"), Vector2(104, 44))
 	set_btn.name = "TitleSettingsBtn"
 	if font_cjk: set_btn.add_theme_font_override("font", font_cjk)
 	set_btn.add_theme_font_size_override("font_size", 11)
@@ -1161,59 +1117,28 @@ func show_account_setup(from_rename: bool = false) -> void:
 	page.add_child(start_btn)
 
 	page.add_child(_label(t("ui.auth_or_continue"), 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER))
-	var auth_row := HBoxContainer.new()
-	auth_row.add_theme_constant_override("separation", 8)
+	var auth_stack := VBoxContainer.new()
+	auth_stack.name = "AccountSetupOAuthStack"
+	auth_stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	auth_stack.add_theme_constant_override("separation", 6)
 
-	var apple_btn := _button("Apple", func():
+	auth_stack.add_child(_oauth_button("apple", func():
 		var chosen_name := field.text.strip_edges()
 		if chosen_name.is_empty(): chosen_name = t("ui.default_player_name")
 		_create_account(chosen_name)
 		_track_account_setup_completed("apple")
 		SpiritAuth.sign_in_with_apple(self, func(_ok, _p): show_map())
-	, Color("080808"), Vector2(0, 44))
-	apple_btn.name = "SignInWithAppleBtn"
-	apple_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var apple_icon := TextureRect.new()
-	apple_icon.name = "OAuthIcon"
-	apple_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	apple_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	apple_icon.texture = load("res://assets/icons/icon_apple.png")
-	apple_icon.custom_minimum_size = Vector2(16, 16)
-	apple_icon.anchor_left = 0.0; apple_icon.anchor_top = 0.0
-	apple_icon.anchor_right = 0.0; apple_icon.anchor_bottom = 0.0
-	apple_icon.offset_left = 10.0; apple_icon.offset_top = 14.0
-	apple_icon.offset_right = 26.0; apple_icon.offset_bottom = 30.0
-	apple_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	apple_btn.add_child(apple_icon)
-	auth_row.add_child(apple_btn)
+	, "SignInWithAppleBtn"))
 
-	var google_btn := _button("Google", func():
+	auth_stack.add_child(_oauth_button("google", func():
 		var chosen_name := field.text.strip_edges()
 		if chosen_name.is_empty(): chosen_name = t("ui.default_player_name")
 		_create_account(chosen_name)
 		_track_account_setup_completed("google")
 		SpiritAuth.sign_in_with_google(self, func(_ok, _p): show_map())
-	, Color("f0f2f5"), Vector2(0, 44))
-	google_btn.name = "SignInWithGoogleBtn"
-	google_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	google_btn.add_theme_color_override("font_color", Color("1f1f1f"))
-	google_btn.add_theme_color_override("font_hover_color", Color("111111"))
-	google_btn.add_theme_color_override("font_pressed_color", Color("000000"))
-	var google_icon := TextureRect.new()
-	google_icon.name = "OAuthIcon"
-	google_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	google_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	google_icon.texture = load("res://assets/icons/icon_google.png")
-	google_icon.custom_minimum_size = Vector2(16, 16)
-	google_icon.anchor_left = 0.0; google_icon.anchor_top = 0.0
-	google_icon.anchor_right = 0.0; google_icon.anchor_bottom = 0.0
-	google_icon.offset_left = 10.0; google_icon.offset_top = 14.0
-	google_icon.offset_right = 26.0; google_icon.offset_bottom = 30.0
-	google_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	google_btn.add_child(google_icon)
-	auth_row.add_child(google_btn)
+	, "SignInWithGoogleBtn"))
 
-	page.add_child(auth_row)
+	page.add_child(auth_stack)
 
 	var email_btn := _button(t("ui.auth_email_tab"), func():
 		var chosen_name := field.text.strip_edges()
@@ -1230,7 +1155,8 @@ func show_account_setup(from_rename: bool = false) -> void:
 	var lang_btn := _button(t("ui.lang_toggle"), func(): lang = "en" if lang == "zh-Hans" else "zh-Hans"; profile.language = lang; show_account_setup(), Color("17363e"), Vector2(0, 44))
 	lang_btn.name = "AccountLangBtn"
 	page.add_child(lang_btn)
-	field.grab_focus()
+	if not field.text.is_empty():
+		field.grab_focus()
 
 func _create_account(raw_name: String) -> void:
 	var chosen := raw_name.strip_edges()
@@ -2010,6 +1936,52 @@ func _button(text: String, callback: Callable, color := PANEL, min_size := Vecto
 	if callback.is_valid():
 		_bind_touch_guard(value, callback)
 	return value
+
+func _oauth_button(provider: String, on_press: Callable, btn_name: String, font_size: int = 12) -> Button:
+	var is_apple: bool = (provider == "apple")
+	var label_text: String = t("ui.auth_apple") if is_apple else t("ui.auth_google")
+	var bg_col: Color = Color("080808") if is_apple else Color("f0f2f5")
+	var border_col: Color = Color("444444") if is_apple else Color("cbd5e1")
+	var icon_path: String = "res://assets/icons/icon_apple.png" if is_apple else "res://assets/icons/icon_google.png"
+
+	var btn := _button(label_text, on_press, bg_col, Vector2(0, 44))
+	btn.name = btn_name
+	btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if font_cjk:
+		btn.add_theme_font_override("font", font_cjk)
+	btn.add_theme_font_size_override("font_size", font_size)
+	if is_apple:
+		btn.add_theme_color_override("font_color", Color.WHITE)
+		btn.add_theme_color_override("font_hover_color", Color.WHITE)
+		btn.add_theme_color_override("font_pressed_color", Color("e5e7eb"))
+	else:
+		btn.add_theme_color_override("font_color", Color("1f1f1f"))
+		btn.add_theme_color_override("font_hover_color", Color("111111"))
+		btn.add_theme_color_override("font_pressed_color", Color("000000"))
+
+	for st in ["normal", "hover", "pressed"]:
+		var s := _button_style(bg_col, 8, border_col, st)
+		s.content_margin_left = 36
+		s.content_margin_right = 12
+		btn.add_theme_stylebox_override(st, s)
+
+	var icon := TextureRect.new()
+	icon.name = "OAuthIcon"
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.texture = load(icon_path)
+	icon.custom_minimum_size = Vector2(16, 16)
+	icon.anchor_left = 0.0
+	icon.anchor_top = 0.0
+	icon.anchor_right = 0.0
+	icon.anchor_bottom = 0.0
+	icon.offset_left = 12.0
+	icon.offset_top = 14.0
+	icon.offset_right = 28.0
+	icon.offset_bottom = 30.0
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	btn.add_child(icon)
+	return btn
 
 func _create_card_cost_badge(cost: int, accent: Color, can_afford: bool = true, diameter: float = 26.0) -> Control:
 	var badge := Panel.new()
@@ -3241,7 +3213,10 @@ func show_settings() -> void:
 
 	var panel := PanelContainer.new()
 	var vp_w: int = int(get_viewport_rect().size.x)
-	panel.custom_minimum_size = Vector2(mini(320, vp_w - 32), 0)
+	if vp_w <= 0: vp_w = 390
+	var vp_h: int = int(get_viewport_rect().size.y)
+	if vp_h <= 0: vp_h = 844
+	panel.custom_minimum_size = Vector2(mini(328, vp_w - 24), 0)
 	var panel_style := _panel(Color("0e1d22"), 14, GOLD)
 	panel_style.content_margin_left = 16
 	panel_style.content_margin_right = 16
@@ -3251,21 +3226,15 @@ func show_settings() -> void:
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	center.add_child(panel)
 
-	var scroll := TouchScrollContainer.new()
-	scroll.allow_vertical = true
-	var max_h: int = mini(520, int(get_viewport_rect().size.y) - 60)
-	scroll.custom_minimum_size = Vector2(mini(288, vp_w - 64), max_h)
-	panel.add_child(scroll)
+	var outer := VBoxContainer.new()
+	outer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	outer.add_theme_constant_override("separation", 10)
+	panel.add_child(outer)
 
-	var list := VBoxContainer.new()
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 12)
-	scroll.add_child(list)
-
-	# Header
+	# Pinned Header (always reachable regardless of scroll offset)
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", 8)
-	list.add_child(head)
+	outer.add_child(head)
 	var title_box := VBoxContainer.new()
 	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_box.add_child(_label(t("ui.settings_title"), 16, GOLD))
@@ -3276,7 +3245,175 @@ func show_settings() -> void:
 	close_btn.name = "SettingsCloseBtn"
 	head.add_child(close_btn)
 
-	# 1. Language Option
+	var scroll := TouchScrollContainer.new()
+	scroll.name = "SettingsScroll"
+	scroll.allow_vertical = true
+	scroll.allow_horizontal = false
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.show_vertical_scrollbar = true
+	var max_h: int = mini(470, vp_h - 140)
+	scroll.custom_minimum_size = Vector2(mini(296, vp_w - 56), max_h)
+	outer.add_child(scroll)
+
+	var list_margin := MarginContainer.new()
+	list_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list_margin.add_theme_constant_override("margin_right", 8)
+	scroll.add_child(list_margin)
+
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 12)
+	list_margin.add_child(list)
+
+	# 1. Account & Cloud Save Option (promoted above the fold for App Store Guideline 5.1.1(v))
+	var account_box := VBoxContainer.new()
+	account_box.add_theme_constant_override("separation", 6)
+	account_box.add_child(_label(t("ui.settings_account"), 12, GOLD))
+	account_box.add_child(_label(t("ui.settings_account_desc"), 9, MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+
+	var is_linked := SpiritSave.is_cloud_linked(profile)
+	var provider: String = SpiritSave.account_provider(profile)
+
+	if not is_linked:
+		var status_lbl := _label(t("ui.auth_status_guest"), 10, Color("e09c48"))
+		account_box.add_child(status_lbl)
+
+		var open_auth_btn := _button(t("ui.auth_modal_title"), func():
+			_close_settings()
+			show_auth_modal(func(): show_settings())
+		, JADE, Vector2(0, 44))
+		open_auth_btn.name = "OpenAuthModalBtn"
+		open_auth_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		account_box.add_child(open_auth_btn)
+
+		account_box.add_child(_oauth_button("apple", func():
+			SpiritAuth.sign_in_with_apple(self, func(_ok, _p):
+				_close_settings()
+				show_settings()
+			)
+		, "SignInWithAppleBtn"))
+
+		account_box.add_child(_oauth_button("google", func():
+			SpiritAuth.sign_in_with_google(self, func(_ok, _p):
+				_close_settings()
+				show_settings()
+			)
+		, "SignInWithGoogleBtn"))
+	else:
+		var account_info: Dictionary = profile.get("account", {})
+		var email_str: String = str(account_info.get("email", ""))
+		var uid_str: String = str(account_info.get("user_id", ""))
+		var display_id: String = email_str if not email_str.is_empty() else uid_str.substr(0, 16)
+		var linked_text: String = ""
+		if provider == "apple":
+			linked_text = tf("ui.auth_linked_apple", display_id)
+		elif provider == "google":
+			linked_text = tf("ui.auth_linked_google", display_id)
+		else:
+			linked_text = tf("ui.auth_linked_supabase", display_id)
+
+		var linked_lbl := _label(linked_text, 10, JADE, HORIZONTAL_ALIGNMENT_LEFT, true)
+		account_box.add_child(linked_lbl)
+
+		var sync_btn := _button(t("ui.auth_cloud_sync_now"), func():
+			SpiritAuth.sync_cloud_save(self)
+		, Color("1a3d34"), Vector2(0, 44))
+		sync_btn.name = "CloudSyncBtn"
+		sync_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		account_box.add_child(sync_btn)
+
+		var sync_row := HBoxContainer.new()
+		sync_row.add_theme_constant_override("separation", 8)
+
+		var switch_btn := _button(t("ui.auth_switch_account"), func():
+			_close_settings()
+			show_auth_modal(func(): show_settings())
+		, Color("17363e"), Vector2(0, 44))
+		switch_btn.name = "SwitchAccountBtn"
+		switch_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for st_name in ["normal", "hover", "pressed", "disabled"]:
+			var sb: StyleBox = switch_btn.get_theme_stylebox(st_name)
+			if sb is StyleBoxFlat:
+				(sb as StyleBoxFlat).content_margin_left = 6
+				(sb as StyleBoxFlat).content_margin_right = 6
+		sync_row.add_child(switch_btn)
+
+		var signout_btn := _button(t("ui.auth_sign_out"), func():
+			SpiritAuth.sign_out(self, func(_ok):
+				_close_settings()
+				show_settings()
+			)
+		, Color("3d1f1f"), Vector2(0, 44))
+		signout_btn.name = "SignOutBtn"
+		signout_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for st_name in ["normal", "hover", "pressed", "disabled"]:
+			var sb: StyleBox = signout_btn.get_theme_stylebox(st_name)
+			if sb is StyleBoxFlat:
+				(sb as StyleBoxFlat).content_margin_left = 6
+				(sb as StyleBoxFlat).content_margin_right = 6
+		sync_row.add_child(signout_btn)
+
+		account_box.add_child(sync_row)
+
+		# Account deletion (Docs/LAUNCH_READINESS.md Section 1) — Apple Guideline 5.1.1(v)
+		# requires an in-app deletion path for any app offering account creation, which this one
+		# does via Apple/Google/email sign-in. Gated to cloud-linked accounts only, matching the
+		# guideline's own scope: a guest never created an account in the first place.
+		var delete_account_btn := _button(t("ui.account_delete_btn"), func():
+			_close_settings()
+			show_delete_account_modal()
+		, Color("2a0f0f"), Vector2(0, 44))
+		delete_account_btn.name = "DeleteAccountBtn"
+		delete_account_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		account_box.add_child(delete_account_btn)
+		account_box.add_child(_label(t("ui.account_delete_desc"), 10, Color("d49a9a"), HORIZONTAL_ALIGNMENT_LEFT, true))
+
+	list.add_child(account_box)
+
+	# 2. Legal & Store Compliance Section (above the fold alongside Account)
+	var legal_box := VBoxContainer.new()
+	legal_box.add_theme_constant_override("separation", 6)
+	legal_box.add_child(_label(t("ui.legal_links"), 12, GOLD))
+
+	if PurchaseService.provider_available():
+		var restore_btn := _button(t("ui.restore_purchases"), func():
+			PurchaseService.restore_purchases_flow(self)
+		, Color("1f3d35"), Vector2(0, 44))
+		restore_btn.name = "RestorePurchasesBtn"
+		restore_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		legal_box.add_child(restore_btn)
+
+	var legal_row := HBoxContainer.new()
+	legal_row.add_theme_constant_override("separation", 8)
+
+	var priv_btn := _button(t("ui.privacy_policy_title"), func():
+		show_legal_modal(t("ui.privacy_policy_title"), t("ui.privacy_policy_content"))
+	, Color("1c2430"), Vector2(0, 44))
+	priv_btn.name = "PrivacyPolicyBtn"
+	priv_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for st_name in ["normal", "hover", "pressed", "disabled"]:
+		var sb: StyleBox = priv_btn.get_theme_stylebox(st_name)
+		if sb is StyleBoxFlat:
+			(sb as StyleBoxFlat).content_margin_left = 6
+			(sb as StyleBoxFlat).content_margin_right = 6
+	legal_row.add_child(priv_btn)
+
+	var tos_btn := _button(t("ui.terms_of_service_title"), func():
+		show_legal_modal(t("ui.terms_of_service_title"), t("ui.terms_of_service_content"))
+	, Color("1c2430"), Vector2(0, 44))
+	tos_btn.name = "TermsOfServiceBtn"
+	tos_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for st_name in ["normal", "hover", "pressed", "disabled"]:
+		var sb: StyleBox = tos_btn.get_theme_stylebox(st_name)
+		if sb is StyleBoxFlat:
+			(sb as StyleBoxFlat).content_margin_left = 6
+			(sb as StyleBoxFlat).content_margin_right = 6
+	legal_row.add_child(tos_btn)
+
+	legal_box.add_child(legal_row)
+	list.add_child(legal_box)
+
+	# 3. Language Option
 	var lang_box := VBoxContainer.new()
 	lang_box.add_theme_constant_override("separation", 6)
 	lang_box.add_child(_label(t("ui.settings_lang"), 12, TEXT))
@@ -3292,7 +3429,7 @@ func show_settings() -> void:
 	lang_box.add_child(lang_row)
 	list.add_child(lang_box)
 
-	# 2. Battle Speed Option
+	# 4. Battle Speed Option
 	var speed_box := VBoxContainer.new()
 	speed_box.add_theme_constant_override("separation", 6)
 	speed_box.add_child(_label(t("ui.settings_speed"), 12, TEXT))
@@ -3311,7 +3448,7 @@ func show_settings() -> void:
 	speed_box.add_child(speed_row)
 	list.add_child(speed_box)
 
-	# 3. Audio / Music Option
+	# 5. Audio / Music & SFX Option
 	var audio_box := VBoxContainer.new()
 	audio_box.add_theme_constant_override("separation", 6)
 	audio_box.add_child(_label(t("ui.settings_audio"), 12, TEXT))
@@ -3355,7 +3492,7 @@ func show_settings() -> void:
 	audio_box.add_child(sfx_row)
 	list.add_child(audio_box)
 
-	# 3b. Haptic Feedback Option
+	# 6. Haptic Feedback Option
 	var haptic_box := VBoxContainer.new()
 	haptic_box.add_theme_constant_override("separation", 4)
 	haptic_box.add_child(_label(t("ui.settings_haptics"), 12, TEXT))
@@ -3366,7 +3503,7 @@ func show_settings() -> void:
 	haptic_box.add_child(haptic_btn)
 	list.add_child(haptic_box)
 
-	# 4. Reduce Motion Option
+	# 7. Reduce Motion Option
 	var motion_box := VBoxContainer.new()
 	motion_box.add_theme_constant_override("separation", 4)
 	motion_box.add_child(_label(t("ui.settings_reduce_motion"), 12, TEXT))
@@ -3377,7 +3514,7 @@ func show_settings() -> void:
 	motion_box.add_child(motion_btn)
 	list.add_child(motion_box)
 
-	# 4a. Ultra Fast Combat Mode
+	# 8. Ultra Fast Combat Mode
 	var fast_combat_box := VBoxContainer.new()
 	fast_combat_box.add_theme_constant_override("separation", 4)
 	fast_combat_box.add_child(_label(t("ui.settings_fast_combat"), 12, TEXT))
@@ -3393,7 +3530,7 @@ func show_settings() -> void:
 	fast_combat_box.add_child(fast_combat_btn)
 	list.add_child(fast_combat_box)
 
-	# 4b. Text Size Option (accessibility)
+	# 9. Text Size Option (accessibility)
 	var text_size_box := VBoxContainer.new()
 	text_size_box.add_theme_constant_override("separation", 6)
 	text_size_box.add_child(_label(t("ui.settings_text_size"), 12, TEXT))
@@ -3416,7 +3553,7 @@ func show_settings() -> void:
 	text_size_box.add_child(text_size_row)
 	list.add_child(text_size_box)
 
-	# 4c. Frame Rate / FPS Option
+	# 10. Frame Rate / FPS & Eco Mode Option
 	var fps_box := VBoxContainer.new()
 	fps_box.add_theme_constant_override("separation", 6)
 	fps_box.add_child(_label(t("ui.settings_fps"), 12, TEXT))
@@ -3464,123 +3601,7 @@ func show_settings() -> void:
 	fps_box.add_child(eco_btn)
 	list.add_child(fps_box)
 
-	# 5. Account & Cloud Save Option
-	var account_box := VBoxContainer.new()
-	account_box.add_theme_constant_override("separation", 6)
-	account_box.add_child(_label(t("ui.settings_account"), 12, GOLD))
-	account_box.add_child(_label(t("ui.settings_account_desc"), 9, MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
-
-	var is_linked := SpiritSave.is_cloud_linked(profile)
-	var provider: String = SpiritSave.account_provider(profile)
-
-	if not is_linked:
-		var status_lbl := _label(t("ui.auth_status_guest"), 10, Color("e09c48"))
-		account_box.add_child(status_lbl)
-
-		var open_auth_btn := _button(t("ui.auth_modal_title"), func():
-			_close_settings()
-			show_auth_modal(func(): show_settings())
-		, JADE, Vector2(0, 44))
-		open_auth_btn.name = "OpenAuthModalBtn"
-		account_box.add_child(open_auth_btn)
-
-		# Apple Login Button (Authentic iOS dark style with Apple logo)
-		var apple_btn := _button(t("ui.auth_apple"), func():
-			SpiritAuth.sign_in_with_apple(self, func(_ok, _p):
-				_close_settings()
-				show_settings()
-			)
-		, Color("080808"), Vector2(0, 44))
-		apple_btn.name = "SignInWithAppleBtn"
-		var apple_icon := TextureRect.new()
-		apple_icon.texture = load("res://assets/icons/icon_apple.png")
-		apple_icon.custom_minimum_size = Vector2(20, 20)
-		apple_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		apple_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		apple_icon.position = Vector2(14, 12)
-		apple_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		apple_btn.add_child(apple_icon)
-		account_box.add_child(apple_btn)
-
-		# Google Login Button (Authentic light style with Google 4-color 'G')
-		var google_btn := _button(t("ui.auth_google"), func():
-			SpiritAuth.sign_in_with_google(self, func(_ok, _p):
-				_close_settings()
-				show_settings()
-			)
-		, Color("f0f2f5"), Vector2(0, 44))
-		google_btn.name = "SignInWithGoogleBtn"
-		google_btn.add_theme_color_override("font_color", Color("1f1f1f"))
-		google_btn.add_theme_color_override("font_hover_color", Color("111111"))
-		google_btn.add_theme_color_override("font_pressed_color", Color("000000"))
-		var google_icon := TextureRect.new()
-		google_icon.texture = load("res://assets/icons/icon_google.png")
-		google_icon.custom_minimum_size = Vector2(20, 20)
-		google_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		google_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		google_icon.position = Vector2(14, 12)
-		google_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		google_btn.add_child(google_icon)
-		account_box.add_child(google_btn)
-	else:
-		var account_info: Dictionary = profile.get("account", {})
-		var email_str: String = str(account_info.get("email", ""))
-		var uid_str: String = str(account_info.get("user_id", ""))
-		var display_id: String = email_str if not email_str.is_empty() else uid_str.substr(0, 16)
-		var linked_text: String = ""
-		if provider == "apple":
-			linked_text = tf("ui.auth_linked_apple", display_id)
-		elif provider == "google":
-			linked_text = tf("ui.auth_linked_google", display_id)
-		else:
-			linked_text = tf("ui.auth_linked_supabase", display_id)
-
-		var linked_lbl := _label(linked_text, 10, JADE)
-		account_box.add_child(linked_lbl)
-
-		var sync_row := HBoxContainer.new()
-		sync_row.add_theme_constant_override("separation", 8)
-
-		var sync_btn := _button(t("ui.auth_cloud_sync_now"), func():
-			SpiritAuth.sync_cloud_save(self)
-		, Color("1a3d34"), Vector2(44, 44))
-		sync_btn.name = "CloudSyncBtn"
-		sync_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		sync_row.add_child(sync_btn)
-
-		var switch_btn := _button(t("ui.auth_switch_account"), func():
-			_close_settings()
-			show_auth_modal(func(): show_settings())
-		, Color("17363e"), Vector2(44, 44))
-		switch_btn.name = "SwitchAccountBtn"
-		switch_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		sync_row.add_child(switch_btn)
-
-		var signout_btn := _button(t("ui.auth_sign_out"), func():
-			SpiritAuth.sign_out(self, func(_ok):
-				_close_settings()
-				show_settings()
-			)
-		, Color("3d1f1f"), Vector2(44, 44))
-		signout_btn.name = "SignOutBtn"
-		signout_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		sync_row.add_child(signout_btn)
-
-		account_box.add_child(sync_row)
-
-		# Account deletion (Docs/LAUNCH_READINESS.md Section 1) — Apple Guideline 5.1.1(v)
-		# requires an in-app deletion path for any app offering account creation, which this one
-		# does via Apple/Google/email sign-in. Gated to cloud-linked accounts only, matching the
-		# guideline's own scope: a guest never created an account in the first place.
-		var delete_account_btn := _button(t("ui.account_delete_btn"), func():
-			_close_settings()
-			show_delete_account_modal()
-		, Color("2a0f0f"), Vector2(0, 44))
-		delete_account_btn.name = "DeleteAccountBtn"
-		account_box.add_child(delete_account_btn)
-		account_box.add_child(_label(t("ui.account_delete_desc"), 10, Color("d49a9a"), HORIZONTAL_ALIGNMENT_LEFT, true))
-
-	# 4c. Cinematic Intro Video Replay
+	# 11. Cinematic Intro Video Replay
 	var intro_box := VBoxContainer.new()
 	intro_box.add_theme_constant_override("separation", 6)
 	intro_box.add_child(_label(t("ui.settings_replay_intro"), 12, TEXT))
@@ -3595,6 +3616,7 @@ func show_settings() -> void:
 	intro_box.add_child(replay_intro_btn)
 	list.add_child(intro_box)
 
+	# 12. Return to Title
 	var ret_title_box := VBoxContainer.new()
 	ret_title_box.add_theme_constant_override("separation", 6)
 	var return_title_btn := _button(t("ui.title_return"), func():
@@ -3605,41 +3627,6 @@ func show_settings() -> void:
 	return_title_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	ret_title_box.add_child(return_title_btn)
 	list.add_child(ret_title_box)
-
-	list.add_child(account_box)
-
-	# 6. Legal & Store Compliance Section
-	var legal_box := VBoxContainer.new()
-	legal_box.add_theme_constant_override("separation", 6)
-	legal_box.add_child(_label(t("ui.legal_links"), 12, GOLD))
-
-	if PurchaseService.provider_available():
-		var restore_btn := _button(t("ui.restore_purchases"), func():
-			PurchaseService.restore_purchases_flow(self)
-		, Color("1f3d35"), Vector2(0, 44))
-		restore_btn.name = "RestorePurchasesBtn"
-		restore_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		legal_box.add_child(restore_btn)
-
-	var legal_row := HBoxContainer.new()
-	legal_row.add_theme_constant_override("separation", 8)
-
-	var priv_btn := _button(t("ui.privacy_policy_title"), func():
-		show_legal_modal(t("ui.privacy_policy_title"), t("ui.privacy_policy_content"))
-	, Color("1c2430"), Vector2(0, 44))
-	priv_btn.name = "PrivacyPolicyBtn"
-	priv_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	legal_row.add_child(priv_btn)
-
-	var tos_btn := _button(t("ui.terms_of_service_title"), func():
-		show_legal_modal(t("ui.terms_of_service_title"), t("ui.terms_of_service_content"))
-	, Color("1c2430"), Vector2(0, 44))
-	tos_btn.name = "TermsOfServiceBtn"
-	tos_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	legal_row.add_child(tos_btn)
-
-	legal_box.add_child(legal_row)
-	list.add_child(legal_box)
 
 func show_legal_modal(title_text: String, content_text: String) -> void:
 	var existing: Node = overlay.get_node_or_null("LegalModal")
@@ -3671,17 +3658,26 @@ func show_legal_modal(title_text: String, content_text: String) -> void:
 	center.add_child(panel)
 
 	var scroll := TouchScrollContainer.new()
+	scroll.name = "LegalScroll"
 	scroll.allow_vertical = true
+	scroll.allow_horizontal = false
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.show_vertical_scrollbar = true
 	var vp_h: int = 800
 	if is_inside_tree() and get_viewport_rect().size.y > 0:
 		vp_h = int(get_viewport_rect().size.y)
 	scroll.custom_minimum_size = Vector2(mini(308, vp_w - 64), mini(480, vp_h - 100))
 	panel.add_child(scroll)
 
+	var list_margin := MarginContainer.new()
+	list_margin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list_margin.add_theme_constant_override("margin_right", 8)
+	scroll.add_child(list_margin)
+
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", 12)
-	scroll.add_child(list)
+	list_margin.add_child(list)
 
 	var head := HBoxContainer.new()
 	var legal_title := _label(title_text, 15, GOLD)
@@ -4001,59 +3997,28 @@ func show_auth_modal(on_success: Callable = Callable()) -> void:
 	# Quick OAuth divider
 	vbox.add_child(_label(t("ui.auth_or_continue"), 9, MUTED, HORIZONTAL_ALIGNMENT_CENTER))
 
-	var oauth_row := HBoxContainer.new()
-	oauth_row.add_theme_constant_override("separation", 8)
+	var oauth_stack := VBoxContainer.new()
+	oauth_stack.name = "AuthModalOAuthStack"
+	oauth_stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	oauth_stack.add_theme_constant_override("separation", 6)
 
-	var apple_btn := _button("Apple", func():
+	oauth_stack.add_child(_oauth_button("apple", func():
 		SpiritAuth.sign_in_with_apple(self, func(ok, _p):
 			if ok:
 				_close_auth_modal()
 				if on_success.is_valid(): on_success.call()
 		)
-	, Color("080808"), Vector2(0, 44))
-	apple_btn.name = "AuthAppleBtn"
-	apple_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var apple_icon := TextureRect.new()
-	apple_icon.name = "OAuthIcon"
-	apple_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	apple_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	apple_icon.texture = load("res://assets/icons/icon_apple.png")
-	apple_icon.custom_minimum_size = Vector2(16, 16)
-	apple_icon.anchor_left = 0.0; apple_icon.anchor_top = 0.0
-	apple_icon.anchor_right = 0.0; apple_icon.anchor_bottom = 0.0
-	apple_icon.offset_left = 8.0; apple_icon.offset_top = 14.0
-	apple_icon.offset_right = 24.0; apple_icon.offset_bottom = 30.0
-	apple_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	apple_btn.add_child(apple_icon)
-	oauth_row.add_child(apple_btn)
+	, "AuthAppleBtn"))
 
-	var google_btn := _button("Google", func():
+	oauth_stack.add_child(_oauth_button("google", func():
 		SpiritAuth.sign_in_with_google(self, func(ok, _p):
 			if ok:
 				_close_auth_modal()
 				if on_success.is_valid(): on_success.call()
 		)
-	, Color("f0f2f5"), Vector2(0, 44))
-	google_btn.name = "AuthGoogleBtn"
-	google_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	google_btn.add_theme_color_override("font_color", Color("1f1f1f"))
-	google_btn.add_theme_color_override("font_hover_color", Color("111111"))
-	google_btn.add_theme_color_override("font_pressed_color", Color("000000"))
-	var google_icon := TextureRect.new()
-	google_icon.name = "OAuthIcon"
-	google_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	google_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	google_icon.texture = load("res://assets/icons/icon_google.png")
-	google_icon.custom_minimum_size = Vector2(16, 16)
-	google_icon.anchor_left = 0.0; google_icon.anchor_top = 0.0
-	google_icon.anchor_right = 0.0; google_icon.anchor_bottom = 0.0
-	google_icon.offset_left = 8.0; google_icon.offset_top = 14.0
-	google_icon.offset_right = 24.0; google_icon.offset_bottom = 30.0
-	google_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	google_btn.add_child(google_icon)
-	oauth_row.add_child(google_btn)
+	, "AuthGoogleBtn"))
 
-	vbox.add_child(oauth_row)
+	vbox.add_child(oauth_stack)
 
 	# Guest play button
 	var guest_btn := _button(t("ui.auth_guest_start"), func():
@@ -4951,20 +4916,21 @@ func _build_victory_recap_card(stats: Dictionary) -> Control:
 	var cards_played: int = int(stats.get("cards_played", 0))
 	var is_synthetic: bool = raw_turns <= 0 or ((direct_dmg + dot_dmg) <= 0 and cards_played <= 0)
 	var p_hp: int = int(profile.get("health", 60))
-	var rank_str := "中品 · 玄阶 B" if lang != "en" else "Rank B"
+	var rank_str := "中品 · 玄阶 B" if lang != "en" else "B"
 	var rank_col := Color("a7f3d0")
 	if not is_synthetic and turns <= 4 and p_hp >= 45:
-		rank_str = "极境 · 天阶 S" if lang != "en" else "Rank S"
+		rank_str = "极境 · 天阶 S" if lang != "en" else "S"
 		rank_col = Color("ffd700")
 	elif not is_synthetic and turns <= 8 and p_hp >= 25:
-		rank_str = "上品 · 地阶 A" if lang != "en" else "Rank A"
+		rank_str = "上品 · 地阶 A" if lang != "en" else "A"
 		rank_col = Color("67e8f9")
 
 	var title_row := HBoxContainer.new()
 	title_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	title_row.add_theme_constant_override("separation", 10)
 	title_row.add_child(_label(t("ui.recap_title"), 11, GOLD))
-	title_row.add_child(_label("【%s】" % tf("ui.recap_rank", rank_str), 10, rank_col))
+	var rank_wrap_fmt: String = "【%s】" if lang != "en" else "[%s]"
+	title_row.add_child(_label(rank_wrap_fmt % tf("ui.recap_rank", rank_str), 10, rank_col))
 	vstack.add_child(title_row)
 
 	var row1 := HBoxContainer.new()

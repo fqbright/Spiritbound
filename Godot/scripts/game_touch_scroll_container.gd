@@ -19,31 +19,62 @@ var _pos := Vector2.ZERO
 var drag_threshold := 8.0
 var allow_horizontal := false
 var allow_vertical := true
+@export var show_vertical_scrollbar: bool = false: set = _set_show_vertical_scrollbar
 
 # Fraction of the fling speed surviving one second. Lower stops sooner.
 const FRICTION := 0.06
 const MIN_SPEED := 8.0
 const MAX_SPEED := 6000.0
 
+func _set_show_vertical_scrollbar(val: bool) -> void:
+	show_vertical_scrollbar = val
+	if is_inside_tree():
+		_apply_scrollbar_style()
+
+func _apply_scrollbar_style() -> void:
+	var v_bar := get_v_scroll_bar()
+	if show_vertical_scrollbar:
+		vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+		if v_bar:
+			v_bar.visible = true
+			v_bar.modulate.a = 1.0
+			v_bar.custom_minimum_size = Vector2(6, 0)
+			v_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var track := StyleBoxFlat.new()
+			track.bg_color = Color("0a1418", 0.55)
+			track.set_corner_radius_all(3)
+			v_bar.add_theme_stylebox_override("scroll", track)
+			var grabber := StyleBoxFlat.new()
+			grabber.bg_color = Color("c49b4f", 0.72)
+			grabber.set_corner_radius_all(3)
+			var grabber_active := StyleBoxFlat.new()
+			grabber_active.bg_color = Color("e5be6e", 0.90)
+			grabber_active.set_corner_radius_all(3)
+			v_bar.add_theme_stylebox_override("grabber", grabber)
+			v_bar.add_theme_stylebox_override("grabber_highlight", grabber_active)
+			v_bar.add_theme_stylebox_override("grabber_pressed", grabber_active)
+	else:
+		vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+		if v_bar:
+			v_bar.visible = false
+			v_bar.modulate.a = 0.0
+			v_bar.custom_minimum_size = Vector2.ZERO
+			v_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			v_bar.add_theme_stylebox_override("scroll", StyleBoxEmpty.new())
+			var empty := StyleBoxEmpty.new()
+			v_bar.add_theme_stylebox_override("grabber", empty)
+			v_bar.add_theme_stylebox_override("grabber_highlight", empty)
+			v_bar.add_theme_stylebox_override("grabber_pressed", empty)
+
 func _ready() -> void:
 	set_process(true)
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	_pos = Vector2(float(scroll_horizontal), float(scroll_vertical))
 
-	vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
-	horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+	if horizontal_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED:
+		horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 
-	var v_bar := get_v_scroll_bar()
-	if v_bar:
-		v_bar.visible = false
-		v_bar.modulate.a = 0.0
-		v_bar.custom_minimum_size = Vector2.ZERO
-		v_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		v_bar.add_theme_stylebox_override("scroll", StyleBoxEmpty.new())
-		var empty := StyleBoxEmpty.new()
-		v_bar.add_theme_stylebox_override("grabber", empty)
-		v_bar.add_theme_stylebox_override("grabber_highlight", empty)
-		v_bar.add_theme_stylebox_override("grabber_pressed", empty)
+	_apply_scrollbar_style()
 
 	var h_bar := get_h_scroll_bar()
 	if h_bar:

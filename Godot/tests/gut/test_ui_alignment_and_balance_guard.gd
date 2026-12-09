@@ -231,12 +231,19 @@ func test_title_login_screen_buttons_and_labels_no_overflow():
 		var google_btn: Control = g.root.find_child("TitleGoogleBtn", true, false)
 		var guest_btn: Button = g.root.find_child("TitleGuestBtn", true, false) as Button
 		if apple_btn and google_btn and guest_btn:
-			var oauth_row: HBoxContainer = apple_btn.get_parent() as HBoxContainer
-			assert_not_null(oauth_row, "[%s] oauth_row exists" % lang)
-			if oauth_row:
-				var oauth_w: float = oauth_row.get_combined_minimum_size().x
+			var oauth_stack: VBoxContainer = apple_btn.get_parent() as VBoxContainer
+			assert_not_null(oauth_stack, "[%s] TitleOAuthStack VBoxContainer exists" % lang)
+			if oauth_stack:
+				assert_eq(oauth_stack.name, "TitleOAuthStack", "[%s] OAuth stack named TitleOAuthStack" % lang)
+				assert_eq(google_btn.get_parent(), oauth_stack, "[%s] TitleGoogleBtn shares TitleOAuthStack" % lang)
+				var oauth_w: float = oauth_stack.get_combined_minimum_size().x
 				assert_true(oauth_w <= 366.0,
-					"[%s] Title oauth_row width (%f) must be <= 366.0" % [lang, oauth_w])
+					"[%s] Title TitleOAuthStack width (%f) must be <= 366.0" % [lang, oauth_w])
+			var bot_row: HBoxContainer = guest_btn.get_parent() as HBoxContainer
+			assert_not_null(bot_row, "[%s] TitleGuestBtn resides in bottom utility HBoxContainer" % lang)
+			if bot_row:
+				assert_true(bot_row.get_combined_minimum_size().x <= 366.0,
+					"[%s] Title bot_row width (%f) must be <= 366.0" % [lang, bot_row.get_combined_minimum_size().x])
 			# Assert guest button has concise label, avoiding the unlinked paragraph
 			assert_true(guest_btn.text == "游客账号" or guest_btn.text == "Guest",
 				"[%s] TitleGuestBtn has concise label '%s'" % [lang, guest_btn.text])

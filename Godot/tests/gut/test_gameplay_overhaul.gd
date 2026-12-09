@@ -322,7 +322,7 @@ func test_phase17_masterpiece_systems():
 	var profile: Dictionary = SpiritSave.defaults(content)
 	assert_true(profile.has("deck_preset_names"), "Profile has deck_preset_names field")
 	assert_true(profile.deck_preset_names is Dictionary, "deck_preset_names is a Dictionary")
-	assert_eq(profile.deck_preset_names.get("1", ""), "预设 1", "Default preset 1 name is 预设 1")
+	assert_eq(profile.deck_preset_names.get("1", ""), "方案 I", "Default preset 1 name is 方案 I")
 	profile.deck_preset_names["1"] = "九天离火阵"
 	assert_eq(profile.deck_preset_names.get("1", ""), "九天离火阵", "Custom preset name applied")
 

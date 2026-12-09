@@ -1434,6 +1434,21 @@ func _calc_preset_archetype(p_deck: Array) -> String:
 			"poison": return "☠️"
 	return "⚔️"
 
+func _resolve_preset_name(slot_idx: int) -> String:
+	var raw_name: String = str(g.profile.get("deck_preset_names", {}).get(str(slot_idx), "")).strip_edges()
+	if raw_name.is_empty():
+		return g.t("ui.deck_preset_%d" % slot_idx)
+	var roman_map: Dictionary = {1: "I", 2: "II", 3: "III"}
+	var roman: String = str(roman_map.get(slot_idx, str(slot_idx)))
+	var default_names: Array[String] = [
+		"预设 %d" % slot_idx,
+		"方案 %s" % roman,
+		"Preset %s" % roman,
+	]
+	if raw_name in default_names:
+		return g.t("ui.deck_preset_%d" % slot_idx)
+	return raw_name
+
 func _rename_preset_modal(slot_idx: int) -> void:
 	var modal := g._modal_dialog("PresetRenameModal", func():
 		var ex: Node = g.overlay.get_node_or_null("PresetRenameModal")
@@ -1476,7 +1491,7 @@ func _rename_preset_modal(slot_idx: int) -> void:
 	input.name = "PresetNameInput"
 	if g.font_cjk: input.add_theme_font_override("font", g.font_cjk)
 	input.max_length = 16
-	var cur_name: String = str(g.profile.get("deck_preset_names", {}).get(str(slot_idx), g.t("ui.deck_preset_%d" % slot_idx)))
+	var cur_name: String = _resolve_preset_name(slot_idx)
 	input.text = cur_name
 	input.custom_minimum_size = Vector2(0, 44)
 	list.add_child(input)
@@ -1676,9 +1691,7 @@ func show_deck() -> void:
 		var active_slot: int = int(g.profile.get("active_deck_preset", 1))
 		for slot_idx: int in [1, 2, 3]:
 			var is_active: bool = (slot_idx == active_slot)
-			var preset_name: String = str(g.profile.get("deck_preset_names", {}).get(str(slot_idx), g.t("ui.deck_preset_%d" % slot_idx)))
-			if g.lang == "en" and preset_name == ("预设 %d" % slot_idx):
-				preset_name = g.t("ui.deck_preset_%d" % slot_idx)
+			var preset_name: String = _resolve_preset_name(slot_idx)
 			var p_deck: Array = g.profile.deck if is_active else g.profile.get("deck_presets", {}).get(str(slot_idx), [])
 			var arch_badge: String = _calc_preset_archetype(p_deck)
 			var btn_label: String = "%s %s" % [arch_badge, preset_name]

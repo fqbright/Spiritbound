@@ -3245,11 +3245,11 @@ func _run() -> void:
 	check(game.root.find_child("SeasonPassTier_1", true, false) != null, "SeasonPassTier_1 renders")
 	check(game.root.find_child("SeasonPassTier_20", true, false) != null, "SeasonPassTier_20 renders")
 
-	# LAUNCH_READINESS Section 2 + Milestone #004: test BOTH billing provider states.
-	# Without a vendored provider, live Buy/Restore buttons are gated off so Apple Review never
-	# hits a dead no_provider button; instead SeasonPassStoreUnavailableNotice renders cleanly.
-	# With a provider wired via PurchaseService.set_provider(), both Buy and Restore buttons
-	# render at >= 44pt height and are unoccluded.
+	# LAUNCH_READINESS Section 2 + Milestone #007 (App Store Guideline 2.1): test BOTH billing
+	# provider states. Without a vendored provider, live Buy/Restore buttons, placeholder notices,
+	# and permanently locked premium columns are omitted so review sees a clean Free Track.
+	# With a provider wired via PurchaseService.set_provider(), Buy/Restore buttons, premium hint,
+	# and premium columns render cleanly while remaining fail-closed until verified purchase.
 	var prev_premium: bool = bool(game.profile.season_pass.get("is_premium", false))
 	PurchaseService.clear_provider()
 	game.profile.season_pass.is_premium = false
@@ -3257,13 +3257,14 @@ func _run() -> void:
 	await process_frame
 	check(game.root.find_child("SeasonPassBuyBtn", true, false) == null, "SeasonPassBuyBtn is absent when no billing provider is wired")
 	check(game.root.find_child("SeasonPassRestoreBtn", true, false) == null, "SeasonPassRestoreBtn is absent when no billing provider is wired")
-	check(game.root.find_child("SeasonPassStoreUnavailableNotice", true, false) != null, "SeasonPassStoreUnavailableNotice renders when no billing provider is wired")
+	check(game.root.find_child("SeasonPassStoreUnavailableNotice", true, false) == null, "SeasonPassStoreUnavailableNotice is absent when no billing provider is wired")
+	check(game.root.find_child("SeasonPassPremCol_1", true, false) == null, "SeasonPassPremCol_1 is absent when no billing provider is wired and not premium")
 	var hint_txt: String = game.t("ui.season_pass_premium_hint")
 	var hint_count := 0
 	for lbl in game.root.find_children("", "Label", true, false):
 		if (lbl as Label).text == hint_txt:
 			hint_count += 1
-	check(hint_count == 1, "ui.season_pass_premium_hint renders exactly once without duplication (got %d)" % hint_count)
+	check(hint_count == 0, "ui.season_pass_premium_hint is absent when no billing provider is wired (got %d)" % hint_count)
 
 	PurchaseService.set_provider(BillingProviderStub.new())
 	game.show_season_pass()
@@ -3272,6 +3273,12 @@ func _run() -> void:
 	var sp_restore_btn: Control = game.root.find_child("SeasonPassRestoreBtn", true, false) as Control
 	check(sp_buy_btn != null, "SeasonPassBuyBtn renders when billing provider is available")
 	check(sp_restore_btn != null, "SeasonPassRestoreBtn renders when billing provider is available")
+	check(game.root.find_child("SeasonPassPremCol_1", true, false) != null, "SeasonPassPremCol_1 renders when billing provider is available")
+	var hint_count_prov := 0
+	for lbl in game.root.find_children("", "Label", true, false):
+		if (lbl as Label).text == hint_txt:
+			hint_count_prov += 1
+	check(hint_count_prov == 1, "ui.season_pass_premium_hint renders exactly once when billing provider is available (got %d)" % hint_count_prov)
 	if sp_buy_btn != null:
 		check_clickable(sp_buy_btn, "SeasonPassBuyBtn")
 		check(sp_buy_btn.size.y >= 44.0, "SeasonPassBuyBtn is >= 44pt tall (got %.1f)" % sp_buy_btn.size.y)
