@@ -359,7 +359,7 @@ func test_camp_screen_layout_and_scrollbar_styling():
 			grid = c as GridContainer
 			break
 	assert_not_null(grid, "Prestige titles uses GridContainer to prevent horizontal overflow")
-	assert_eq(grid.columns, 3, "Prestige titles uses 3 columns")
+	assert_eq(grid.columns, 2, "Prestige titles uses 2 columns so English titles never truncate on 390px screens")
 
 	var garden_sec: Control = camp_scr._sanctuary_garden_section()
 	add_child_autofree(garden_sec)

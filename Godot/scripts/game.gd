@@ -1296,6 +1296,11 @@ func _current_day() -> int:
 	if test_day_override >= 0: return test_day_override
 	return int(Time.get_unix_time_from_system()) / DAY_SECONDS
 
+func _now_unix() -> int:
+	if test_day_override >= 0:
+		return test_day_override * DAY_SECONDS + 12 * 3600
+	return int(Time.get_unix_time_from_system())
+
 func _clear() -> void:
 	screen_generation += 1
 	for child in get_children():

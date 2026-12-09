@@ -742,7 +742,7 @@ func _socket(card_id: String) -> void:
 	g.profile.card_runes[card_id] = g.selected_rune; SpiritSave.write(g.profile); g.selected_rune=""; g.show_loadout()
 
 func _format_countdown(target_unix: int) -> String:
-	var remaining: int = maxi(0, target_unix - int(Time.get_unix_time_from_system()))
+	var remaining: int = maxi(0, target_unix - g._now_unix())
 	var hours := remaining / 3600
 	if hours >= 24:
 		var days := hours / 24
@@ -812,13 +812,12 @@ func _quest_section(title: String, list_name: String, reset_at: int) -> Control:
 
 func _account_panel() -> Control:
 	var account: Dictionary = g.profile.get("account", {})
-	var panel := Panel.new()
-	panel.custom_minimum_size.y = 128
+	var panel := PanelContainer.new()
+	panel.name = "CampAccountPanel"
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	panel.add_theme_stylebox_override("panel", g._panel(Color("12262b"), 12, g.GOLD))
 
 	var pad := MarginContainer.new()
-	pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right", "top", "bottom"]: pad.add_theme_constant_override("margin_%s" % side, 10)
 	panel.add_child(pad)
 
@@ -830,14 +829,35 @@ func _account_panel() -> Control:
 	head.add_theme_constant_override("separation", 10)
 	stack.add_child(head)
 	var holder := CenterContainer.new()
-	holder.add_child(g._icon_badge("☰", g.GOLD, 40, 18))
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var avatar_badge := PanelContainer.new()
+	avatar_badge.name = "CampAccountAvatarBadge"
+	avatar_badge.custom_minimum_size = Vector2(40, 40)
+	avatar_badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	avatar_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	avatar_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var avatar_style := g._panel(Color(g.GOLD.r, g.GOLD.g, g.GOLD.b, 0.18), 20, g.GOLD)
+	avatar_style.border_width_left = 2; avatar_style.border_width_right = 2; avatar_style.border_width_top = 2; avatar_style.border_width_bottom = 2
+	avatar_style.shadow_color = Color(0, 0, 0, 0.35)
+	avatar_style.shadow_size = 2
+	avatar_style.shadow_offset = Vector2(0, 1)
+	avatar_badge.add_theme_stylebox_override("panel", avatar_style)
+	var avatar_center := CenterContainer.new()
+	avatar_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	avatar_center.add_child(g._nav_icon("profile", 22))
+	avatar_badge.add_child(avatar_center)
+	holder.add_child(avatar_badge)
 	head.add_child(holder)
 	var names := VBoxContainer.new()
 	names.alignment = BoxContainer.ALIGNMENT_CENTER
 	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	names.add_theme_constant_override("separation", 1)
 	head.add_child(names)
-	names.add_child(g._label(str(account.get("name", "—")), 15, g.TEXT))
+	var raw_name: String = str(account.get("name", "")).strip_edges()
+	var display_name: String = g.t("ui.account_guest_name") if raw_name.is_empty() else raw_name
+	var name_lbl := g._label(display_name, 15, g.TEXT)
+	name_lbl.name = "CampAccountNameLabel"
+	names.add_child(name_lbl)
 	var is_linked := SpiritSave.is_cloud_linked(g.profile)
 	var provider := SpiritSave.account_provider(g.profile)
 	var status_text := g.t("ui.auth_status_guest")
@@ -1221,18 +1241,19 @@ func show_challenges() -> void:
 	# one mode's concerns ended and the next began. A grouped dock makes the screen's shape
 	# visible before you commit to a scroll (and, unlike the challenge rail removed earlier, it
 	# doesn't overlap the list it scrolls).
-	var dock_row := HBoxContainer.new()
+	var dock_row := GridContainer.new()
 	dock_row.name = "ChallengeBandDock"
-	dock_row.add_theme_constant_override("separation", 6)
-	dock_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	dock_row.columns = 2
+	dock_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	dock_row.add_theme_constant_override("h_separation", 6)
+	dock_row.add_theme_constant_override("v_separation", 6)
 	for entry in CHALLENGE_BANDS:
 		var band_id: String = str(entry[0])
 		var band_btn := g._button(g.t(str(entry[1])), func():
 			var target: Node = list.get_node_or_null("ChallengeBand_%s" % band_id)
 			if target != null: scroll.ensure_control_visible(target)
-		, Color("17363e"), Vector2(0, 32))
+		, Color("17363e"), Vector2(0, 34))
 		band_btn.name = "ChallengeDock_%s" % band_id
-		band_btn.clip_text = true
 		band_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		dock_row.add_child(band_btn)
 	page.add_child(dock_row)
@@ -1273,7 +1294,7 @@ func _prestige_titles_section() -> Control:
 	vbox.add_child(head)
 
 	var title_grid := GridContainer.new()
-	title_grid.columns = 3
+	title_grid.columns = 2
 	title_grid.add_theme_constant_override("h_separation", 6)
 	title_grid.add_theme_constant_override("v_separation", 6)
 	title_grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1298,15 +1319,24 @@ func _prestige_titles_section() -> Control:
 			SpiritSave.write(g.profile)
 			g._toast(t_name, g.GOLD)
 			show_camp()
+		var btn_txt: String = ("✓ " + t_name) if is_active else (t_name if is_unlocked else "🔒 " + t_name)
 		var btn: Button = g._button(
-			("✓ " + t_name) if is_active else (t_name if is_unlocked else "🔒 " + t_name),
+			btn_txt,
 			on_press,
 			Color("3b2554") if is_active else (Color("1a1f33") if is_unlocked else Color("14161f")),
-			Vector2(0, 30)
+			Vector2(0, 32)
 		)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.clip_text = true
-		btn.add_theme_font_size_override("font_size", 9)
+		for st_name in ["normal", "hover", "pressed", "disabled"]:
+			var sb: StyleBox = btn.get_theme_stylebox(st_name)
+			if sb is StyleBoxFlat:
+				(sb as StyleBoxFlat).content_margin_left = 6
+				(sb as StyleBoxFlat).content_margin_right = 6
+		var t_fs: int = 10
+		if g.font_cjk:
+			while t_fs > 8 and g.font_cjk.get_string_size(btn_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, t_fs).x > 152.0:
+				t_fs -= 1
+		btn.add_theme_font_size_override("font_size", t_fs)
 		if is_active:
 			btn.add_theme_color_override("font_color", g.GOLD)
 		title_grid.add_child(btn)
@@ -1365,12 +1395,16 @@ func _sanctuary_garden_section() -> Control:
 	var petted_today: bool = int(g.profile.get("sanctuary_last_pet_day", -1)) >= today
 	var harvested_today: bool = int(g.profile.get("sanctuary_last_harvest_day", -1)) >= today
 
-	var pet_btn := g._button(g.t("ui.sanctuary_pet_done") if petted_today else g.t("ui.sanctuary_pet_btn"), Callable(), Color("2d261e"), Vector2(0, 32))
+	var pet_btn := g._button(g.t("ui.sanctuary_pet_done") if petted_today else g.t("ui.sanctuary_pet_btn"), Callable(), Color("2d261e"), Vector2(0, 34))
 	pet_btn.name = "PetFamiliarBtn"
 	pet_btn.disabled = petted_today
-	pet_btn.clip_text = true
 	pet_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pet_btn.add_theme_font_size_override("font_size", 10)
+	for st_name in ["normal", "hover", "pressed", "disabled"]:
+		var sb: StyleBox = pet_btn.get_theme_stylebox(st_name)
+		if sb is StyleBoxFlat:
+			(sb as StyleBoxFlat).content_margin_left = 5
+			(sb as StyleBoxFlat).content_margin_right = 5
 
 	var on_pet := func():
 		if int(g.profile.get("sanctuary_last_pet_day", -1)) >= g._current_day():
@@ -1438,11 +1472,15 @@ func _sanctuary_garden_section() -> Control:
 		g._toast(g.t("ui.familiar_feed_btn"), Color("ffd700"))
 		show_camp()
 
-	var feed_btn := g._button(g.t("ui.familiar_feed_btn"), on_feed, Color("3b2914"), Vector2(0, 32))
+	var feed_btn := g._button(g.t("ui.familiar_feed_btn"), on_feed, Color("3b2914"), Vector2(0, 34))
 	feed_btn.name = "FeedFamiliarBtn"
-	feed_btn.clip_text = true
 	feed_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	feed_btn.add_theme_font_size_override("font_size", 10)
+	for st_name in ["normal", "hover", "pressed", "disabled"]:
+		var sb: StyleBox = feed_btn.get_theme_stylebox(st_name)
+		if sb is StyleBoxFlat:
+			(sb as StyleBoxFlat).content_margin_left = 5
+			(sb as StyleBoxFlat).content_margin_right = 5
 
 	var on_harvest := func():
 		if int(g.profile.get("sanctuary_last_harvest_day", -1)) >= g._current_day():
@@ -1453,12 +1491,16 @@ func _sanctuary_garden_section() -> Control:
 		g._toast(g.tf("ui.sanctuary_harvest_toast", 20), g.JADE)
 		show_camp()
 
-	var harvest_btn := g._button(g.t("ui.sanctuary_harvest_done") if harvested_today else g.tf("ui.sanctuary_harvest_btn", 20), on_harvest, Color("14382c"), Vector2(0, 32))
+	var harvest_btn := g._button(g.t("ui.sanctuary_harvest_done") if harvested_today else g.tf("ui.sanctuary_harvest_btn", 20), on_harvest, Color("14382c"), Vector2(0, 34))
 	harvest_btn.name = "HarvestGardenBtn"
 	harvest_btn.disabled = harvested_today
-	harvest_btn.clip_text = true
 	harvest_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	harvest_btn.add_theme_font_size_override("font_size", 10)
+	for st_name in ["normal", "hover", "pressed", "disabled"]:
+		var sb: StyleBox = harvest_btn.get_theme_stylebox(st_name)
+		if sb is StyleBoxFlat:
+			(sb as StyleBoxFlat).content_margin_left = 5
+			(sb as StyleBoxFlat).content_margin_right = 5
 
 	var fam_row := HBoxContainer.new()
 	fam_row.add_theme_constant_override("separation", 6)
@@ -1664,10 +1706,20 @@ func _hero_spotlight_section() -> Control:
 	stage_box.add_child(stage_holder)
 
 	var pedestal := Panel.new()
-	pedestal.custom_minimum_size = Vector2(76, 20)
+	pedestal.name = "HeroSpotlightPedestal"
+	pedestal.custom_minimum_size = Vector2(72, 10)
 	pedestal.size = pedestal.custom_minimum_size
-	pedestal.position = Vector2(8, 106)
-	var ped_style := g._panel(Color(r_col.r, r_col.g, r_col.b, 0.22), 10, r_col)
+	pedestal.position = Vector2(10, 112)
+	var ped_style := StyleBoxFlat.new()
+	ped_style.bg_color = Color(0.02, 0.06, 0.08, 0.55)
+	ped_style.corner_radius_top_left = 6
+	ped_style.corner_radius_top_right = 6
+	ped_style.corner_radius_bottom_left = 6
+	ped_style.corner_radius_bottom_right = 6
+	ped_style.border_width_left = 0
+	ped_style.border_width_right = 0
+	ped_style.border_width_top = 0
+	ped_style.border_width_bottom = 0
 	pedestal.add_theme_stylebox_override("panel", ped_style)
 	pedestal.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage_holder.add_child(pedestal)
@@ -1729,7 +1781,8 @@ func _hero_spotlight_section() -> Control:
 	for other_h in g.content.HERO_CLASSES:
 		var is_cur: bool = (other_h.id == current_class_id)
 		var h_btn := Button.new()
-		h_btn.custom_minimum_size = Vector2(34, 30)
+		h_btn.name = "HeroQuickSwitchBtn_%s" % str(other_h.id)
+		h_btn.custom_minimum_size = Vector2(36, 36)
 		var btn_style := g._panel(Color("162d35") if not is_cur else g.GOLD, 8, g.GOLD if is_cur else Color("2a4e58"))
 		h_btn.add_theme_stylebox_override("normal", btn_style)
 		h_btn.add_theme_stylebox_override("hover", btn_style)
@@ -1740,26 +1793,83 @@ func _hero_spotlight_section() -> Control:
 		elif other_h.id == "miasma_witch": icon_str = "🧪"
 		h_btn.text = icon_str
 		h_btn.tooltip_text = g.content.hero_name(other_h, g.lang)
-		var other_id: String = other_h.id
-		var other_deck: Array = other_h.deck
-		var other_relic: String = str(other_h.get("relic", ""))
-		var other_name: String = g.content.hero_name(other_h, g.lang)
-		h_btn.pressed.connect(func():
-			if g.profile.hero_class != other_id:
-				g.profile.hero_class = other_id
-				g.profile.deck = other_deck.duplicate()
-				for cid in other_deck:
-					g.profile.collection[cid] = maxi(int(g.profile.collection.get(cid, 0)), other_deck.count(cid))
-				if not other_relic.is_empty() and not g.profile.relics.has(other_relic):
-					g.profile.relics.append(other_relic)
-				SpiritSave.write(g.profile)
-				g._haptic("heavy")
-				g._toast(g.tf("ui.hero_selected_toast", other_name), g.GOLD)
-				show_camp()
-		)
+		var target_hero: Dictionary = other_h
+		g._bind_touch_guard(h_btn, func(): _request_hero_switch(target_hero))
 		switch_row.add_child(h_btn)
 
 	return panel
+
+func _request_hero_switch(hero: Dictionary) -> void:
+	var target_id: String = str(hero.get("id", ""))
+	if target_id.is_empty() or g.profile.hero_class == target_id:
+		return
+	if g.overlay.get_node_or_null("HeroSwitchConfirmModal") != null:
+		return
+
+	var close := func():
+		var stale: Node = g.overlay.get_node_or_null("HeroSwitchConfirmModal")
+		if stale != null:
+			if stale.get_parent() != null: stale.get_parent().remove_child(stale)
+			stale.queue_free()
+
+	var modal := g._modal_dialog("HeroSwitchConfirmModal", close)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	modal.add_child(center)
+
+	var vp_w: int = int(g.get_viewport_rect().size.x)
+	var panel := PanelContainer.new()
+	panel.name = "HeroSwitchConfirmModalPanel"
+	panel.custom_minimum_size = Vector2(mini(330, vp_w - 24), 0)
+	panel.add_theme_stylebox_override("panel", g._panel(Color("0b171c"), 14, g.GOLD))
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	center.add_child(panel)
+
+	var pad := MarginContainer.new()
+	for s in ["left", "right"]: pad.add_theme_constant_override("margin_%s" % s, 16)
+	for s in ["top", "bottom"]: pad.add_theme_constant_override("margin_%s" % s, 14)
+	panel.add_child(pad)
+
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 10)
+	pad.add_child(col)
+
+	var title_lbl := g._label(g.t("ui.hero_switch_confirm_title"), 16, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER, true)
+	title_lbl.name = "HeroSwitchConfirmTitle"
+	col.add_child(title_lbl)
+
+	var hero_name_str: String = g.content.hero_name(hero, g.lang)
+	var body_lbl := g._label(g.tf("ui.hero_switch_confirm_body", hero_name_str), 11, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER, true)
+	body_lbl.name = "HeroSwitchConfirmBody"
+	col.add_child(body_lbl)
+
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 10)
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_child(buttons)
+
+	var cancel_btn := g._button(g.t("ui.confirm_cancel"), close, Color("1b2a30"), Vector2(110, 40))
+	cancel_btn.name = "HeroSwitchConfirmCancelBtn"
+	buttons.add_child(cancel_btn)
+
+	var target_deck: Array = hero.get("deck", [])
+	var target_relic: String = str(hero.get("relic", ""))
+	var ok_btn := g._button(g.t("ui.confirm_ok"), func():
+		close.call()
+		g.profile.hero_class = target_id
+		g.profile.deck = target_deck.duplicate()
+		for cid in target_deck:
+			g.profile.collection[cid] = maxi(int(g.profile.collection.get(cid, 0)), target_deck.count(cid))
+		if not target_relic.is_empty() and not g.profile.relics.has(target_relic):
+			g.profile.relics.append(target_relic)
+		SpiritSave.write(g.profile)
+		g._haptic("heavy")
+		g._toast(g.tf("ui.hero_selected_toast", hero_name_str), g.GOLD)
+		show_camp()
+	, g.GOLD.darkened(0.55), Vector2(110, 40))
+	ok_btn.name = "HeroSwitchConfirmOkBtn"
+	buttons.add_child(ok_btn)
 
 func _build_camp_character(list: VBoxContainer) -> void:
 	list.add_child(_hero_spotlight_section())
@@ -2549,19 +2659,11 @@ func _hero_archetypes_section() -> Control:
 		if not perk.is_empty():
 			texts.add_child(g._label("%s · %s" % [g.content.ui(perk.nameKey, g.lang), g.content.ui(perk.descKey, g.lang)], 8, Color("9fd8c9"), HORIZONTAL_ALIGNMENT_LEFT, true))
 
+		var target_hero_arch: Dictionary = h
 		var sel_btn := g._button("✓" if is_selected else g.t("ui.hero_class_select"), func():
-			g.profile.hero_class = h.id
-			g.profile.deck = h.deck.duplicate()
-			for cid in h.deck:
-				g.profile.collection[cid] = maxi(int(g.profile.collection.get(cid, 0)), h.deck.count(cid))
-			var relic_id: String = str(h.get("relic", ""))
-			if not relic_id.is_empty() and not g.profile.relics.has(relic_id):
-				g.profile.relics.append(relic_id)
-			SpiritSave.write(g.profile)
-			g._haptic("heavy")
-			g._toast(g.tf("ui.hero_selected_toast", name_str), g.GOLD)
-			show_camp()
+			_request_hero_switch(target_hero_arch)
 		, g.GOLD if is_selected else Color("1a3d44"), Vector2(68, 38))
+		sel_btn.name = "HeroSelectBtn_%s" % str(h.id)
 		sel_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(sel_btn)
 
@@ -3094,7 +3196,7 @@ func _show_player_deck_inspector_modal(player_name: String, char_id: String, cat
 			var branch_tag := "[%s]" % (g.t("branch.flow_name") if branch_type == "flow" else g.t("branch.surge_name"))
 			c_row.add_child(g._label(branch_tag, 9, Color("ffd700")))
 
-		c_row.add_child(g._label(c_data.get("rarity", "Common"), 9, g.GOLD if is_cap else g.MUTED))
+		c_row.add_child(g._label(g.t("rarity.%s" % str(c_data.get("rarity", "Common"))), 9, g.GOLD if is_cap else g.MUTED))
 		card_list.add_child(c_panel)
 
 	# Footer runes & inscriptions
@@ -4391,9 +4493,8 @@ func _meridian_cultivation_section() -> Control:
 		for p in stat_parts: parts_str.append(str(p))
 		summary_text = "✦ " + sep_sym.join(parts_str)
 
-	var sum_lbl := g._label(summary_text, 10, g.JADE if not stat_parts.is_empty() else g.MUTED, HORIZONTAL_ALIGNMENT_LEFT)
+	var sum_lbl := g._label(summary_text, 10, g.JADE if not stat_parts.is_empty() else g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true)
 	sum_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sum_lbl.clip_text = true
 	summary_row.add_child(sum_lbl)
 
 	var dust_count: int = int(g.profile.get("spirit_dust", 0))
@@ -4862,7 +4963,7 @@ func _lethal_puzzles_section() -> Control:
 	vbox.add_child(g._label(g.t("ui.lethal_puzzles_title"), 15, Color("e879f9"), HORIZONTAL_ALIGNMENT_LEFT))
 	vbox.add_child(g._label(g.t("ui.lethal_puzzles_sub"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
-	var row := HBoxContainer.new()
+	var row := VBoxContainer.new()
 	row.add_theme_constant_override("separation", 6)
 	var cleared_arr: Array = g.profile.get("lethal_puzzles_cleared", [])
 	for p in g.content.LETHAL_PUZZLES:
@@ -4870,10 +4971,9 @@ func _lethal_puzzles_section() -> Control:
 		var is_done: bool = cleared_arr.has(pid)
 		var p_title: String = str(p.get("title_zh", pid)) if g.lang == "zh-Hans" else str(p.get("title_en", pid))
 		var btn_text: String = ("✓ " + p_title) if is_done else p_title
-		var p_btn := g._button(btn_text, func(): begin_lethal_puzzle_battle(pid), g.JADE if is_done else Color("2c1c38"), Vector2(0, 32))
+		var p_btn := g._button(btn_text, func(): begin_lethal_puzzle_battle(pid), g.JADE if is_done else Color("2c1c38"), Vector2(0, 36))
 		p_btn.name = "PuzzleBtn_%s" % pid
-		p_btn.clip_text = true
-		p_btn.add_theme_font_size_override("font_size", 10)
+		p_btn.add_theme_font_size_override("font_size", 11)
 		p_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(p_btn)
 	vbox.add_child(row)

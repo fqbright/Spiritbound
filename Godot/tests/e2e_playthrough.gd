@@ -43,9 +43,11 @@ func _simulate_battle(game: Control, stage_idx: int) -> bool:
 
 	var max_steps := 60
 	var steps := 0
+	var max_turn_seen: int = int(game.combat.state.get("turn", 1)) if game.combat != null else 1
 
 	while steps < max_steps and game.combat != null and game.combat.state.phase != "won" and game.combat.state.phase != "lost":
 		steps += 1
+		max_turn_seen = maxi(max_turn_seen, int(game.combat.state.get("turn", 1)))
 		# Wait if resolving
 		var res_guard := 0
 		while game.resolving and res_guard < 120:
@@ -53,6 +55,8 @@ func _simulate_battle(game: Control, stage_idx: int) -> bool:
 			await process_frame
 
 		if game.combat == null or game.combat.state.phase != "player":
+			if game.combat != null:
+				max_turn_seen = maxi(max_turn_seen, int(game.combat.state.get("turn", 1)))
 			await process_frame
 			continue
 
@@ -69,15 +73,18 @@ func _simulate_battle(game: Control, stage_idx: int) -> bool:
 				while game.resolving and res_card < 120:
 					res_card += 1
 					await process_frame
+			if game.combat != null:
+				max_turn_seen = maxi(max_turn_seen, int(game.combat.state.get("turn", 1)))
 			await process_frame
 		else:
 			# End player turn and run enemy turn
-			total_turns += 1
 			await game._battle_screen._enemy_turn()
 			var res_turn := 0
 			while game.resolving and res_turn < 120:
 				res_turn += 1
 				await process_frame
+			if game.combat != null:
+				max_turn_seen = maxi(max_turn_seen, int(game.combat.state.get("turn", 1)))
 			await process_frame
 
 	# Settle finishing blow animation if active
@@ -87,6 +94,9 @@ func _simulate_battle(game: Control, stage_idx: int) -> bool:
 		await process_frame
 	for _i in 10:
 		await process_frame
+	if game.combat != null:
+		max_turn_seen = maxi(max_turn_seen, int(game.combat.state.get("turn", 1)))
+	total_turns += max_turn_seen
 
 	return game.combat != null and game.combat.state.phase == "won"
 

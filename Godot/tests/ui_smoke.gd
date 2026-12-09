@@ -4482,6 +4482,7 @@ func _run() -> void:
 
 	await _english_localization_and_modal_checks(game)
 	await _milestone_002_checks(game)
+	await _milestone_003_checks(game)
 	_ui_readability_checks(game)
 
 	_restore_save()
@@ -5303,6 +5304,297 @@ func _milestone_002_checks(game: Control) -> void:
 	game.test_day_override = saved_day
 	game.test_seed_override = saved_seed
 	game.camp_tab = saved_camp_tab
+
+func _collect_truncations(root_node: Node) -> Array:
+	var truncs: Array = []
+	var controls := _all_controls(root_node)
+	for ctrl in controls:
+		var c := ctrl as Control
+		if not c.is_visible_in_tree():
+			continue
+		if c.size.x <= 1.0 or c.size.y <= 1.0:
+			continue
+		var txt := ""
+		if c is Button:
+			txt = (c as Button).text
+		elif c is Label:
+			var l := c as Label
+			if l.autowrap_mode != TextServer.AUTOWRAP_OFF:
+				continue
+			txt = l.text
+		else:
+			continue
+		if txt.strip_edges().is_empty():
+			continue
+		var f: Font = c.get_theme_font("font")
+		if f == null:
+			continue
+		var fs: int = c.get_theme_font_size("font_size")
+		var avail_w: float = c.size.x
+		if c is Button:
+			var sb: StyleBox = (c as Button).get_theme_stylebox("normal")
+			if sb != null:
+				avail_w = maxf(0.0, avail_w - maxf(0.0, sb.get_margin(SIDE_LEFT)) - maxf(0.0, sb.get_margin(SIDE_RIGHT)))
+		var need := 0.0
+		for line in txt.split("\n"):
+			need = maxf(need, f.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+		if need > avail_w + 1.0:
+			truncs.append("%s (%s) '%s' need=%.1f avail=%.1f fs=%d" % [String(c.name), c.get_class(), txt.substr(0, 32), need, avail_w, fs])
+	return truncs
+
+func _milestone_003_checks(game: Control) -> void:
+	section("== Milestone #003: Camp safety, account panel, rewards/shop polish, Codex tabs & bilingual zero-truncation ==")
+	var saved_lang: String = game.lang
+	var saved_prof: Dictionary = game.profile.duplicate(true)
+	var saved_day: int = int(game.test_day_override)
+	var saved_seed: int = int(game.test_seed_override)
+	var saved_camp_tab: String = game.camp_tab
+	var saved_comp_tab: String = game.compendium_tab
+
+	game.profile = SpiritSave.defaults(game.content)
+	game.profile.account.name = ""
+	game.profile.gold = 420
+	game.profile.spirit_jade = 85
+	game.profile.unlocked = 20
+	game.profile.difficulty = 1
+	game.profile.tutorial_seen = true
+	game.profile.tutorials_seen = {"shop_overview": true, "deck_synergies": true, "card_exchange": true}
+	game.test_day_override = 20000
+	game.test_seed_override = 12345
+
+	# 1. CampAccountPanel vertical containment, guest fallback name, and profile icon (no "☰")
+	for lang_code in ["zh-Hans", "en"]:
+		game.lang = lang_code
+		game.profile.language = lang_code
+		game.camp_tab = "character"
+		game.show_camp()
+		await process_frame
+		await process_frame
+
+		var acc_panel: Control = game.root.find_child("CampAccountPanel", true, false) as Control
+		check(acc_panel != null and acc_panel is PanelContainer, "%s CampAccountPanel is a PanelContainer" % lang_code)
+		if acc_panel != null:
+			var acc_bottom: float = acc_panel.global_position.y + acc_panel.size.y
+			var spilled_children: Array = []
+			for child in _all_controls(acc_panel):
+				var cc := child as Control
+				if cc == acc_panel or not cc.is_visible_in_tree():
+					continue
+				if cc.global_position.y + cc.size.y > acc_bottom + 1.0:
+					spilled_children.append("%s (bottom %.1f > %.1f)" % [String(cc.name), cc.global_position.y + cc.size.y, acc_bottom])
+			check(spilled_children.is_empty(), "%s CampAccountPanel has zero vertical child overflow (%s)" % [lang_code, str(spilled_children)])
+
+			var name_lbl: Label = acc_panel.find_child("CampAccountNameLabel", true, false) as Label
+			check(name_lbl != null and name_lbl.text == game.t("ui.account_guest_name"),
+				"%s CampAccountNameLabel displays localized guest name when account.name is empty" % lang_code)
+
+			var hamburger_labels: Array = []
+			_collect_labels_containing(acc_panel, ["☰"], hamburger_labels)
+			check(hamburger_labels.is_empty(), "%s CampAccountPanel has no '☰' hamburger glyph" % lang_code)
+			check(_find_texture_rect_ending_with(acc_panel, "profile.png"),
+				"%s CampAccountPanel uses designed profile.png avatar icon" % lang_code)
+
+	# 2. HeroSpotlightPedestal borderless ground shadow
+	game.lang = "zh-Hans"
+	game.profile.language = "zh-Hans"
+	game.camp_tab = "character"
+	game.show_camp()
+	await process_frame
+	var pedestal: Control = game.root.find_child("HeroSpotlightPedestal", true, false) as Control
+	check(pedestal != null, "HeroSpotlightPedestal exists on Camp screen")
+	if pedestal != null:
+		check(pedestal.size.y <= 14.0, "HeroSpotlightPedestal height %.1f <= 14.0" % pedestal.size.y)
+		var ped_sb: StyleBox = pedestal.get_theme_stylebox("panel")
+		check(ped_sb is StyleBoxFlat
+			and (ped_sb as StyleBoxFlat).border_width_left == 0
+			and (ped_sb as StyleBoxFlat).border_width_right == 0
+			and (ped_sb as StyleBoxFlat).border_width_top == 0
+			and (ped_sb as StyleBoxFlat).border_width_bottom == 0,
+			"HeroSpotlightPedestal has zero border width")
+
+	# 3. Hero switch confirmation modal (fast-switch button AND archetype select button)
+	game.profile.hero_class = "fox_spirit"
+	var custom_deck: Array = game.profile.deck.duplicate()
+	custom_deck[0] = "emberClaw"
+	game.profile.deck = custom_deck.duplicate()
+	game.show_camp()
+	await process_frame
+
+	var quick_stone_btn: Button = game.root.find_child("HeroQuickSwitchBtn_stone_sentinel", true, false) as Button
+	check(quick_stone_btn != null and quick_stone_btn.size.y >= 36.0, "HeroQuickSwitchBtn_stone_sentinel exists with height >= 36")
+	if quick_stone_btn != null:
+		quick_stone_btn.pressed.emit()
+		await process_frame
+		var confirm_modal: Node = game.overlay.get_node_or_null("HeroSwitchConfirmModal")
+		check(confirm_modal != null, "tapping HeroQuickSwitchBtn_stone_sentinel opens HeroSwitchConfirmModal")
+		if confirm_modal != null:
+			var cancel_btn: Button = confirm_modal.find_child("HeroSwitchConfirmCancelBtn", true, false) as Button
+			check(cancel_btn != null, "HeroSwitchConfirmCancelBtn exists in HeroSwitchConfirmModal")
+			if cancel_btn != null:
+				cancel_btn.pressed.emit()
+				await process_frame
+				check(game.overlay.get_node_or_null("HeroSwitchConfirmModal") == null, "Cancel closes HeroSwitchConfirmModal")
+				check(game.profile.hero_class == "fox_spirit", "Cancel preserves hero_class == fox_spirit")
+				check(game.profile.deck == custom_deck, "Cancel preserves customized deck intact")
+
+		# Now confirm switch to stone_sentinel
+		quick_stone_btn = game.root.find_child("HeroQuickSwitchBtn_stone_sentinel", true, false) as Button
+		if quick_stone_btn != null:
+			quick_stone_btn.pressed.emit()
+			await process_frame
+			var confirm_modal2: Node = game.overlay.get_node_or_null("HeroSwitchConfirmModal")
+			var ok_btn: Button = confirm_modal2.find_child("HeroSwitchConfirmOkBtn", true, false) as Button if confirm_modal2 != null else null
+			check(ok_btn != null, "HeroSwitchConfirmOkBtn exists in HeroSwitchConfirmModal")
+			if ok_btn != null:
+				ok_btn.pressed.emit()
+				await process_frame
+				check(game.profile.hero_class == "stone_sentinel", "Confirm switches hero_class to stone_sentinel")
+
+	# Repeat for HeroSelectBtn_fox_spirit in _hero_archetypes_section()
+	var stone_custom_deck: Array = game.profile.deck.duplicate()
+	stone_custom_deck[0] = "moonfang"
+	game.profile.deck = stone_custom_deck.duplicate()
+	game.show_camp()
+	await process_frame
+	var select_fox_btn: Button = game.root.find_child("HeroSelectBtn_fox_spirit", true, false) as Button
+	check(select_fox_btn != null, "HeroSelectBtn_fox_spirit exists in Hero Archetypes section")
+	if select_fox_btn != null:
+		select_fox_btn.pressed.emit()
+		await process_frame
+		var arch_modal: Node = game.overlay.get_node_or_null("HeroSwitchConfirmModal")
+		check(arch_modal != null, "tapping HeroSelectBtn_fox_spirit opens HeroSwitchConfirmModal")
+		if arch_modal != null:
+			var arch_cancel: Button = arch_modal.find_child("HeroSwitchConfirmCancelBtn", true, false) as Button
+			if arch_cancel != null:
+				arch_cancel.pressed.emit()
+				await process_frame
+				check(game.profile.hero_class == "stone_sentinel" and game.profile.deck == stone_custom_deck,
+					"Cancel on HeroSelectBtn_fox_spirit preserves stone_sentinel and customized deck")
+		select_fox_btn = game.root.find_child("HeroSelectBtn_fox_spirit", true, false) as Button
+		if select_fox_btn != null:
+			select_fox_btn.pressed.emit()
+			await process_frame
+			var arch_modal2: Node = game.overlay.get_node_or_null("HeroSwitchConfirmModal")
+			var arch_ok: Button = arch_modal2.find_child("HeroSwitchConfirmOkBtn", true, false) as Button if arch_modal2 != null else null
+			if arch_ok != null:
+				arch_ok.pressed.emit()
+				await process_frame
+				check(game.profile.hero_class == "fox_spirit", "Confirm on HeroSelectBtn_fox_spirit switches back to fox_spirit")
+
+	# 4. Rewards screen zh-Hans localized rarity + hud_gold.png (no ◆)
+	game.lang = "zh-Hans"
+	game.profile.language = "zh-Hans"
+	game.begin_battle(0)
+	await process_frame
+	game._grant_stage_rewards()
+	game.show_reward_details()
+	await process_frame
+	await process_frame
+	var rew_gold_row: Node = game.root.find_child("RewardGoldRow", true, false)
+	check(rew_gold_row != null and _find_texture_rect_ending_with(rew_gold_row, "hud_gold.png"),
+		"Rewards screen RewardGoldRow uses designed hud_gold.png icon")
+	var rew_diamond_labels: Array = []
+	_collect_labels_containing(game.root, ["◆"], rew_diamond_labels)
+	check(rew_diamond_labels.is_empty(), "Rewards screen has zero '◆' substitute glyphs (%s)" % str(rew_diamond_labels))
+	var has_zh_rarity: bool = _find_label_containing(game.root, "普通") or _find_label_containing(game.root, "罕见") or _find_label_containing(game.root, "稀有")
+	check(has_zh_rarity, "Rewards screen in zh-Hans shows localized card rarity (普通/罕见/稀有)")
+	var raw_en_rarities: Array = []
+	for ctrl in _all_controls(game.root):
+		if ctrl is Label:
+			var up: String = (ctrl as Label).text.to_upper()
+			if "COMMON" in up or "UNCOMMON" in up or "RARE" in up:
+				raw_en_rarities.append((ctrl as Label).text)
+	check(raw_en_rarities.is_empty(), "Rewards screen in zh-Hans has zero raw English rarity strings (%s)" % str(raw_en_rarities))
+
+	# 5. Shop screen ShopRestockBtn height >= 40, hud_gold.png, zero 🪙, deterministic countdown
+	for lang_code in ["zh-Hans", "en"]:
+		game.lang = lang_code
+		game.profile.language = lang_code
+		game.shop_tab = "curated"
+		game.show_shop()
+		await process_frame
+		await process_frame
+		var restock_btn: Button = game.root.find_child("ShopRestockBtn", true, false) as Button
+		check(restock_btn != null, "%s ShopRestockBtn exists" % lang_code)
+		if restock_btn != null:
+			check(restock_btn.size.y >= 40.0, "%s ShopRestockBtn height %.1f >= 40.0" % [lang_code, restock_btn.size.y])
+			check(not ("🪙" in restock_btn.text), "%s ShopRestockBtn button text has no 🪙 emoji" % lang_code)
+			var coin_emoji_labels: Array = []
+			_collect_labels_containing(restock_btn, ["🪙"], coin_emoji_labels)
+			check(coin_emoji_labels.is_empty(), "%s ShopRestockBtn child labels have no 🪙 emoji" % lang_code)
+			check(_find_texture_rect_ending_with(restock_btn, "hud_gold.png"),
+				"%s ShopRestockBtn includes designed hud_gold.png icon" % lang_code)
+		var expected_cd: String = "12时00分" if lang_code == "zh-Hans" else "12h00m"
+		check(_find_label_containing(game.root, expected_cd),
+			"%s Shop screen displays deterministic countdown '%s' under test_day_override=20000" % [lang_code, expected_cd])
+
+	# 6. Zero horizontal overflow AND zero text truncation across 6 screens in BOTH zh-Hans and en
+	for lang_code in ["zh-Hans", "en"]:
+		game.lang = lang_code
+		game.profile.language = lang_code
+
+		# Camp
+		game.camp_tab = "character"
+		game.show_camp()
+		await process_frame
+		await process_frame
+		check(_collect_h_overflows(game.root).is_empty(), "%s [M3] Camp zero horizontal overflow" % lang_code)
+		var camp_tr := _collect_truncations(game.root)
+		check(camp_tr.is_empty(), "%s [M3] Camp zero text truncation (%s)" % [lang_code, str(camp_tr.slice(0, 5))])
+
+		# Shop
+		game.shop_tab = "curated"
+		game.show_shop()
+		await process_frame
+		await process_frame
+		check(_collect_h_overflows(game.root).is_empty(), "%s [M3] Shop zero horizontal overflow" % lang_code)
+		var shop_tr := _collect_truncations(game.root)
+		check(shop_tr.is_empty(), "%s [M3] Shop zero text truncation (%s)" % [lang_code, str(shop_tr.slice(0, 5))])
+
+		# Deck
+		game.show_deck()
+		await process_frame
+		await process_frame
+		check(_collect_h_overflows(game.root).is_empty(), "%s [M3] Deck zero horizontal overflow" % lang_code)
+		var deck_tr := _collect_truncations(game.root)
+		check(deck_tr.is_empty(), "%s [M3] Deck zero text truncation (%s)" % [lang_code, str(deck_tr.slice(0, 5))])
+
+		# Codex (8 tabs)
+		game.compendium_tab = "codex"
+		game.show_compendium()
+		await process_frame
+		await process_frame
+		check(game.root.find_child("TabBarGrid", true, false) != null, "%s [M3] Codex uses 2x4 TabBarGrid for 8 tabs" % lang_code)
+		check(_collect_h_overflows(game.root).is_empty(), "%s [M3] Codex zero horizontal overflow" % lang_code)
+		var codex_tr := _collect_truncations(game.root)
+		check(codex_tr.is_empty(), "%s [M3] Codex zero text truncation (%s)" % [lang_code, str(codex_tr.slice(0, 5))])
+
+		# Rewards
+		game.begin_battle(0)
+		await process_frame
+		game._grant_stage_rewards()
+		game.show_reward_details()
+		await process_frame
+		await process_frame
+		check(_collect_h_overflows(game.root).is_empty(), "%s [M3] Rewards zero horizontal overflow" % lang_code)
+		var rew_tr := _collect_truncations(game.root)
+		check(rew_tr.is_empty(), "%s [M3] Rewards zero text truncation (%s)" % [lang_code, str(rew_tr.slice(0, 5))])
+
+		# Challenges
+		game.camp_tab = "challenges"
+		game.show_challenges()
+		await process_frame
+		await process_frame
+		check(_collect_h_overflows(game.root).is_empty(), "%s [M3] Challenges zero horizontal overflow" % lang_code)
+		var chal_tr := _collect_truncations(game.root)
+		check(chal_tr.is_empty(), "%s [M3] Challenges zero text truncation (%s)" % [lang_code, str(chal_tr.slice(0, 5))])
+
+	game.lang = saved_lang
+	game.profile = saved_prof
+	game.test_day_override = saved_day
+	game.test_seed_override = saved_seed
+	game.camp_tab = saved_camp_tab
+	game.compendium_tab = saved_comp_tab
 
 func _find_all_texture_rects(node: Node) -> Array:
 	var out: Array = []

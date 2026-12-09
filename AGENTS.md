@@ -90,12 +90,7 @@ suspiciously tight against a fresh noise-floor measurement, loosen it rather tha
 flake, the same lesson `balance_probe.gd`'s CI-vs-full retry split and this file's own flaky-test
 traps below already teach for other suites.
 
-**If a UI change is intentional, refresh the baselines it affects**: `./run_tests.sh
---refresh-baselines`, then `godot --headless --path Godot/ --import`, then confirm `--diff`
-passes, then review and commit the changed `Godot/tests/snapshots/baselines/*.png` yourself —
-this step trusts that today's capture is correct, it does not check that for you. If `--diff`
-fails and you *didn't* mean to change that screen, don't refresh — read the saved diff image
-under `Godot/tests/snapshots/diffs/` first; that's the whole point of the gate.
+**If a UI change is intentional, refresh the CI baselines via `.github/workflows/refresh-baselines.yml`** (push to a `ci/refresh-baselines*` branch or trigger the workflow in GitHub Actions so baselines are captured on Linux Mesa llvmpipe under Xvfb 400x900x24, matching `ci.yml`). **Never** commit local macOS Metal captures from `./run_tests.sh --refresh-baselines` into `Godot/tests/snapshots/baselines/*.png` — Metal font hinting and rasterization diverge from CI's Mesa renderer and will fail `pixel_diff_test.gd` in CI. If `--diff` fails and you *didn't* mean to change that screen, read the saved diff image under `Godot/tests/snapshots/diffs/` first; that's the whole point of the gate.
 
 **Visual Verification Without Physical iPhone**:
 Run `./run_tests.sh --snapshots` to generate pixel-accurate 390x844 mobile frames in `Godot/tests/snapshots/` (`01_map_screen.png`, `02_battle_screen.png`, `03_rewards_screen.png`, `04_shop_screen.png`, `05_deck_screen.png`, `06_camp_screen.png`, `07_treasury_inspector.png`) for eyeballing without gating on baseline diff. Inspect these images to verify mobile UI layout, text truncation, and layer alignment without needing a physical phone attached.

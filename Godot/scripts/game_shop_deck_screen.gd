@@ -492,7 +492,8 @@ func _build_shop_curated(page: VBoxContainer) -> void:
 
 	var restock_cost := 15
 	var can_restock: bool = int(g.profile.gold) >= restock_cost
-	var restock_btn := g._button("%s (🪙%d)" % [g.t("ui.shop_restock_btn"), restock_cost], func():
+	var restock_bg := Color("1f2937") if can_restock else Color("111827")
+	var restock_btn := g._button("", func():
 		if int(g.profile.gold) >= restock_cost:
 			g.profile.gold -= restock_cost
 			_shop_rerolls += 1
@@ -502,8 +503,23 @@ func _build_shop_curated(page: VBoxContainer) -> void:
 			show_shop()
 		else:
 			g._toast(g.t("ui.gold_insufficient"), Color("ef4444"))
-	, Color("1f2937") if can_restock else Color("111827"), Vector2(80, 24))
+	, restock_bg, Vector2(124, 40))
 	restock_btn.name = "ShopRestockBtn"
+	var restock_row := HBoxContainer.new()
+	restock_row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	restock_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	restock_row.add_theme_constant_override("separation", 4)
+	restock_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var restock_lbl := g._label(g.t("ui.shop_restock_btn"), 12, g._ink_for(restock_bg))
+	restock_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	restock_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	restock_row.add_child(restock_lbl)
+	restock_row.add_child(g._currency_icon("gold", 14))
+	var restock_cost_lbl := g._label("%d" % restock_cost, 12, g.GOLD)
+	restock_cost_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	restock_cost_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	restock_row.add_child(restock_cost_lbl)
+	restock_btn.add_child(restock_row)
 	timer_row.add_child(restock_btn)
 	page.add_child(timer_row)
 
@@ -1017,10 +1033,10 @@ func _shop_card_tile(card: Dictionary, price: int, on_sale := false) -> Control:
 		sale_badge.add_child(sale_lbl)
 		btn.add_child(sale_badge)
 
-	# 4. Carved-out space in the lower portion for card info (smaller to show more card art)
+	# 4. Carved-out space in the lower portion for card info (sized to fit wrapped English text without clipping BuyButton)
 	var info_box := PanelContainer.new()
-	info_box.position = Vector2(8, 126)
-	info_box.custom_minimum_size = Vector2(160, 98)
+	info_box.position = Vector2(8, 114)
+	info_box.custom_minimum_size = Vector2(160, 110)
 	info_box.size = info_box.custom_minimum_size
 	var box_style := g._panel(Color(0.04, 0.08, 0.10, 0.48), 8, border_color)
 	# Slender border g.overlay margin
@@ -1612,40 +1628,49 @@ func show_deck() -> void:
 			SpiritSave.write(g.profile)
 			g._toast("%s" % btn_label, g.GOLD)
 			show_deck()
-		var p_btn := g._button(btn_label, on_slot_select, g.EMBER if is_active else Color("1c282e"), Vector2(0, 30))
+		var p_btn := g._button(btn_label, on_slot_select, g.EMBER if is_active else Color("1c282e"), Vector2(0, 32))
 		p_btn.name = "PresetBtn_%d" % slot_idx
-		p_btn.clip_text = true
+		p_btn.add_theme_font_size_override("font_size", 11)
 		p_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for st_name in ["normal", "hover", "pressed", "disabled"]:
+			var sb: StyleBox = p_btn.get_theme_stylebox(st_name)
+			if sb is StyleBoxFlat:
+				(sb as StyleBoxFlat).content_margin_left = 5
+				(sb as StyleBoxFlat).content_margin_right = 5
 		preset_row.add_child(p_btn)
-	var rename_btn := g._button(g.t("ui.account_rename"), func(): _rename_preset_modal(active_slot), Color("17363e"), Vector2(48, 30))
+	var rename_btn := g._button(g.t("ui.account_rename"), func(): _rename_preset_modal(active_slot), Color("17363e"), Vector2(64, 32))
 	rename_btn.name = "PresetRenameBtn"
-	rename_btn.clip_text = true
+	rename_btn.add_theme_font_size_override("font_size", 11)
+	for st_name in ["normal", "hover", "pressed", "disabled"]:
+		var sb: StyleBox = rename_btn.get_theme_stylebox(st_name)
+		if sb is StyleBoxFlat:
+			(sb as StyleBoxFlat).content_margin_left = 6
+			(sb as StyleBoxFlat).content_margin_right = 6
 	rename_btn.tooltip_text = g.t("ui.preset_rename_title")
 	preset_row.add_child(rename_btn)
 	page.add_child(preset_row)
 
-	# Share & Import Action Row
-	var action_row := HBoxContainer.new()
+	# Share & Import Action Row (2x2 grid so English labels never truncate)
+	var action_row := GridContainer.new()
 	action_row.name = "DeckActionRow"
-	action_row.add_theme_constant_override("separation", 8)
-	var share_btn := g._button(g.t("ui.deck_share_btn"), _export_deck_code, g.GOLD, Vector2(0, 32))
+	action_row.columns = 2
+	action_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	action_row.add_theme_constant_override("h_separation", 8)
+	action_row.add_theme_constant_override("v_separation", 6)
+	var share_btn := g._button(g.t("ui.deck_share_btn"), _export_deck_code, g.GOLD, Vector2(0, 34))
 	share_btn.name = "DeckExportBtn"
-	share_btn.clip_text = true
 	share_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	action_row.add_child(share_btn)
-	var import_btn := g._button(g.t("ui.deck_import_btn"), _show_import_deck_dialog, g.JADE, Vector2(0, 32))
+	var import_btn := g._button(g.t("ui.deck_import_btn"), _show_import_deck_dialog, g.JADE, Vector2(0, 34))
 	import_btn.name = "DeckImportBtn"
-	import_btn.clip_text = true
 	import_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	action_row.add_child(import_btn)
-	var lens_btn := g._button(g.t("ui.deck_lens_btn"), _show_deck_lens_modal, Color("3b274c"), Vector2(0, 32))
+	var lens_btn := g._button(g.t("ui.deck_lens_btn"), _show_deck_lens_modal, Color("3b274c"), Vector2(0, 34))
 	lens_btn.name = "BuildLensBtn"
-	lens_btn.clip_text = true
 	lens_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	action_row.add_child(lens_btn)
-	var purge_altar_btn := g._button(g.t("ui.purge_title"), func(): show_deck_purge(show_deck, 0), Color("4a1d2e"), Vector2(0, 32))
+	var purge_altar_btn := g._button(g.t("ui.purge_title"), func(): show_deck_purge(show_deck, 0), Color("4a1d2e"), Vector2(0, 34))
 	purge_altar_btn.name = "DeckPurgeAltarBtn"
-	purge_altar_btn.clip_text = true
 	purge_altar_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	action_row.add_child(purge_altar_btn)
 	page.add_child(action_row)
@@ -1694,22 +1719,33 @@ func show_deck() -> void:
 		var active: bool = g.deck_filter_kind == k_id
 		var chip := g._button(k_name, func(): g.deck_filter_kind = k_id; show_deck(), g.EMBER if active else Color("172a30"), Vector2(0, 28))
 		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		chip.add_theme_font_size_override("font_size", 11)
+		for st_name in ["normal", "hover", "pressed", "disabled"]:
+			var sb: StyleBox = chip.get_theme_stylebox(st_name)
+			if sb is StyleBoxFlat:
+				(sb as StyleBoxFlat).content_margin_left = 4
+				(sb as StyleBoxFlat).content_margin_right = 4
 		kind_chips.add_child(chip)
 	page.add_child(kind_chips)
 
-	var elem_chips := HBoxContainer.new()
+	var elem_chips := GridContainer.new()
 	elem_chips.name = "DeckElementChips"
-	elem_chips.add_theme_constant_override("separation", 3)
+	elem_chips.columns = 4
+	elem_chips.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	elem_chips.add_theme_constant_override("h_separation", 4)
+	elem_chips.add_theme_constant_override("v_separation", 4)
 	for item in [["all", g.t("ui.deck_filter_elem_all")], ["", g.t("ui.deck_filter_elem_none")], ["fire", g.t("ui.deck_filter_elem_fire")], ["gale", g.t("ui.deck_filter_elem_gale")], ["stone", g.t("ui.deck_filter_elem_stone")], ["water", g.t("ui.deck_filter_elem_water")], ["poison", g.t("ui.deck_filter_elem_poison")]]:
 		var e_id: String = item[0]
 		var e_name: String = item[1]
 		var active: bool = g.deck_filter_element == e_id
-		var chip := g._button(e_name, func(): g.deck_filter_element = e_id; show_deck(), g.JADE if active else Color("112226"), Vector2(0, 26))
-		chip.clip_text = true
+		var chip := g._button(e_name, func(): g.deck_filter_element = e_id; show_deck(), g.JADE if active else Color("112226"), Vector2(0, 28))
 		chip.add_theme_font_size_override("font_size", 10)
 		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if e_id == "all" or e_id == "":
-			chip.size_flags_stretch_ratio = 1.45
+		for st_name in ["normal", "hover", "pressed", "disabled"]:
+			var sb: StyleBox = chip.get_theme_stylebox(st_name)
+			if sb is StyleBoxFlat:
+				(sb as StyleBoxFlat).content_margin_left = 4
+				(sb as StyleBoxFlat).content_margin_right = 4
 		elem_chips.add_child(chip)
 	page.add_child(elem_chips)
 
@@ -2379,25 +2415,58 @@ func _auto_build_deck() -> void:
 	g._toast(g.t("ui.deck_auto_done"), g.JADE)
 
 func _tab_bar(tabs: Array, active: String, on_pick: Callable) -> Control:
-	var bar := Panel.new()
-	bar.custom_minimum_size.y = 44
-	bar.add_theme_stylebox_override("panel", g._panel(Color("0c1a1f"), 22, Color("1f404d")))
-	var row := HBoxContainer.new()
-	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	row.add_theme_constant_override("separation", 0)
-	bar.add_child(row)
-	var font_sz: int = 9 if tabs.size() > 6 else (10 if tabs.size() > 5 else (11 if tabs.size() > 3 else 13))
-	var rad: int = 10 if tabs.size() > 6 else (12 if tabs.size() > 4 else 22)
+	var multi_row: bool = tabs.size() > 4
+	var rad: int = 10 if multi_row else 22
+	var base_font_sz: int = (10 if g.lang == "en" else 11) if multi_row else (11 if tabs.size() > 3 else 13)
+	var approx_tab_w: float = (358.0 - 12.0) / 4.0 if multi_row else 366.0 / float(maxi(1, tabs.size()))
+
+	var container: Control
+	var bar: Control
+	if multi_row:
+		var p := PanelContainer.new()
+		p.name = "TabBarGridPanel"
+		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var p_style := g._panel(Color("0c1a1f"), 14, Color("1f404d"))
+		p_style.content_margin_left = 4; p_style.content_margin_right = 4
+		p_style.content_margin_top = 4; p_style.content_margin_bottom = 4
+		p.add_theme_stylebox_override("panel", p_style)
+		var grid := GridContainer.new()
+		grid.name = "TabBarGrid"
+		grid.columns = 4
+		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		grid.add_theme_constant_override("h_separation", 4)
+		grid.add_theme_constant_override("v_separation", 4)
+		p.add_child(grid)
+		bar = p
+		container = grid
+	else:
+		var p := Panel.new()
+		p.custom_minimum_size.y = 44
+		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		p.add_theme_stylebox_override("panel", g._panel(Color("0c1a1f"), 22, Color("1f404d")))
+		var row := HBoxContainer.new()
+		row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		row.add_theme_constant_override("separation", 0)
+		p.add_child(row)
+		bar = p
+		container = row
+
 	for entry in tabs:
 		var id: String = entry[0]
+		var label_text: String = str(entry[1])
 		var is_active: bool = id == active
 		var btn := Button.new()
-		btn.text = entry[1]
+		btn.name = "TabBtn_%s" % id
+		btn.text = label_text
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		btn.custom_minimum_size = Vector2(0, 44)
-		btn.clip_text = true
+		btn.clip_text = false
 		btn.focus_mode = Control.FOCUS_NONE
-		if g.font_cjk: btn.add_theme_font_override("font", g.font_cjk)
+		var font_sz: int = base_font_sz
+		if g.font_cjk:
+			btn.add_theme_font_override("font", g.font_cjk)
+			while font_sz > 8 and g.font_cjk.get_string_size(label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_sz).x > approx_tab_w - 6.0:
+				font_sz -= 1
 		btn.add_theme_font_size_override("font_size", font_sz)
 		btn.add_theme_color_override("font_color", Color("10242b") if is_active else g.MUTED)
 		btn.add_theme_color_override("font_hover_color", Color("10242b") if is_active else g.TEXT)
@@ -2415,7 +2484,7 @@ func _tab_bar(tabs: Array, active: String, on_pick: Callable) -> Control:
 		btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 		btn.add_theme_stylebox_override("disabled", inactive_normal)
 		g._bind_touch_guard(btn, func(): on_pick.call(id))
-		row.add_child(btn)
+		container.add_child(btn)
 	return bar
 
 func show_loadout() -> void:
