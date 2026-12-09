@@ -238,21 +238,31 @@ func _grant_mastery_xp(amount: int) -> void:
 	if after_level > before_level:
 		g._toast(g.tf("ui.mastery_levelup_toast", [g.content.hero_name(g.content.hero_class(hero_id), g.lang), after_level]), g.GOLD)
 
-func _current_hero_mastery_bonuses() -> Dictionary:
+func _current_hero_mastery_bonuses(consume_elixirs: bool = true) -> Dictionary:
 	var hero_id: String = str(g.profile.hero_class)
 	var xp: int = int(g.profile.get("hero_masteries", {}).get(hero_id, {}).get("xp", 0))
 	var bonuses: Dictionary = g.content.mastery_bonuses(hero_id, g.content.mastery_level_for_xp(xp)).duplicate()
-	var consumables: Dictionary = g.profile.get("combat_consumables", {})
-	if int(consumables.get("strength", 0)) > 0:
-		bonuses.strength_start = int(bonuses.get("strength_start", 0)) + int(consumables.strength)
-	if int(consumables.get("focus", 0)) > 0:
-		bonuses.focus_start = int(bonuses.get("focus_start", 0)) + int(consumables.focus)
-	if int(consumables.get("energy", 0)) > 0:
-		bonuses.energy_turn1 = int(bonuses.get("energy_turn1", 0)) + int(consumables.energy)
-		bonuses.draw_turn1 = int(bonuses.get("draw_turn1", 0)) + 2
-	if int(consumables.get("strength", 0)) > 0 or int(consumables.get("focus", 0)) > 0 or int(consumables.get("energy", 0)) > 0:
-		g.profile.combat_consumables = {"strength": 0, "focus": 0, "energy": 0}
-		SpiritSave.write(g.profile)
+	if consume_elixirs:
+		var consumables: Dictionary = g.profile.get("combat_consumables", {})
+		var c_str: int = int(consumables.get("strength", 0))
+		var c_foc: int = int(consumables.get("focus", 0))
+		var c_eng: int = int(consumables.get("energy", 0))
+		var c_shd: int = int(consumables.get("shield", 0))
+		var c_mhp: int = int(consumables.get("max_hp", 0))
+		if c_str > 0:
+			bonuses.strength_start = int(bonuses.get("strength_start", 0)) + c_str
+		if c_foc > 0:
+			bonuses.focus_start = int(bonuses.get("focus_start", 0)) + c_foc
+		if c_eng > 0:
+			bonuses.energy_turn1 = int(bonuses.get("energy_turn1", 0)) + c_eng
+			bonuses.draw_turn1 = int(bonuses.get("draw_turn1", 0)) + 2
+		if c_shd > 0:
+			bonuses.shield_start = int(bonuses.get("shield_start", 0)) + c_shd
+		if c_mhp > 0:
+			bonuses.max_hp = int(bonuses.get("max_hp", 0)) + c_mhp
+		if c_str > 0 or c_foc > 0 or c_eng > 0 or c_shd > 0 or c_mhp > 0:
+			g.profile.combat_consumables = {"strength": 0, "focus": 0, "energy": 0, "shield": 0, "max_hp": 0}
+			SpiritSave.write(g.profile)
 	var samsara_cnt: int = int(g.profile.get("samsara_count", 0))
 	if samsara_cnt > 0:
 		var s_bonuses: Dictionary = g.content.samsara_bonuses(samsara_cnt)
@@ -268,12 +278,28 @@ func _current_hero_mastery_bonuses() -> Dictionary:
 	bonuses.strength_start = int(bonuses.get("strength_start", 0)) + int(m_bonuses.get("strength_start", 0))
 	bonuses.draw_turn1 = int(bonuses.get("draw_turn1", 0)) + int(m_bonuses.get("draw_turn1", 0))
 	bonuses.energy_turn1 = int(bonuses.get("energy_turn1", 0)) + int(m_bonuses.get("energy_turn1", 0))
+	var gourd_hp: int = maxi(0, int(g.profile.get("vitality_gourd_hp", 0)))
+	if gourd_hp > 0:
+		bonuses.max_hp = int(bonuses.get("max_hp", 0)) + gourd_hp
+	var realm_lvl: int = maxi(0, int(g.profile.get("cultivation_realm", 0)))
+	if realm_lvl > 0:
+		bonuses.max_hp = int(bonuses.get("max_hp", 0)) + realm_lvl * 10
+		bonuses.shield_start = int(bonuses.get("shield_start", 0)) + realm_lvl * 5
 	bonuses["hero_class"] = hero_id
 	bonuses["familiar_stage"] = int(g.profile.get("familiar_stage", 0))
 	bonuses["astral_roots"] = g.profile.get("astral_roots", {}).duplicate()
 	bonuses["card_mastery"] = g.profile.get("card_mastery", {}).duplicate()
 	bonuses["pagoda_soul_pacts"] = g.profile.get("pagoda_soul_pacts", []).duplicate()
 	bonuses["destiny_boons"] = g.profile.get("destiny_boons", []).duplicate()
+	var raw_roots: Variant = g.profile.get("spiritual_roots", {"metal": 1, "wood": 1, "water": 1, "fire": 1, "earth": 1})
+	bonuses["spiritual_roots"] = (raw_roots as Dictionary).duplicate() if raw_roots is Dictionary else {"metal": 1, "wood": 1, "water": 1, "fire": 1, "earth": 1}
+	var raw_insc: Variant = g.profile.get("card_inscriptions", {})
+	bonuses["card_inscriptions"] = (raw_insc as Dictionary).duplicate() if raw_insc is Dictionary else {}
+	var raw_affixes: Variant = g.profile.get("card_affixes", {})
+	bonuses["card_affixes"] = (raw_affixes as Dictionary).duplicate() if raw_affixes is Dictionary else {}
+	bonuses["active_hexagram"] = str(g.profile.get("active_hexagram", ""))
+	var raw_awakened: Variant = g.profile.get("awakened_cards", [])
+	bonuses["awakened_cards"] = (raw_awakened as Array).duplicate() if raw_awakened is Array else []
 	return bonuses
 
 # Battle screen header/background source of truth: campaign battles index straight into
@@ -291,7 +317,18 @@ func _current_encounter() -> Dictionary:
 	return g.content.encounters[g.current_stage]
 
 func _current_stage_label() -> String:
-	if g.in_sandbox: return g.tf("ui.sandbox_stage_label_fmt", g.content.stage_name(g.current_stage, g.lang))
+	if g.in_sandbox:
+		if bool(g.active_modifier.get("is_pagoda", false)):
+			return g.tf("ui.pagoda_stage_label_fmt", int(g.active_modifier.get("pagoda_floor", 1)))
+		if bool(g.active_modifier.get("is_tribulation", false)):
+			return g.t("ui.tribulation_title")
+		if bool(g.active_modifier.get("is_puzzle", false)):
+			var p: Dictionary = g.content.lethal_puzzle(str(g.active_modifier.get("puzzle_id", "")))
+			var p_title: String = str(p.get("title_zh" if g.lang != "en" else "title_en", str(g.active_modifier.get("puzzle_id", ""))))
+			return g.tf("ui.puzzle_stage_label_fmt", p_title)
+		if bool(g.active_modifier.get("is_training_dummy", false)):
+			return g.t("ui.training_dummy_title")
+		return g.tf("ui.sandbox_stage_label_fmt", g.content.stage_name(g.current_stage, g.lang))
 	if g.in_boss_rush: return g.tf("ui.boss_rush_stage_label_fmt", int(g.profile.get("boss_rush_floor", 1)))
 	if g.in_curse_run:
 		var cr: Dictionary = g.profile.get("curse_run", {})
@@ -524,11 +561,10 @@ func _grant_stage_rewards() -> void:
 	var streak_bonus_gold := int(round(total_gold - (total_gold / streak_mult))) if streak >= 2 else 0
 	g.pending_rewards = {"gold": total_gold, "streak_bonus_gold": streak_bonus_gold, "equipment": "", "rune": "", "relic": ""}
 	g.profile.gold += int(g.pending_rewards.gold)
-	if g.profile.get("relics", []).has("vitalityGourd") and g.pre_battle_health >= 60 and g.combat != null and int(g.combat.state.player.health) >= 60:
-		g.profile.health = int(g.profile.get("health", 60)) + 1
-		g._toast("乾坤葫芦：生命上限永久 +1！" if g.lang == "zh-Hans" else "Vitality Gourd: +1 Max HP!", g.JADE)
-	else:
-		g.profile.health = 60
+	if g.profile.get("relics", []).has("vitalityGourd") and g.combat != null and int(g.combat.state.player.health) >= int(g.combat.state.player.max_health):
+		g.profile["vitality_gourd_hp"] = int(g.profile.get("vitality_gourd_hp", 0)) + 1
+		g._toast(g.t("ui.vitality_gourd_proc_toast"), g.JADE)
+	g.profile.health = 60
 	g.profile.unlocked = maxi(int(g.profile.unlocked), mini(g.content.encounters.size() - 1, g.current_stage + 1))
 	g.profile.position = g.current_stage
 	g._check_feature_unlocks()
@@ -1648,7 +1684,7 @@ func show_run_recap() -> void:
 
 	var asc_lvl: int = int(g.profile.get("ascension_level", 0))
 	if asc_lvl > 0:
-		var asc_badge := g._label("⚡ " + g.tf("ui.ascension_level_fmt", asc_lvl), 12, Color("c084fc"), HORIZONTAL_ALIGNMENT_CENTER)
+		var asc_badge := g._label("✦ " + g.tf("ui.ascension_level_fmt", asc_lvl), 12, Color("c084fc"), HORIZONTAL_ALIGNMENT_CENTER)
 		stack.add_child(asc_badge)
 
 	# recap_encounter is baked (both languages) at the moment the win was granted — see

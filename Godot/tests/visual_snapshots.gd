@@ -123,6 +123,7 @@ func _capture_all_screens(game: Control, lang_code: String, out_dir: String) -> 
 		game.combat.state.stats.shield_blocked = 12
 		game.combat.state.stats.shield_gained = 14
 		game.combat.state.stats.cards_played = 6
+		game.combat.state.stats.cards_tally = {"strike": 4, "ward": 2}
 	game._grant_stage_rewards()
 	game.show_reward_details()
 	await _capture_screen(game, out_dir, "03_rewards_screen.png")

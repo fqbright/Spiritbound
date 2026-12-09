@@ -478,6 +478,11 @@ func _computed_max_hp() -> int:
 	if samsara_cnt > 0:
 		bonus_max_hp += int(content.samsara_bonuses(samsara_cnt).get("max_hp", 0))
 	bonus_max_hp += int(content.meridian_bonuses(profile.get("meridians", {})).get("max_hp", 0))
+	bonus_max_hp += maxi(0, int(profile.get("vitality_gourd_hp", 0)))
+	bonus_max_hp += maxi(0, int(profile.get("cultivation_realm", 0))) * 10
+	var cc_dict: Variant = profile.get("combat_consumables", {})
+	if cc_dict is Dictionary:
+		bonus_max_hp += maxi(0, int((cc_dict as Dictionary).get("max_hp", 0)))
 	var read_only_bonuses: Dictionary = {
 		"max_hp": bonus_max_hp,
 		"astral_roots": profile.get("astral_roots", {}),
@@ -2803,7 +2808,7 @@ func _relic_discovered(id: String) -> bool: return _rewards_screen._relic_discov
 func _bestiary_discovered(enemy_name: String) -> bool: return _rewards_screen._bestiary_discovered(enemy_name)
 func _compendium_totals() -> Vector2i: return _rewards_screen._compendium_totals()
 func _grant_mastery_xp(amount: int) -> void: _rewards_screen._grant_mastery_xp(amount)
-func _current_hero_mastery_bonuses() -> Dictionary: return _rewards_screen._current_hero_mastery_bonuses()
+func _current_hero_mastery_bonuses(consume_elixirs: bool = true) -> Dictionary: return _rewards_screen._current_hero_mastery_bonuses(consume_elixirs)
 func _current_encounter() -> Dictionary: return _rewards_screen._current_encounter()
 func _current_stage_label() -> String: return _rewards_screen._current_stage_label()
 func _grant_stage_rewards() -> void: _rewards_screen._grant_stage_rewards()
