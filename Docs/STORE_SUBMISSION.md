@@ -201,25 +201,23 @@ scores") whenever the flag is set. The stricter alternative — mirroring
 sample board outright; that would also delete a deliberate, tested design choice, so labelling
 it was the smaller and more honest change. Revisit if you would rather have the empty state.
 
-### 2.2 Version numbers say 1.0.0 / build 1
+### 2.2 Version numbers say 1.1.0 / build 49
 
-`Godot/export_presets.cfg` has `application/short_version="1.0.0"`,
-`application/version="1"` — raised from `0.2.0` / `2` in this pass, since a first public release
-is normally `1.0.0`.
+`Godot/project.godot` (`application/config/version="1.1.0"`, `spiritbound/build_number="49"`) and
+`Godot/export_presets.cfg` (`application/short_version="1.1.0"`, `application/version="49"`) are
+kept in sync for the current release train (raised from the earlier `1.0.0` / `1` baseline).
 
 How the number reaches the binary, verified by re-exporting rather than assumed:
 
 - `Spiritbound-Info.plist` does **not** contain the version; it contains the build-setting
   references `$(MARKETING_VERSION)` / `$(CURRENT_PROJECT_VERSION)`.
 - The literals live in the **generated** `Spiritbound.xcodeproj/project.pbxproj`, and Godot
-  rewrites them from the preset on every export: the fresh export made in this pass contains
-  `MARKETING_VERSION = 1.0.0` / `CURRENT_PROJECT_VERSION = 1`, while the pre-existing
-  `Godot/build/ios/` still contains `0.2.0` / `2`.
+  rewrites them from the preset on every export: a fresh export writes
+  `MARKETING_VERSION = 1.1.0` / `CURRENT_PROJECT_VERSION = 49`.
 
 **The trap:** the preset is the source of truth only at export time, so a `build/ios/` directory
 that is not re-exported keeps whatever version it was last written with, and archiving that
-stale tree ships the old number. This is not hypothetical — one exists in this repo right now:
-`Godot/build/ios/` still says `0.2.0` / `2` while the preset says `1.0.0` / `1`.
+stale tree ships the old number. Always re-export rather than archiving a stale tree.
 
 `release_ios.sh` re-exports on every run (that is why it is the release path), which is what
 keeps the two in sync. It also now reads the version **out of the exported
@@ -236,8 +234,7 @@ On build numbers, be precise about what the script can and cannot know: it warns
 reusing the number committed in `export_presets.cfg`, because it **cannot see what you have
 already uploaded** — App Store Connect rejects a duplicate build number for the same version,
 and only you know whether one exists. Pass `--build-number <n+1>` to silence it. Numbers only
-have to be unique *within* a version train, so `1` is fine under `1.0.0` even if `0.2.0` build
-`2` already exists.
+have to be unique *within* a version train (e.g., `49` -> `50` under `1.1.0`).
 
 ### 2.3 Export compliance — verified OK, but it is template-owned
 

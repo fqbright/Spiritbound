@@ -3512,11 +3512,14 @@ func show_season_pass() -> void:
 	top_row.add_child(claim_all_btn)
 	page.add_child(top_card)
 
-	# Purchase gate (Docs/LAUNCH_READINESS.md Section 2). Shown only while the premium track is
-	# locked; both buttons route through PurchaseService, the one place allowed to unlock it.
-	# Following SpiritRate.is_available() (Docs/STORE_SUBMISSION.md §5), live Buy/Restore buttons
-	# are only rendered when a platform billing provider is wired so review never hits a dead button.
-	if not is_premium:
+	# Purchase gate (Docs/LAUNCH_READINESS.md Section 2 + App Store Guideline 2.1).
+	# Only render the premium upsell card and premium reward columns when either a real platform
+	# billing provider is wired or the player already owns verified premium entitlement, so App Store
+	# Review never encounters developer placeholder copy or permanently locked unpurchasable tiers.
+	# PurchaseService remains strictly fail-closed.
+	var has_provider: bool = PurchaseService.provider_available()
+	var show_premium_track: bool = has_provider or is_premium
+	if not is_premium and has_provider:
 		var shop_card := PanelContainer.new()
 		var sstyle := g._panel(Color("0d1e24"), 12, g.GOLD)
 		sstyle.content_margin_left = 12; sstyle.content_margin_right = 12
@@ -3537,28 +3540,21 @@ func show_season_pass() -> void:
 		info2.add_child(hint_lbl)
 		shop_col.add_child(info2)
 
-		if PurchaseService.provider_available():
-			var action_row := HBoxContainer.new()
-			action_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			action_row.add_theme_constant_override("separation", 8)
+		var action_row := HBoxContainer.new()
+		action_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		action_row.add_theme_constant_override("separation", 8)
 
-			var buy_btn := g._button(g.t("ui.season_pass_buy"), _buy_season_pass, Color("9e6b28"), Vector2(0, 44))
-			buy_btn.name = "SeasonPassBuyBtn"
-			buy_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			action_row.add_child(buy_btn)
+		var buy_btn := g._button(g.t("ui.season_pass_buy"), _buy_season_pass, Color("9e6b28"), Vector2(0, 44))
+		buy_btn.name = "SeasonPassBuyBtn"
+		buy_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		action_row.add_child(buy_btn)
 
-			var restore_btn := g._button(g.t("ui.season_pass_restore"), _restore_season_pass, g.PANEL, Vector2(0, 44))
-			restore_btn.name = "SeasonPassRestoreBtn"
-			restore_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			action_row.add_child(restore_btn)
+		var restore_btn := g._button(g.t("ui.season_pass_restore"), _restore_season_pass, g.PANEL, Vector2(0, 44))
+		restore_btn.name = "SeasonPassRestoreBtn"
+		restore_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		action_row.add_child(restore_btn)
 
-			shop_col.add_child(action_row)
-		else:
-			var notice_lbl := g._label(g.t("ui.season_pass_store_unavailable_notice"), 11, g.JADE, HORIZONTAL_ALIGNMENT_LEFT, true)
-			notice_lbl.name = "SeasonPassStoreUnavailableNotice"
-			notice_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			shop_col.add_child(notice_lbl)
-
+		shop_col.add_child(action_row)
 		page.add_child(shop_card)
 
 	var scroll := TouchScrollContainer.new()
@@ -3572,9 +3568,9 @@ func show_season_pass() -> void:
 	scroll.add_child(list)
 
 	for tier in range(1, 21):
-		list.add_child(_season_pass_tier_row(tier, current_lvl, claimed_free, claimed_premium, is_premium))
+		list.add_child(_season_pass_tier_row(tier, current_lvl, claimed_free, claimed_premium, is_premium, show_premium_track))
 
-func _season_pass_tier_row(tier: int, current_lvl: int, claimed_free: Array, claimed_premium: Array, is_premium: bool) -> Control:
+func _season_pass_tier_row(tier: int, current_lvl: int, claimed_free: Array, claimed_premium: Array, is_premium: bool, show_premium_track: bool = true) -> Control:
 	var unlocked: bool = tier <= current_lvl
 	var r := _get_season_pass_rewards(tier)
 
@@ -3614,22 +3610,24 @@ func _season_pass_tier_row(tier: int, current_lvl: int, claimed_free: Array, cla
 		free_box.add_child(g._label("🔒 " + g.t("ui.season_pass_locked"), 9, g.MUTED))
 	row.add_child(free_box)
 
-	# Premium Track Reward
-	var prem_box := VBoxContainer.new()
-	prem_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	prem_box.add_theme_constant_override("separation", 2)
-	prem_box.add_child(g._label(g.t("ui.season_pass_premium"), 9, g.GOLD))
-	prem_box.add_child(g._label(str(r.premium.desc), 11, Color("ffd794")))
-	var prem_claimed: bool = claimed_premium.has(tier)
-	if prem_claimed:
-		prem_box.add_child(g._label("✓ " + g.t("ui.season_pass_claimed"), 9, g.JADE))
-	elif unlocked and is_premium:
-		var btn_p := g._button(g.t("ui.season_pass_claim"), func(): _claim_season_pass_tier(tier, true), Color("9e6b28"), Vector2(0, 44))
-		btn_p.name = "ClaimPremTierBtn_%d" % tier
-		prem_box.add_child(btn_p)
-	else:
-		prem_box.add_child(g._label("🔒 " + g.t("ui.season_pass_locked"), 9, g.MUTED))
-	row.add_child(prem_box)
+	# Premium Track Reward (only shown when billing provider is available or player owns premium)
+	if show_premium_track:
+		var prem_box := VBoxContainer.new()
+		prem_box.name = "SeasonPassPremCol_%d" % tier
+		prem_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		prem_box.add_theme_constant_override("separation", 2)
+		prem_box.add_child(g._label(g.t("ui.season_pass_premium"), 9, g.GOLD))
+		prem_box.add_child(g._label(str(r.premium.desc), 11, Color("ffd794")))
+		var prem_claimed: bool = claimed_premium.has(tier)
+		if prem_claimed:
+			prem_box.add_child(g._label("✓ " + g.t("ui.season_pass_claimed"), 9, g.JADE))
+		elif unlocked and is_premium:
+			var btn_p := g._button(g.t("ui.season_pass_claim"), func(): _claim_season_pass_tier(tier, true), Color("9e6b28"), Vector2(0, 44))
+			btn_p.name = "ClaimPremTierBtn_%d" % tier
+			prem_box.add_child(btn_p)
+		else:
+			prem_box.add_child(g._label("🔒 " + g.t("ui.season_pass_locked"), 9, g.MUTED))
+		row.add_child(prem_box)
 
 	return card
 
