@@ -19,12 +19,19 @@ static var _session_loaded: bool = false
 static var _pkce_verifier: String = ""
 static var force_offline_for_test: bool = false
 static var _delete_auth_user_override: Callable = Callable()
+static var _http_request_override: Callable = Callable()
 
 static func set_delete_auth_user_override(cb: Callable) -> void:
 	_delete_auth_user_override = cb
 
 static func clear_delete_auth_user_override() -> void:
 	_delete_auth_user_override = Callable()
+
+static func set_http_request_override(cb: Callable) -> void:
+	_http_request_override = cb
+
+static func clear_http_request_override() -> void:
+	_http_request_override = Callable()
 
 # ------------------------------------------------------------------------------
 # Session Storage & Token Management
@@ -108,6 +115,11 @@ static func get_display_name(language: String = "") -> String:
 # ------------------------------------------------------------------------------
 
 static func _http_request(url: String, method: int, extra_headers: PackedStringArray = PackedStringArray(), body_json: Variant = null, node: Node = null) -> Dictionary:
+	if _http_request_override.is_valid():
+		var override_res: Variant = await _http_request_override.call(url, method, extra_headers, body_json, node)
+		if override_res is Dictionary:
+			return override_res as Dictionary
+		return {"ok": false, "code": 0, "error": "Invalid HTTP override result", "data": null}
 	if force_offline_for_test:
 		return {"ok": false, "code": 0, "error": "Offline (test)", "data": null}
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
@@ -619,6 +631,14 @@ static func verify_purchase(product_id: String, receipt: String, transaction_id:
 		"platform": "android" if OS.get_name() == "Android" else "ios"
 	}
 	var res = await _http_request(SUPABASE_URL + "/functions/v1/verify-purchase", HTTPClient.METHOD_POST, headers, body, node)
+	if int(res.get("code", 0)) == 401:
+		var ref = await refresh_session(node)
+		if bool(ref.get("ok", false)):
+			var new_token := get_access_token()
+			headers = PackedStringArray()
+			if not new_token.is_empty():
+				headers.append("Authorization: Bearer " + new_token)
+			res = await _http_request(SUPABASE_URL + "/functions/v1/verify-purchase", HTTPClient.METHOD_POST, headers, body, node)
 	if not res.get("ok", false):
 		return {"ok": false, "premium": false, "error": str(res.get("error", "Verify request failed"))}
 	var data = res.get("data", null)
@@ -646,10 +666,17 @@ static func delete_auth_user(node: Node = null) -> Dictionary:
 	var url := SUPABASE_URL + "/functions/v1/delete-account"
 	var headers := PackedStringArray(["Authorization: Bearer " + token])
 	var res = await _http_request(url, HTTPClient.METHOD_POST, headers, {}, node)
+	if int(res.get("code", 0)) == 401:
+		var ref = await refresh_session(node)
+		if bool(ref.get("ok", false)):
+			var new_token := get_access_token()
+			if not new_token.is_empty():
+				headers = PackedStringArray(["Authorization: Bearer " + new_token])
+				res = await _http_request(url, HTTPClient.METHOD_POST, headers, {}, node)
 	return {"ok": res.get("ok", false), "error": str(res.get("error", ""))}
 
-static func sync_save_two_way(local_profile: Dictionary, node: Node = null) -> Dictionary:
-	# Returns: {"ok": bool, "action": "none"|"uploaded"|"downloaded", "profile": Dictionary, "error": String}
+static func sync_save_two_way(local_profile: Dictionary, node: Node = null, prev_owner_override: String = "") -> Dictionary:
+	# Returns: {"ok": bool, "action": "none"|"downloaded"|"needs_upload"|"up_to_date"|"reset_for_new_account"|"conflict", ...}
 	if not is_authenticated():
 		return {"ok": false, "action": "none", "profile": local_profile, "error": "Not authenticated"}
 
@@ -657,36 +684,57 @@ static func sync_save_two_way(local_profile: Dictionary, node: Node = null) -> D
 	if not fetch_res.get("ok", false):
 		return {"ok": false, "action": "none", "profile": local_profile, "error": str(fetch_res.get("error", "Fetch failed"))}
 
-	var remote_save: Dictionary = fetch_res.get("save", {})
-	var remote_row: Dictionary = fetch_res.get("remote_row", {})
+	var remote_raw: Variant = fetch_res.get("save", {})
+	var remote_save: Dictionary = remote_raw as Dictionary if remote_raw is Dictionary else {}
+
+	var target_uid: String = get_user_id().strip_edges()
+	var prev_owner: String = prev_owner_override.strip_edges()
+	if prev_owner.is_empty():
+		prev_owner = SpiritSave.owner_user_id(local_profile)
+
+	# Cross-account switch: never leak previous owner's local save into the new account
+	if not prev_owner.is_empty() and not target_uid.is_empty() and prev_owner != target_uid:
+		if not remote_save.is_empty():
+			return {"ok": true, "action": "downloaded", "profile": remote_save, "error": ""}
+		return {"ok": true, "action": "reset_for_new_account", "profile": {}, "error": ""}
+
+	# Same account or unowned guest
+	var content_ref: SpiritContent = null
+	if node != null and is_instance_valid(node) and "content" in node:
+		var c_val: Variant = node.get("content")
+		if c_val is SpiritContent:
+			content_ref = c_val as SpiritContent
+
+	var local_updated: int = SpiritSave._safe_int(local_profile.get("updated_at", 0), 0)
+	var remote_updated: int = SpiritSave._safe_int(remote_save.get("updated_at", 0), 0)
+	var acc_raw: Variant = local_profile.get("account", {})
+	var last_synced: int = SpiritSave._safe_int((acc_raw as Dictionary).get("cloud_synced_at", 0), 0) if acc_raw is Dictionary else 0
+	var local_has_progress: bool = local_updated > 0 or SpiritSave.has_meaningful_progress(local_profile, content_ref)
 
 	if remote_save.is_empty():
-		# No remote save exists yet: upload local save to Supabase
-		var up_res = await upload_player_save(local_profile, node)
-		if up_res.get("ok", false):
-			local_profile.get("account", {})["cloud_synced_at"] = int(Time.get_unix_time_from_system())
-			return {"ok": true, "action": "uploaded", "profile": local_profile, "error": ""}
-		else:
-			return {"ok": false, "action": "none", "profile": local_profile, "error": str(up_res.get("error", "Upload failed"))}
+		return {"ok": true, "action": "needs_upload", "profile": local_profile, "error": ""}
 
-	# Both exist: Compare timestamps
-	var local_updated: int = int(local_profile.get("updated_at", 0))
-	var remote_updated: int = int(remote_save.get("updated_at", 0))
+	if not local_has_progress:
+		return {"ok": true, "action": "downloaded", "profile": remote_save, "error": ""}
+
+	# Genuine two-sided divergence:
+	# - Never synced before (last_synced == 0), except untouched same-account sign-out & immediate re-sign-in
+	# - Both local and remote modified since last_synced
+	var same_account_identical_ts: bool = (not prev_owner.is_empty() and prev_owner == target_uid and local_updated == remote_updated and local_updated > 0)
+	if (last_synced == 0 and not same_account_identical_ts) or (last_synced > 0 and local_updated > last_synced and remote_updated > last_synced):
+		return {
+			"ok": true,
+			"action": "conflict",
+			"local_profile": local_profile,
+			"remote_profile": remote_save,
+			"error": ""
+		}
 
 	if remote_updated > local_updated:
-		# Remote is newer: take remote save and preserve account metadata
-		if local_profile.has("account") and not remote_save.has("account"):
-			remote_save["account"] = local_profile["account"].duplicate(true)
-		remote_save.get("account", {})["cloud_synced_at"] = int(Time.get_unix_time_from_system())
 		return {"ok": true, "action": "downloaded", "profile": remote_save, "error": ""}
-	else:
-		# Local is newer or equal: upload local save
-		var up_res2 = await upload_player_save(local_profile, node)
-		if up_res2.get("ok", false):
-			local_profile.get("account", {})["cloud_synced_at"] = int(Time.get_unix_time_from_system())
-			return {"ok": true, "action": "uploaded", "profile": local_profile, "error": ""}
-		else:
-			return {"ok": false, "action": "none", "profile": local_profile, "error": str(up_res2.get("error", "Upload failed"))}
+	if local_updated > remote_updated:
+		return {"ok": true, "action": "needs_upload", "profile": local_profile, "error": ""}
+	return {"ok": true, "action": "up_to_date", "profile": local_profile, "error": ""}
 
 # ------------------------------------------------------------------------------
 # Leaderboard Endpoints (PostgREST /leaderboards)

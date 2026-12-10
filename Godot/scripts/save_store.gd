@@ -122,6 +122,7 @@ static func new_account() -> Dictionary:
 		"name": "",
 		"provider": "guest",
 		"user_id": "",
+		"owner_user_id": "",
 		"email": "",
 		"linked_at": 0,
 		"cloud_synced_at": 0,
@@ -198,8 +199,6 @@ static func load_profile(content: SpiritContent) -> Dictionary:
 	if not base.get("seven_day_journey") is Dictionary: base.seven_day_journey = {"unlocked_day": 1, "claimed": [], "progress": {}}
 	var last_stage: int = content.encounters.size() - 1
 	base.cultivation_realm = clampi(_safe_int(base.get("cultivation_realm", 0), 0), 0, 4)
-	var max_hp_cap: int = mini(100, 60 + int(base.cultivation_realm) * 10)
-	base.health = clampi(_safe_int(base.get("health", 60), 60), 1, max_hp_cap)
 	base.unlocked = clampi(_safe_int(base.get("unlocked", 0), 0), 0, last_stage)
 	base.position = clampi(_safe_int(base.get("position", 0), 0), 0, last_stage)
 	if not base.has("intro_seen"): base.intro_seen = false
@@ -326,6 +325,10 @@ static func load_profile(content: SpiritContent) -> Dictionary:
 	if not base.get("account") is Dictionary or not base.account.has("id"): base.account = new_account()
 	if not base.account.has("provider") or base.account.provider == "local": base.account.provider = "guest"
 	if not base.account.has("user_id"): base.account.user_id = ""
+	if not base.account.has("owner_user_id"):
+		base.account.owner_user_id = str(base.account.get("user_id", ""))
+	elif str(base.account.get("owner_user_id", "")).strip_edges().is_empty() and not str(base.account.get("user_id", "")).strip_edges().is_empty():
+		base.account.owner_user_id = str(base.account.get("user_id", ""))
 	if not base.account.has("email"): base.account.email = ""
 	if not base.account.has("linked_at"): base.account.linked_at = 0
 	if not base.account.has("cloud_synced_at"): base.account.cloud_synced_at = 0
@@ -386,13 +389,112 @@ static func load_profile(content: SpiritContent) -> Dictionary:
 	if not base.get("pagoda_soul_pacts") is Array: base.pagoda_soul_pacts = []
 	if not base.get("destiny_boons") is Array: base.destiny_boons = []
 	if not base.get("awakened_cards") is Array: base.awakened_cards = []
+	if not base.get("relics") is Array: base.relics = []
+	if not base.get("equipment_slots") is Dictionary: base.equipment_slots = {}
 	base["vitality_gourd_hp"] = maxi(0, _safe_int(base.get("vitality_gourd_hp", 0), 0))
+	var max_hp_cap: int = compute_profile_max_hp(base, content, false)
+	base.health = clampi(_safe_int(base.get("health", 60), 60), 1, max_hp_cap)
 	base.schema_version = SCHEMA_VERSION
 	return base
 
-static func write(profile: Dictionary) -> void:
-	# updated_at is what a future cloud sync compares to resolve which copy is newer.
-	profile.updated_at = int(Time.get_unix_time_from_system())
+static var _cached_starting_collection: Dictionary = {}
+
+static func _starting_collection_counts(content: SpiritContent = null) -> Dictionary:
+	if content != null:
+		var d: Dictionary = {}
+		for raw_id in content.raw.startingDeck:
+			var sid: String = str(raw_id)
+			d[sid] = int(d.get(sid, 0)) + 1
+		return d
+	if _cached_starting_collection.is_empty():
+		var c := SpiritContent.new()
+		for raw_id in c.raw.startingDeck:
+			var sid: String = str(raw_id)
+			_cached_starting_collection[sid] = int(_cached_starting_collection.get(sid, 0)) + 1
+	return _cached_starting_collection
+
+static func has_meaningful_progress(profile: Dictionary, content: SpiritContent = null) -> bool:
+	if profile.is_empty():
+		return false
+	if _safe_int(profile.get("unlocked", 0), 0) > 0: return true
+	if _safe_int(profile.get("position", 0), 0) > 0: return true
+	if _safe_int(profile.get("samsara_count", 0), 0) > 0: return true
+	if _safe_int(profile.get("cultivation_realm", 0), 0) > 0: return true
+	if _safe_int(profile.get("cultivation_exp", 0), 0) > 0: return true
+	if _safe_int(profile.get("gold", 30), 30) != 30: return true
+	if _safe_int(profile.get("spirit_jade", 10), 10) != 10: return true
+	if _safe_int(profile.get("spirit_dust", 0), 0) > 0: return true
+	if _safe_int(profile.get("vitality_gourd_hp", 0), 0) > 0: return true
+	if _safe_int(profile.get("abyss_record", 0), 0) > 0: return true
+	if _safe_int(profile.get("boss_rush_record", 0), 0) > 0: return true
+	if _safe_int(profile.get("pagoda_highest_floor", 1), 1) > 1: return true
+	var sp_raw: Variant = profile.get("season_pass", {})
+	if sp_raw is Dictionary:
+		var sp: Dictionary = sp_raw as Dictionary
+		if _safe_int(sp.get("xp", 0), 0) > 0 or bool(sp.get("is_premium", false)):
+			return true
+	for arr_key in ["relics", "equipment_owned", "lethal_puzzles_cleared", "claimed_stage_events"]:
+		var a_raw: Variant = profile.get(arr_key, [])
+		if a_raw is Array and not (a_raw as Array).is_empty():
+			return true
+	for dict_key in ["rune_inventory", "upgrades", "card_runes", "fused_cards"]:
+		var d_raw: Variant = profile.get(dict_key, {})
+		if d_raw is Dictionary and not (d_raw as Dictionary).is_empty():
+			return true
+	var cs_raw: Variant = profile.get("career_stats", {})
+	if cs_raw is Dictionary and _safe_int((cs_raw as Dictionary).get("total_battles", 0), 0) > 0:
+		return true
+	var col_raw: Variant = profile.get("collection", null)
+	if col_raw is Dictionary:
+		var col: Dictionary = col_raw as Dictionary
+		if not col.is_empty():
+			var def_col: Dictionary = _starting_collection_counts(content)
+			if col.size() != def_col.size():
+				return true
+			for k in col:
+				if _safe_int(col[k], 0) != int(def_col.get(k, -1)):
+					return true
+	return false
+
+static func compute_profile_max_hp(profile: Dictionary, content: SpiritContent = null, include_consumables: bool = false) -> int:
+	var bonus_max_hp: int = 0
+	if content != null:
+		var hero_id: String = str(profile.get("hero_class", "fox_spirit"))
+		var hm_raw: Variant = profile.get("hero_masteries", {})
+		var xp: int = 0
+		if hm_raw is Dictionary:
+			var hero_entry: Variant = (hm_raw as Dictionary).get(hero_id, {})
+			if hero_entry is Dictionary:
+				xp = _safe_int((hero_entry as Dictionary).get("xp", 0), 0)
+		var m_bonuses: Dictionary = content.mastery_bonuses(hero_id, content.mastery_level_for_xp(xp))
+		bonus_max_hp += _safe_int(m_bonuses.get("max_hp", 0), 0)
+		var samsara_cnt: int = maxi(0, _safe_int(profile.get("samsara_count", 0), 0))
+		if samsara_cnt > 0:
+			bonus_max_hp += _safe_int(content.samsara_bonuses(samsara_cnt).get("max_hp", 0), 0)
+		var meridians: Dictionary = profile.get("meridians", {}) as Dictionary if profile.get("meridians") is Dictionary else {}
+		bonus_max_hp += _safe_int(content.meridian_bonuses(meridians).get("max_hp", 0), 0)
+	bonus_max_hp += maxi(0, _safe_int(profile.get("vitality_gourd_hp", 0), 0))
+	bonus_max_hp += maxi(0, _safe_int(profile.get("cultivation_realm", 0), 0)) * 10
+	if include_consumables:
+		var cc_dict: Variant = profile.get("combat_consumables", {})
+		if cc_dict is Dictionary:
+			bonus_max_hp += maxi(0, _safe_int((cc_dict as Dictionary).get("max_hp", 0), 0))
+	var roots: Dictionary = profile.get("astral_roots", {}) as Dictionary if profile.get("astral_roots") is Dictionary else {}
+	var pacts: Array = profile.get("pagoda_soul_pacts", []) as Array if profile.get("pagoda_soul_pacts") is Array else []
+	var read_only_bonuses: Dictionary = {
+		"max_hp": bonus_max_hp,
+		"astral_roots": roots,
+		"pagoda_soul_pacts": pacts,
+	}
+	var equipped: Array = (profile.get("equipment_slots") as Dictionary).values() if profile.get("equipment_slots") is Dictionary else []
+	var inscriptions: Dictionary = profile.get("equipment_inscriptions", {}) as Dictionary if profile.get("equipment_inscriptions") is Dictionary else {}
+	var relics: Array = profile.get("relics", []) as Array if profile.get("relics") is Array else []
+	return SpiritCombat.compute_player_max_hp(60, equipped, inscriptions, relics, read_only_bonuses, content)
+
+static func write(profile: Dictionary, preserve_updated_at: bool = false) -> void:
+	# updated_at is what cloud sync compares to resolve which copy is newer.
+	if not preserve_updated_at:
+		profile.updated_at = int(Time.get_unix_time_from_system())
 	profile.schema_version = SCHEMA_VERSION
 	var json_payload := JSON.stringify(profile, "  ")
 	# 1. Write to temporary file first (atomic write)
@@ -497,14 +599,15 @@ static func purge_card_from_deck(profile: Dictionary, card_id: String, content: 
 	write(profile)
 	return true
 
-static func advance_cultivation_realm(profile: Dictionary) -> bool:
-	var cur: int = int(profile.get("cultivation_realm", 0))
+static func advance_cultivation_realm(profile: Dictionary, content: SpiritContent = null) -> bool:
+	var cur: int = _safe_int(profile.get("cultivation_realm", 0), 0)
 	if cur >= 4: return false
 	profile.cultivation_realm = cur + 1
 	profile.cultivation_exp = 0
 	# Award realm breakthrough bonus
-	profile.health = clampi(int(profile.get("health", 60)) + 10, 1, 100)
-	profile.spiritual_root_points = int(profile.get("spiritual_root_points", 0)) + 2
+	var max_hp_cap: int = compute_profile_max_hp(profile, content, false)
+	profile.health = clampi(_safe_int(profile.get("health", 60), 60) + 10, 1, max_hp_cap)
+	profile.spiritual_root_points = _safe_int(profile.get("spiritual_root_points", 0), 0) + 2
 	write(profile)
 	return true
 
@@ -519,28 +622,43 @@ static func is_cloud_linked(profile: Dictionary) -> bool:
 static func account_provider(profile: Dictionary) -> String:
 	return str(profile.get("account", {}).get("provider", "guest"))
 
-static func link_account(profile: Dictionary, provider: String, user_id: String, email: String = "", display_name: String = "") -> void:
+static func owner_user_id(profile: Dictionary) -> String:
+	var acc_raw: Variant = profile.get("account", {})
+	if not (acc_raw is Dictionary):
+		return ""
+	var acc: Dictionary = acc_raw as Dictionary
+	var owner: String = str(acc.get("owner_user_id", "")).strip_edges()
+	if not owner.is_empty():
+		return owner
+	return str(acc.get("user_id", "")).strip_edges()
+
+static func link_account(profile: Dictionary, provider: String, user_id: String, email: String = "", display_name: String = "", persist_metadata_only: bool = true) -> void:
 	if not profile.get("account") is Dictionary:
 		profile.account = new_account()
 	profile.account.provider = provider
 	profile.account.user_id = user_id
+	if not user_id.strip_edges().is_empty():
+		profile.account.owner_user_id = user_id
 	if not email.is_empty():
 		profile.account.email = email
 	if not display_name.is_empty():
 		profile.account.name = display_name
 	profile.account.linked_at = int(Time.get_unix_time_from_system())
-	profile.account.cloud_synced_at = int(Time.get_unix_time_from_system())
-	write(profile)
+	write(profile, persist_metadata_only)
 
 static func unlink_account(profile: Dictionary) -> void:
 	if not profile.get("account") is Dictionary:
 		profile.account = new_account()
+	var existing_owner: String = str(profile.account.get("owner_user_id", "")).strip_edges()
+	var existing_uid: String = str(profile.account.get("user_id", "")).strip_edges()
+	if existing_owner.is_empty() and not existing_uid.is_empty():
+		profile.account.owner_user_id = existing_uid
 	profile.account.provider = "guest"
 	profile.account.user_id = ""
 	profile.account.email = ""
 	profile.account.linked_at = 0
 	profile.account.cloud_synced_at = 0
-	write(profile)
+	write(profile, true)
 
 static func reset() -> void:
 	if FileAccess.file_exists(PATH): DirAccess.remove_absolute(PATH)
@@ -597,9 +715,19 @@ static func merge_profiles(local_p: Dictionary, cloud_p: Dictionary) -> Dictiona
 	merged["spirit_dust"] = base_dust
 	merged.erase("card_dust")
 
-	# High-water progression scalars
-	merged["unlocked"] = maxi(_safe_int(base.get("unlocked", 0), 0), _safe_int(other.get("unlocked", 0), 0))
-	merged["position"] = maxi(_safe_int(base.get("position", 0), 0), _safe_int(other.get("position", 0), 0))
+	# High-water progression scalars (unlocked/position coupled to samsara_count to prevent NG+ stage skipping)
+	var base_samsara: int = _safe_int(base.get("samsara_count", 0), 0)
+	var other_samsara: int = _safe_int(other.get("samsara_count", 0), 0)
+	merged["samsara_count"] = maxi(base_samsara, other_samsara)
+	if base_samsara > other_samsara:
+		merged["unlocked"] = _safe_int(base.get("unlocked", 0), 0)
+		merged["position"] = _safe_int(base.get("position", 0), 0)
+	elif other_samsara > base_samsara:
+		merged["unlocked"] = _safe_int(other.get("unlocked", 0), 0)
+		merged["position"] = _safe_int(other.get("position", 0), 0)
+	else:
+		merged["unlocked"] = maxi(_safe_int(base.get("unlocked", 0), 0), _safe_int(other.get("unlocked", 0), 0))
+		merged["position"] = maxi(_safe_int(base.get("position", 0), 0), _safe_int(other.get("position", 0), 0))
 	merged["highest_ascension"] = maxi(_safe_int(base.get("highest_ascension", 0), 0), _safe_int(other.get("highest_ascension", 0), 0))
 	merged["ascension_level"] = mini(int(merged["highest_ascension"]), maxi(_safe_int(base.get("ascension_level", 0), 0), _safe_int(other.get("ascension_level", 0), 0)))
 	merged["sanctuary_last_pet_day"] = maxi(_safe_int(base.get("sanctuary_last_pet_day", -1), -1), _safe_int(other.get("sanctuary_last_pet_day", -1), -1))
@@ -611,7 +739,6 @@ static func merge_profiles(local_p: Dictionary, cloud_p: Dictionary) -> Dictiona
 	merged["pagoda_highest_floor"] = maxi(_safe_int(base.get("pagoda_highest_floor", 1), 1), _safe_int(other.get("pagoda_highest_floor", 1), 1))
 	merged["vitality_gourd_hp"] = maxi(maxi(0, _safe_int(base.get("vitality_gourd_hp", 0), 0)), maxi(0, _safe_int(other.get("vitality_gourd_hp", 0), 0)))
 	merged["cultivation_realm"] = maxi(_safe_int(base.get("cultivation_realm", 0), 0), _safe_int(other.get("cultivation_realm", 0), 0))
-	merged["samsara_count"] = maxi(_safe_int(base.get("samsara_count", 0), 0), _safe_int(other.get("samsara_count", 0), 0))
 	merged["familiar_stage"] = maxi(_safe_int(base.get("familiar_stage", 0), 0), _safe_int(other.get("familiar_stage", 0), 0))
 	merged["familiar_affinity"] = maxi(_safe_int(base.get("familiar_affinity", 0), 0), _safe_int(other.get("familiar_affinity", 0), 0))
 	merged["max_win_streak"] = maxi(_safe_int(base.get("max_win_streak", 0), 0), _safe_int(other.get("max_win_streak", 0), 0))
@@ -649,22 +776,74 @@ static func merge_profiles(local_p: Dictionary, cloud_p: Dictionary) -> Dictiona
 		if base.has(arr_key) or other.has(arr_key):
 			merged[arr_key] = _merge_array_union(base.get(arr_key), other.get(arr_key))
 
-	# Compendium discovered (per-category array union)
+	# Compendium discovered: supports both live Dictionary categories ({id: true}) and legacy Array categories
 	var base_disc_raw: Variant = base.get("compendium_discovered", {})
 	var c_disc: Dictionary = (base_disc_raw as Dictionary).duplicate(true) if base_disc_raw is Dictionary else {}
 	var other_disc_raw: Variant = other.get("compendium_discovered", {})
 	var other_disc: Dictionary = other_disc_raw as Dictionary if other_disc_raw is Dictionary else {}
 	for k in other_disc:
-		c_disc[k] = _merge_array_union(c_disc.get(k, []), other_disc[k])
+		var b_cat: Variant = c_disc.get(k, null)
+		var o_cat: Variant = other_disc[k]
+		if b_cat is Dictionary or o_cat is Dictionary:
+			var cat_dict: Dictionary = {}
+			if b_cat is Dictionary:
+				for dk in (b_cat as Dictionary):
+					if bool((b_cat as Dictionary)[dk]):
+						cat_dict[dk] = true
+			elif b_cat is Array:
+				for item in (b_cat as Array):
+					cat_dict[str(item)] = true
+			if o_cat is Dictionary:
+				for dk in (o_cat as Dictionary):
+					if bool((o_cat as Dictionary)[dk]):
+						cat_dict[dk] = true
+			elif o_cat is Array:
+				for item in (o_cat as Array):
+					cat_dict[str(item)] = true
+			c_disc[k] = cat_dict
+		else:
+			c_disc[k] = _merge_array_union(b_cat if b_cat is Array else [], o_cat if o_cat is Array else [])
 	merged["compendium_discovered"] = c_disc
 
 	# Dict unions (add missing keys from other)
 	for dict_key in [
 		"achievements_unlocked", "achievements_claimed", "tutorials_seen",
-		"equipment_inscriptions", "card_inscriptions", "card_affixes", "fused_cards"
+		"equipment_inscriptions", "card_inscriptions", "card_affixes", "fused_cards",
+		"card_branches"
 	]:
 		if base.has(dict_key) or other.has(dict_key):
 			merged[dict_key] = _merge_dict_add_missing(base.get(dict_key), other.get(dict_key))
+
+	# Hero skins: preserve unlocked non-default skins from other when base has default/empty
+	if base.has("hero_skins") or other.has("hero_skins"):
+		var hs: Dictionary = (base.get("hero_skins") as Dictionary).duplicate(true) if base.get("hero_skins") is Dictionary else {}
+		if other.get("hero_skins") is Dictionary:
+			var other_hs: Dictionary = other["hero_skins"] as Dictionary
+			for hero_id in other_hs:
+				var other_skin: String = str(other_hs[hero_id]).strip_edges()
+				var base_skin: String = str(hs.get(hero_id, "")).strip_edges()
+				if not other_skin.is_empty() and other_skin != "default" and (base_skin.is_empty() or base_skin == "default"):
+					hs[hero_id] = other_skin
+				elif not hs.has(hero_id):
+					hs[hero_id] = other_skin if not other_skin.is_empty() else "default"
+		merged["hero_skins"] = hs
+
+	# Career stats: monotonic maxi across lifetime counters, favorite_cards map, and hall_of_fame union
+	if base.has("career_stats") or other.has("career_stats"):
+		var cs: Dictionary = (base.get("career_stats") as Dictionary).duplicate(true) if base.get("career_stats") is Dictionary else {}
+		var other_cs: Dictionary = other.get("career_stats") as Dictionary if other.get("career_stats") is Dictionary else {}
+		for cs_key in [
+			"total_battles", "victories", "defeats", "longest_win_streak",
+			"total_damage_dealt", "total_shield_gained", "total_cards_played",
+			"elites_slain", "bosses_slain"
+		]:
+			if cs.has(cs_key) or other_cs.has(cs_key):
+				cs[cs_key] = maxi(_safe_int(cs.get(cs_key, 0), 0), _safe_int(other_cs.get(cs_key, 0), 0))
+		if cs.has("favorite_cards") or other_cs.has("favorite_cards"):
+			cs["favorite_cards"] = _merge_max_int_map(cs.get("favorite_cards", {}), other_cs.get("favorite_cards", {}))
+		if cs.has("hall_of_fame") or other_cs.has("hall_of_fame"):
+			cs["hall_of_fame"] = _merge_array_union(cs.get("hall_of_fame", []), other_cs.get("hall_of_fame", []))
+		merged["career_stats"] = cs
 
 	# Nested progression dicts
 	if base.has("novice_journey") or other.has("novice_journey"):
@@ -686,8 +865,17 @@ static func merge_profiles(local_p: Dictionary, cloud_p: Dictionary) -> Dictiona
 		sp["xp"] = maxi(_safe_int(sp.get("xp", 0), 0), _safe_int(other_sp.get("xp", 0), 0))
 		sp["claimed_free"] = _merge_array_union(sp.get("claimed_free", []), other_sp.get("claimed_free", []))
 		sp["claimed_premium"] = _merge_array_union(sp.get("claimed_premium", []), other_sp.get("claimed_premium", []))
-		sp["is_premium"] = bool(sp.get("is_premium", false)) or bool(other_sp.get("is_premium", false))
+		# Take is_premium strictly from the authoritative newer snapshot (base) to prevent reviving revoked entitlements
+		sp["is_premium"] = bool((base.get("season_pass") as Dictionary).get("is_premium", false)) if base.get("season_pass") is Dictionary else false
 		merged["season_pass"] = sp
+
+	if base.has("entitlements") or other.has("entitlements"):
+		var ent: Dictionary = (base.get("entitlements") as Dictionary).duplicate(true) if base.get("entitlements") is Dictionary else {}
+		if base.get("entitlements") is Dictionary and (base["entitlements"] as Dictionary).has(PurchaseService.ENTITLEMENT_SEASON_PASS):
+			ent[PurchaseService.ENTITLEMENT_SEASON_PASS] = bool((base["entitlements"] as Dictionary).get(PurchaseService.ENTITLEMENT_SEASON_PASS, false))
+		elif merged.get("season_pass") is Dictionary:
+			ent[PurchaseService.ENTITLEMENT_SEASON_PASS] = bool((merged["season_pass"] as Dictionary).get("is_premium", false))
+		merged["entitlements"] = ent
 
 	if base.has("curse_run") or other.has("curse_run"):
 		var cr: Dictionary = (base.get("curse_run") as Dictionary).duplicate(true) if base.get("curse_run") is Dictionary else {"selected": "", "floors": {}, "records": {}, "cleared": []}
@@ -709,6 +897,20 @@ static func merge_profiles(local_p: Dictionary, cloud_p: Dictionary) -> Dictiona
 		dtr["streak_claimed"] = _merge_array_union(dtr.get("streak_claimed", []), other_dtr.get("streak_claimed", []))
 		merged["daily_trial_record"] = dtr
 
+	if base.has("weekly_challenge_record") or other.has("weekly_challenge_record"):
+		var wcr: Dictionary = (base.get("weekly_challenge_record") as Dictionary).duplicate(true) if base.get("weekly_challenge_record") is Dictionary else {"week": -1, "stage": 0, "badges": 0, "best_stage": 0}
+		var other_wcr: Dictionary = other.get("weekly_challenge_record") as Dictionary if other.get("weekly_challenge_record") is Dictionary else {}
+		wcr["best_stage"] = maxi(_safe_int(wcr.get("best_stage", 0), 0), _safe_int(other_wcr.get("best_stage", 0), 0))
+		wcr["badges"] = maxi(_safe_int(wcr.get("badges", 0), 0), _safe_int(other_wcr.get("badges", 0), 0))
+		var base_week: int = _safe_int(wcr.get("week", -1), -1)
+		var other_week: int = _safe_int(other_wcr.get("week", -1), -1)
+		if base_week != -1 and base_week == other_week:
+			wcr["stage"] = maxi(_safe_int(wcr.get("stage", 0), 0), _safe_int(other_wcr.get("stage", 0), 0))
+		elif base_week == -1 and other_week != -1:
+			wcr["week"] = other_week
+			wcr["stage"] = _safe_int(other_wcr.get("stage", 0), 0)
+		merged["weekly_challenge_record"] = wcr
+
 	# Preserve linked account metadata when merging a cloud save with a local save
 	if not is_cloud_linked(merged) and is_cloud_linked(other):
 		merged["account"] = (other["account"] as Dictionary).duplicate(true)
@@ -716,6 +918,8 @@ static func merge_profiles(local_p: Dictionary, cloud_p: Dictionary) -> Dictiona
 		var m_acc: Dictionary = merged["account"] as Dictionary
 		var o_acc: Dictionary = other["account"] as Dictionary
 		m_acc["cloud_synced_at"] = maxi(_safe_int(m_acc.get("cloud_synced_at", 0), 0), _safe_int(o_acc.get("cloud_synced_at", 0), 0))
+		if str(m_acc.get("owner_user_id", "")).is_empty() and not str(o_acc.get("owner_user_id", "")).is_empty():
+			m_acc["owner_user_id"] = o_acc["owner_user_id"]
 		if str(m_acc.get("name", "")).is_empty() and not str(o_acc.get("name", "")).is_empty():
 			m_acc["name"] = o_acc["name"]
 		if str(m_acc.get("email", "")).is_empty() and not str(o_acc.get("email", "")).is_empty():

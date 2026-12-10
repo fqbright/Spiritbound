@@ -5955,16 +5955,32 @@ func _milestone_003_checks(game: Control) -> void:
 		game._close_auth_modal()
 		await process_frame
 
-	# 4. SeasonPass unoccluded clickability
-	game.profile.season_pass = {"xp": 250, "claimed_free": [], "claimed_premium": [], "is_premium": false}
+	# 4. SeasonPass unoccluded clickability & Lv.5 Rune claim smoke (M20 P0 regression)
+	var sp_saved_pass: Dictionary = game.profile.get("season_pass", {}).duplicate(true)
+	var sp_saved_runes: Dictionary = game.profile.get("rune_inventory", {}).duplicate(true)
+	var sp_saved_gold: int = int(game.profile.get("gold", 30))
+	var sp_saved_disc: Dictionary = game.profile.get("compendium_discovered", {}).duplicate(true)
+	game.profile.season_pass = {"xp": 800, "claimed_free": [], "claimed_premium": [], "is_premium": false}
 	game.show_season_pass()
 	await process_frame
 	var sp_claim_all: Control = game.root.find_child("SeasonPassClaimAllBtn", true, false) as Control
 	var sp_claim_f1: Control = game.root.find_child("ClaimFreeTierBtn_1", true, false) as Control
+	var sp_claim_f5: Button = game.root.find_child("ClaimFreeTierBtn_5", true, false) as Button
 	check(sp_claim_all != null and sp_claim_all.size.y >= 44.0, "SeasonPassClaimAllBtn >= 44pt")
 	check(sp_claim_f1 != null and sp_claim_f1.size.y >= 44.0, "ClaimFreeTierBtn_1 >= 44pt")
+	check(sp_claim_f5 != null, "ClaimFreeTierBtn_5 renders when Season Pass is Lv.5")
 	if sp_claim_all != null: check_clickable(sp_claim_all, "SeasonPassClaimAllBtn")
 	if sp_claim_f1 != null: check_clickable(sp_claim_f1, "ClaimFreeTierBtn_1")
+	if sp_claim_f5 != null:
+		var swift_before: int = int(game.profile.get("rune_inventory", {}).get("swift", 0))
+		sp_claim_f5.pressed.emit()
+		await process_frame
+		check(int(game.profile.get("rune_inventory", {}).get("swift", 0)) >= swift_before + 1, "Claiming Season Pass Lv.5 grants canonical swift rune into rune_inventory without crash")
+	game.profile.season_pass = sp_saved_pass
+	game.profile.rune_inventory = sp_saved_runes
+	game.profile.gold = sp_saved_gold
+	game.profile.compendium_discovered = sp_saved_disc
+	SpiritSave.write(game.profile, true)
 
 	# 5. FriendsModal unoccluded clickability
 	game.show_map()

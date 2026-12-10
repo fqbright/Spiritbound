@@ -2,6 +2,8 @@ import Foundation
 import ObjectiveC.runtime
 import UIKit
 import AuthenticationServices
+import CryptoKit
+import Security
 
 private func findActiveKeyWindow() -> UIWindow? {
     let windowScenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
@@ -32,15 +34,76 @@ private func findActiveKeyWindow() -> UIWindow? {
     @objc public static let shared = AppleAuthBridge()
     private var activeController: ASAuthorizationController?
     private var isSigningIn: Bool = false
+    private var signInTimeoutWorkItem: DispatchWorkItem?
+    private var currentRawNonce: String?
+
+    private static func randomNonceString(length: Int = 32) -> String {
+        let targetLength = max(1, length)
+        let charset: [Character] = Array("0123456789ABCDEFGHIJKLMNOPQRSTUVXYZabcdefghijklmnopqrstuvwxyz-._")
+        var result = ""
+        var remainingLength = targetLength
+        var fallbackRng = SystemRandomNumberGenerator()
+
+        while remainingLength > 0 {
+            var randoms = [UInt8](repeating: 0, count: 16)
+            let errorCode = SecRandomCopyBytes(kSecRandomDefault, randoms.count, &randoms)
+            if errorCode != errSecSuccess {
+                for idx in 0..<randoms.count {
+                    randoms[idx] = UInt8.random(in: 0...255, using: &fallbackRng)
+                }
+            }
+            for random in randoms {
+                if remainingLength == 0 {
+                    break
+                }
+                if Int(random) < charset.count {
+                    result.append(charset[Int(random)])
+                    remainingLength -= 1
+                }
+            }
+        }
+        return result
+    }
+
+    private static func sha256(_ input: String) -> String {
+        let inputData = Data(input.utf8)
+        let hashedData = SHA256.hash(data: inputData)
+        return hashedData.compactMap { String(format: "%02x", $0) }.joined()
+    }
+
+    @objc public func resetSignInState() {
+        DispatchQueue.main.async {
+            self.signInTimeoutWorkItem?.cancel()
+            self.signInTimeoutWorkItem = nil
+            self.isSigningIn = false
+            self.activeController = nil
+            self.currentRawNonce = nil
+        }
+    }
 
     @objc public func startSignIn() {
-        DispatchQueue.main.async {
-            guard !self.isSigningIn else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self, !self.isSigningIn else { return }
             self.isSigningIn = true
+
+            let rawNonce = Self.randomNonceString()
+            self.currentRawNonce = rawNonce
 
             let appleIDProvider = ASAuthorizationAppleIDProvider()
             let request = appleIDProvider.createRequest()
             request.requestedScopes = [.fullName, .email]
+            request.nonce = Self.sha256(rawNonce)
+
+            self.signInTimeoutWorkItem?.cancel()
+            let timeoutItem = DispatchWorkItem { [weak self = self] in
+                guard let self = self else { return }
+                self.signInTimeoutWorkItem = nil
+                self.isSigningIn = false
+                self.activeController = nil
+                self.currentRawNonce = nil
+            }
+            self.signInTimeoutWorkItem = timeoutItem
+            DispatchQueue.main.asyncAfter(deadline: .now() + 60.0, execute: timeoutItem)
 
             let controller = ASAuthorizationController(authorizationRequests: [request])
             controller.delegate = self
@@ -58,7 +121,8 @@ private func findActiveKeyWindow() -> UIWindow? {
     }
 
     public func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization) {
-        let dict: [String: Any]
+        var dict: [String: Any]
+        let isAppleCredential: Bool
         if let appleIDCredential = authorization.credential as? ASAuthorizationAppleIDCredential {
             let userId = appleIDCredential.user
             let idTokenData = appleIDCredential.identityToken
@@ -76,15 +140,24 @@ private func findActiveKeyWindow() -> UIWindow? {
                 "email": email,
                 "display_name": displayName
             ]
+            isAppleCredential = true
         } else {
             dict = [
                 "status": "error",
                 "error": "Unsupported credential type"
             ]
+            isAppleCredential = false
         }
         DispatchQueue.main.async {
+            self.signInTimeoutWorkItem?.cancel()
+            self.signInTimeoutWorkItem = nil
+            let rawNonce = self.currentRawNonce ?? ""
+            self.currentRawNonce = nil
             self.isSigningIn = false
             self.activeController = nil
+            if isAppleCredential && !rawNonce.isEmpty {
+                dict["nonce"] = rawNonce
+            }
             AppURLInterceptor.saveAuthResult(dict, filename: "auth_apple_result.json")
         }
     }
@@ -107,6 +180,9 @@ private func findActiveKeyWindow() -> UIWindow? {
             ]
         }
         DispatchQueue.main.async {
+            self.signInTimeoutWorkItem?.cancel()
+            self.signInTimeoutWorkItem = nil
+            self.currentRawNonce = nil
             self.isSigningIn = false
             self.activeController = nil
             AppURLInterceptor.saveAuthResult(dict, filename: "auth_apple_result.json")
@@ -166,11 +242,22 @@ private func findActiveKeyWindow() -> UIWindow? {
             return cached
         }
         let fm = FileManager.default
+        let markerFiles = [authMarkerFilename, "auth_apple_trigger.json"]
         for dir in getSearchDirectories() {
-            if fm.fileExists(atPath: dir.appendingPathComponent(authMarkerFilename).path)
-                || fm.fileExists(atPath: dir.appendingPathComponent("auth_apple_trigger.json").path) {
-                recordUserDirectory(dir)
-                return dir
+            for name in markerFiles {
+                if fm.fileExists(atPath: dir.appendingPathComponent(name).path) {
+                    recordUserDirectory(dir)
+                    return dir
+                }
+            }
+        }
+        let godotUserFiles = ["oauth_pkce_verifier.dat", "spiritbound-save.json", "spiritbound_session.json"]
+        for dir in getSearchDirectories() {
+            for name in godotUserFiles {
+                if fm.fileExists(atPath: dir.appendingPathComponent(name).path) {
+                    recordUserDirectory(dir)
+                    return dir
+                }
             }
         }
         return fm.urls(for: .documentDirectory, in: .userDomainMask).first
@@ -485,6 +572,9 @@ public final class TriggerWatcher {
             if fm.fileExists(atPath: cleanup.path) {
                 try? fm.removeItem(at: cleanup)
                 AppURLInterceptor.removeStaleAuthFiles()
+                if #available(iOS 13.0, *) {
+                    AppleAuthBridge.shared.resetSignInState()
+                }
             }
             let trigger = dir.appendingPathComponent("auth_apple_trigger.json")
             if fm.fileExists(atPath: trigger.path) {

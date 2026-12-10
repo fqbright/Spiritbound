@@ -352,6 +352,22 @@ if [ -f "$BRIDGE_SWIFT" ]; then
     grep -qF 'removeStaleAuthFiles' "$BRIDGE_SWIFT" && ! grep -qF 'saveResultToAll' "$BRIDGE_SWIFT" \
         && ok "bridge writes single-copy auth results and removes stale copies" \
         || bad "bridge still writes duplicate auth copies or missing stale cleanup"
+
+    grep -qF 'import CryptoKit' "$BRIDGE_SWIFT" && grep -qF 'request.nonce' "$BRIDGE_SWIFT" \
+        && ok "AppleAuthBridge imports CryptoKit and attaches SHA-256 request.nonce" \
+        || bad "AppleAuthBridge missing CryptoKit import or request.nonce"
+
+    grep -qF 'resetSignInState' "$BRIDGE_SWIFT" && grep -qF 'signInTimeoutWorkItem' "$BRIDGE_SWIFT" \
+        && ok "AppleAuthBridge provides main-thread resetSignInState and signInTimeoutWorkItem timeout" \
+        || bad "AppleAuthBridge missing resetSignInState or signInTimeoutWorkItem"
+
+    grep -qF 'oauth_pkce_verifier.dat' "$BRIDGE_SWIFT" && grep -qF 'spiritbound-save.json' "$BRIDGE_SWIFT" \
+        && ok "AppURLInterceptor.resolveUserDirectory probes Godot user:// files for cold-launch OAuth recovery" \
+        || bad "AppURLInterceptor.resolveUserDirectory missing oauth_pkce_verifier.dat/spiritbound-save.json probe"
+
+    ! grep -qF 'fatalError' "$BRIDGE_SWIFT" \
+        && ok "scripts/ios_native_bridge.swift has zero fatalError calls" \
+        || bad "scripts/ios_native_bridge.swift contains fatalError"
 fi
 
 # --- 8: CFBundleURLTypes plist injection regression (buggy grep guard must stay dead) ---

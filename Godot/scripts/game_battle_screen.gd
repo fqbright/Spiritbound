@@ -4882,7 +4882,7 @@ func _advance_to_reward() -> void:
 		var mod: Dictionary = g.active_modifier.duplicate()
 		g.active_modifier = {}
 		if bool(mod.get("is_tribulation", false)):
-			var realm_advanced: bool = SpiritSave.advance_cultivation_realm(g.profile)
+			var realm_advanced: bool = SpiritSave.advance_cultivation_realm(g.profile, g.content)
 			g.show_camp()
 			g._toast(g.t("ui.tribulation_victory_toast"), g.GOLD)
 			if realm_advanced:

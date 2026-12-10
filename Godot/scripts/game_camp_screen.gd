@@ -3588,13 +3588,16 @@ func _season_pass_banner() -> Control:
 
 	return panel
 
+const SEASON_PASS_DUP_EQUIP_GOLD := 150
+const SEASON_PASS_DUP_EQUIP_DUST := 30
+
 func _get_season_pass_rewards(tier: int) -> Dictionary:
 	var free_gold: int = 40 + tier * 15
 	var free_reward: Dictionary = {"type": "gold", "amount": free_gold, "desc": "%d %s" % [free_gold, g.t("ui.gold")]}
-	if tier == 5: free_reward = {"type": "rune", "id": "rune_swift", "desc": g.t("ui.season_pass_rune_swift")}
-	elif tier == 10: free_reward = {"type": "rune", "id": "rune_burning", "desc": g.t("ui.season_pass_rune_burning")}
-	elif tier == 15: free_reward = {"type": "rune", "id": "rune_chain", "desc": g.t("ui.season_pass_rune_chain")}
-	elif tier == 20: free_reward = {"type": "rune", "id": "rune_vampiric", "desc": g.t("ui.season_pass_rune_vampiric")}
+	if tier == 5: free_reward = {"type": "rune", "id": "swift", "desc": g.t("ui.season_pass_rune_swift")}
+	elif tier == 10: free_reward = {"type": "rune", "id": "burning", "desc": g.t("ui.season_pass_rune_burning")}
+	elif tier == 15: free_reward = {"type": "rune", "id": "chain", "desc": g.t("ui.season_pass_rune_chain")}
+	elif tier == 20: free_reward = {"type": "rune", "id": "siphon", "desc": g.t("ui.season_pass_rune_vampiric")}
 
 	var prem_gold: int = 80 + tier * 30
 	var prem_reward: Dictionary = {"type": "gold", "amount": prem_gold, "desc": "%d %s" % [prem_gold, g.t("ui.gold")]}
@@ -3607,36 +3610,63 @@ func _get_season_pass_rewards(tier: int) -> Dictionary:
 
 	return {"free": free_reward, "premium": prem_reward}
 
-func _apply_pass_reward(reward: Dictionary) -> void:
+func _apply_pass_reward(reward: Dictionary) -> Dictionary:
 	var rtype: String = str(reward.get("type", "gold"))
 	if rtype == "gold":
-		g.profile.gold += int(reward.get("amount", 0))
+		var amt: int = int(reward.get("amount", 0))
+		g.profile.gold = int(g.profile.get("gold", 0)) + amt
+		return {"type": "gold", "amount": amt, "duplicate": false}
 	elif rtype == "rune":
 		var rid: String = str(reward.get("id", ""))
-		if not g.profile.runes.has(rid):
-			g.profile.runes.append(rid)
+		if not (g.profile.get("rune_inventory") is Dictionary):
+			g.profile.rune_inventory = {}
+		if not rid.is_empty():
+			g.profile.rune_inventory[rid] = int(g.profile.rune_inventory.get(rid, 0)) + 1
+			g._mark_discovered("runes", rid)
+		return {"type": "rune", "id": rid, "duplicate": false}
 	elif rtype == "equip":
 		var eid: String = str(reward.get("id", ""))
-		if not g.profile.equipment_owned.has(eid):
+		if not (g.profile.get("equipment_owned") is Array):
+			g.profile.equipment_owned = []
+		if not eid.is_empty() and not g.profile.equipment_owned.has(eid):
 			g.profile.equipment_owned.append(eid)
+			g._mark_discovered("equipment", eid)
+			return {"type": "equip", "id": eid, "duplicate": false}
+		g.profile.gold = int(g.profile.get("gold", 0)) + SEASON_PASS_DUP_EQUIP_GOLD
+		g.profile.spirit_dust = int(g.profile.get("spirit_dust", 0)) + SEASON_PASS_DUP_EQUIP_DUST
+		var equip_name: String = str(reward.get("desc", eid))
+		return {
+			"type": "equip",
+			"id": eid,
+			"duplicate": true,
+			"gold": SEASON_PASS_DUP_EQUIP_GOLD,
+			"dust": SEASON_PASS_DUP_EQUIP_DUST,
+			"toast": g.tf("ui.season_pass_dup_equip_toast_fmt", [equip_name, SEASON_PASS_DUP_EQUIP_GOLD, SEASON_PASS_DUP_EQUIP_DUST])
+		}
+	return {"type": rtype, "duplicate": false}
 
 func _claim_season_pass_tier(tier: int, is_premium: bool) -> void:
 	var sp: Dictionary = g.profile.get("season_pass", {})
 	var r := _get_season_pass_rewards(tier)
+	var applied: Dictionary = {}
 	if not is_premium:
 		var claimed_free: Array = sp.get("claimed_free", [])
 		if not claimed_free.has(tier):
 			claimed_free.append(tier)
 			sp.claimed_free = claimed_free
-			_apply_pass_reward(r.free)
+			applied = _apply_pass_reward(r.free)
 	else:
 		var claimed_premium: Array = sp.get("claimed_premium", [])
 		if not claimed_premium.has(tier):
 			claimed_premium.append(tier)
 			sp.claimed_premium = claimed_premium
-			_apply_pass_reward(r.premium)
+			applied = _apply_pass_reward(r.premium)
 	SpiritSave.write(g.profile)
-	g._toast(g.t("ui.quest_claimed"), g.GOLD)
+	var dup_toast: String = str(applied.get("toast", ""))
+	if bool(applied.get("duplicate", false)) and not dup_toast.is_empty():
+		g._toast(dup_toast, g.GOLD)
+	else:
+		g._toast(g.t("ui.quest_claimed"), g.GOLD)
 	show_season_pass()
 
 func _claim_all_season_pass() -> void:

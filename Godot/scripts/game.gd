@@ -248,7 +248,7 @@ const CHAPTER_PATH_WAYPOINTS = [
 	[Vector2(160, 810), Vector2(240, 710), Vector2(235, 570), Vector2(165, 440), Vector2(195, 260)],  # chapter_28.png
 	[Vector2(165, 715), Vector2(150, 580), Vector2(245, 470), Vector2(200, 350), Vector2(235, 230)],  # chapter_29.png
 	[Vector2(225, 715), Vector2(240, 580), Vector2(145, 470), Vector2(190, 350), Vector2(155, 230)],  # chapter_30.png
-	[Vector2(150, 240), Vector2(185, 360), Vector2(215, 490), Vector2(155, 620), Vector2(195, 725)],  # chapter_31.png
+	[Vector2(195, 725), Vector2(155, 620), Vector2(215, 490), Vector2(185, 360), Vector2(150, 240)],  # chapter_31.png
 	[Vector2(240, 775), Vector2(165, 710), Vector2(215, 560), Vector2(170, 445), Vector2(240, 305)],  # chapter_32.png
 	[Vector2(195, 715), Vector2(175, 580), Vector2(170, 460), Vector2(210, 340), Vector2(150, 220)],  # chapter_33.png
 	[Vector2(230, 810), Vector2(150, 710), Vector2(155, 570), Vector2(225, 440), Vector2(195, 260)],  # chapter_34.png
@@ -502,28 +502,7 @@ func _relic_resonance_detail(res: Dictionary) -> String:
 	return content.relic_resonance_detail(res, lang)
 
 func _computed_max_hp() -> int:
-	var hero_id: String = str(profile.get("hero_class", "fox_spirit"))
-	var xp: int = int(profile.get("hero_masteries", {}).get(hero_id, {}).get("xp", 0))
-	var m_bonuses: Dictionary = content.mastery_bonuses(hero_id, content.mastery_level_for_xp(xp))
-	var bonus_max_hp: int = int(m_bonuses.get("max_hp", 0))
-	var samsara_cnt: int = int(profile.get("samsara_count", 0))
-	if samsara_cnt > 0:
-		bonus_max_hp += int(content.samsara_bonuses(samsara_cnt).get("max_hp", 0))
-	bonus_max_hp += int(content.meridian_bonuses(profile.get("meridians", {})).get("max_hp", 0))
-	bonus_max_hp += maxi(0, int(profile.get("vitality_gourd_hp", 0)))
-	bonus_max_hp += maxi(0, int(profile.get("cultivation_realm", 0))) * 10
-	var cc_dict: Variant = profile.get("combat_consumables", {})
-	if cc_dict is Dictionary:
-		bonus_max_hp += maxi(0, int((cc_dict as Dictionary).get("max_hp", 0)))
-	var read_only_bonuses: Dictionary = {
-		"max_hp": bonus_max_hp,
-		"astral_roots": profile.get("astral_roots", {}),
-		"pagoda_soul_pacts": profile.get("pagoda_soul_pacts", []),
-	}
-	var equipped: Array = profile.equipment_slots.values() if profile.get("equipment_slots") is Dictionary else []
-	var inscriptions: Dictionary = profile.get("equipment_inscriptions", {}) if profile.get("equipment_inscriptions") is Dictionary else {}
-	var relics: Array = profile.get("relics", []) if profile.get("relics") is Array else []
-	return SpiritCombat.compute_player_max_hp(60, equipped, inscriptions, relics, read_only_bonuses, content)
+	return SpiritSave.compute_profile_max_hp(profile, content, true)
 
 
 
@@ -577,7 +556,7 @@ func _ready() -> void:
 	if should_play_intro:
 		play_intro_cutscene(func():
 			profile.intro_seen = true
-			SpiritSave.write(profile)
+			SpiritSave.write(profile, not SpiritSave.has_meaningful_progress(profile, content))
 			# Fires on both "watched" and "skipped" (the cutscene is skippable). The split that
 			# matters is intro_completed vs account_setup_shown: reaching the name prompt at all is
 			# what a skip rate would otherwise hide.
@@ -594,6 +573,16 @@ func _ready() -> void:
 			else: show_account_setup()
 		else:
 			show_title_screen()
+	if DisplayServer.get_name() != "headless" and SpiritAuth.has_pending_oauth_callback():
+		call_deferred("_consume_pending_oauth_on_launch")
+
+func _consume_pending_oauth_on_launch() -> void:
+	if not is_inside_tree():
+		return
+	SpiritAuth.consume_pending_oauth_callback(self, func(ok: bool, _p: String):
+		if ok and is_inside_tree():
+			show_map()
+	)
 
 const DAY_SECONDS := 86400
 const WEEK_SECONDS := 604800
@@ -619,7 +608,7 @@ func _ensure_quests_current() -> void:
 		profile.weekly_quests = content.roll_quests(SpiritContent.WEEKLY_QUESTS, 3, 1000000 + week)
 		profile.weekly_reset_at = (week + 1) * WEEK_SECONDS
 		changed = true
-	if changed: SpiritSave.write(profile)
+	if changed: SpiritSave.write(profile, not SpiritSave.has_meaningful_progress(profile, content))
 
 # Same day-boundary rule as quests above: whichever day index the trial record was rolled
 # for, once "now" moves past it the run resets to stage 0 — lifetime badges/best_stage are
@@ -652,7 +641,7 @@ func _ensure_daily_trial_current() -> void:
 			"streak_claimed": previous.get("streak_claimed", []).duplicate(),
 			"history": history
 		}
-		SpiritSave.write(profile)
+		SpiritSave.write(profile, not SpiritSave.has_meaningful_progress(profile, content))
 
 # B3: same day-boundary-reset shape as the Daily Trial above, but keyed to WEEK_SECONDS so it
 # resets once a week instead of once a day — lifetime badges/best_stage carry over, only the
@@ -667,7 +656,7 @@ func _ensure_weekly_challenge_current() -> void:
 			"badges": int(previous.get("badges", 0)),
 			"best_stage": int(previous.get("best_stage", 0)),
 		}
-		SpiritSave.write(profile)
+		SpiritSave.write(profile, not SpiritSave.has_meaningful_progress(profile, content))
 
 # Phase 9: unlike Daily Trial/Weekly Challenge, a World Event has nothing to "roll" — which
 # event is active is a pure function of the period index (content.world_event_for_period()), so
@@ -682,7 +671,7 @@ func _ensure_world_event_current() -> void:
 			"claimed": false,
 			"badges": previous.get("badges", []).duplicate(),
 		}
-		SpiritSave.write(profile)
+		SpiritSave.write(profile, not SpiritSave.has_meaningful_progress(profile, content))
 
 # Rolling weekly login reward: a new week resets the tally, and today's day index is recorded
 # at most once (calling this repeatedly in one session, e.g. once per _ready(), must not let a
@@ -701,7 +690,7 @@ func _ensure_login_reward_current() -> void:
 		days.append(today)
 		record.days = days
 		profile.login_reward = record
-		SpiritSave.write(profile)
+		SpiritSave.write(profile, not SpiritSave.has_meaningful_progress(profile, content))
 	else:
 		profile.login_reward = record
 
@@ -1111,7 +1100,7 @@ func show_title_screen() -> void:
 	var lang_btn := _button(t("ui.lang_toggle"), func():
 		lang = "en" if lang == "zh-Hans" else "zh-Hans"
 		profile.language = lang
-		SpiritSave.write(profile)
+		SpiritSave.write(profile, not SpiritSave.has_meaningful_progress(profile, content))
 		show_title_screen()
 	, Color("142226"), Vector2(104, 44))
 	lang_btn.name = "TitleLangBtn"
@@ -1202,11 +1191,13 @@ func show_account_setup(from_rename: bool = false) -> void:
 			if ok:
 				if not profile.get("account") is Dictionary:
 					profile.account = SpiritSave.new_account()
+				var prev_name: String = str(profile.account.get("name", ""))
 				if not chosen_name.is_empty():
 					profile.account.name = chosen_name
-				elif str(profile.account.get("name", "")).strip_edges().is_empty():
+				elif prev_name.strip_edges().is_empty():
 					profile.account.name = t("ui.default_player_name")
-				SpiritSave.write(profile)
+				if str(profile.account.get("name", "")) != prev_name:
+					SpiritSave.write(profile, chosen_name.is_empty())
 				_track_account_setup_completed("apple")
 				show_map()
 		)
@@ -1218,11 +1209,13 @@ func show_account_setup(from_rename: bool = false) -> void:
 			if ok:
 				if not profile.get("account") is Dictionary:
 					profile.account = SpiritSave.new_account()
+				var prev_name: String = str(profile.account.get("name", ""))
 				if not chosen_name.is_empty():
 					profile.account.name = chosen_name
-				elif str(profile.account.get("name", "")).strip_edges().is_empty():
+				elif prev_name.strip_edges().is_empty():
 					profile.account.name = t("ui.default_player_name")
-				SpiritSave.write(profile)
+				if str(profile.account.get("name", "")) != prev_name:
+					SpiritSave.write(profile, chosen_name.is_empty())
 				_track_account_setup_completed("google")
 				show_map()
 		)
@@ -1230,7 +1223,7 @@ func show_account_setup(from_rename: bool = false) -> void:
 
 	page.add_child(auth_stack)
 
-	var email_btn := _button(t("ui.auth_email_tab"), func():
+	var email_btn := _button(t("ui.auth_cloud_account"), func():
 		var chosen_name := field.text.strip_edges()
 		if not chosen_name.is_empty():
 			profile.account.name = chosen_name
@@ -1277,7 +1270,7 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_APPLICATION_PAUSED:
 		LogService.end_session_cleanly()
 		if not profile.is_empty():
-			SpiritSave.write(profile)
+			SpiritSave.write(profile, true)
 			# Cancel-and-reschedule from current state, so a reminder for a cycle the player has
 			# already completed stops existing instead of firing at them later.
 			SpiritNotify.reschedule(profile, int(Time.get_unix_time_from_system()), t)
@@ -1294,7 +1287,7 @@ func _track_return_days() -> void:
 	var first: int = int(profile.get("first_seen_day", -1))
 	if first < 0:
 		profile.first_seen_day = today
-		SpiritSave.write(profile)
+		SpiritSave.write(profile, not SpiritSave.has_meaningful_progress(profile, content))
 		return
 	var reported: Array = profile.get("return_days_reported", [])
 	var offset: int = today - first
@@ -1304,7 +1297,7 @@ func _track_return_days() -> void:
 	if milestone == 0: return
 	reported.append(milestone)
 	profile.return_days_reported = reported
-	SpiritSave.write(profile)
+	SpiritSave.write(profile, not SpiritSave.has_meaningful_progress(profile, content))
 	LogService.event(LogService.EV_DAY2_RETURN if milestone == 1 else LogService.EV_DAY7_RETURN, {}, self)
 
 func _safe_top() -> int:
@@ -3989,9 +3982,17 @@ func show_cloud_conflict_modal(local_p: Dictionary, cloud_p: Dictionary, on_reso
 	var existing: Node = overlay.get_node_or_null("CloudConflictModal")
 	if existing: existing.queue_free()
 
+	var handled := [false]
 	var modal := _modal_dialog("CloudConflictModal", func():
+		if handled[0]: return
+		handled[0] = true
 		var ex: Node = overlay.get_node_or_null("CloudConflictModal")
 		if ex: ex.queue_free()
+		if on_resolved.is_valid():
+			if on_resolved.get_argument_count() >= 2:
+				on_resolved.call(profile, "cancel")
+			else:
+				on_resolved.call(profile)
 	)
 
 	var center := CenterContainer.new()
@@ -4046,12 +4047,18 @@ func show_cloud_conflict_modal(local_p: Dictionary, cloud_p: Dictionary, on_reso
 
 	# Buttons
 	var merge_btn := _button(t("ui.cloud_conflict_merge"), func():
+		if handled[0]: return
+		handled[0] = true
 		var res := SpiritSave.merge_profiles(local_p, cloud_p)
 		profile = res
-		SpiritSave.write(profile)
+		SpiritSave.write(profile, false)
 		modal.queue_free()
 		_toast(t("ui.cloud_conflict_merge"), JADE)
-		if on_resolved.is_valid(): on_resolved.call(profile)
+		if on_resolved.is_valid():
+			if on_resolved.get_argument_count() >= 2:
+				on_resolved.call(profile, "merge")
+			else:
+				on_resolved.call(profile)
 	, Color("3730a3"), Vector2(0, 44))
 	merge_btn.name = "ConflictMergeBtn"
 	list.add_child(merge_btn)
@@ -4059,20 +4066,42 @@ func show_cloud_conflict_modal(local_p: Dictionary, cloud_p: Dictionary, on_reso
 	var btn_row := HBoxContainer.new()
 	btn_row.add_theme_constant_override("separation", 8)
 	var keep_local_btn := _button(t("ui.cloud_conflict_local"), func():
-		profile = local_p
-		SpiritSave.write(profile)
+		if handled[0]: return
+		handled[0] = true
+		profile = local_p.duplicate(true)
+		SpiritSave.write(profile, false)
 		modal.queue_free()
-		if on_resolved.is_valid(): on_resolved.call(profile)
+		if on_resolved.is_valid():
+			if on_resolved.get_argument_count() >= 2:
+				on_resolved.call(profile, "local")
+			else:
+				on_resolved.call(profile)
 	, Color("1e3d34"), Vector2(0, 44))
 	keep_local_btn.name = "ConflictKeepLocalBtn"
 	keep_local_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_row.add_child(keep_local_btn)
 
 	var keep_cloud_btn := _button(t("ui.cloud_conflict_cloud"), func():
-		profile = cloud_p
-		SpiritSave.write(profile)
+		if handled[0]: return
+		handled[0] = true
+		var prev_lang: String = lang
+		var base_p: Dictionary = SpiritSave.defaults(content)
+		for k in cloud_p:
+			var v: Variant = cloud_p[k]
+			base_p[k] = v.duplicate(true) if (v is Dictionary or v is Array) else v
+		if not cloud_p.has("language") or str(base_p.get("language", "")).is_empty():
+			base_p["language"] = prev_lang
+		var max_hp_cap: int = SpiritSave.compute_profile_max_hp(base_p, content, false)
+		base_p["health"] = clampi(SpiritSave._safe_int(base_p.get("health", max_hp_cap), max_hp_cap), 1, max_hp_cap)
+		profile = base_p
+		lang = str(profile.get("language", prev_lang))
+		SpiritSave.write(profile, true)
 		modal.queue_free()
-		if on_resolved.is_valid(): on_resolved.call(profile)
+		if on_resolved.is_valid():
+			if on_resolved.get_argument_count() >= 2:
+				on_resolved.call(profile, "cloud")
+			else:
+				on_resolved.call(profile)
 	, Color("17363e"), Vector2(0, 44))
 	keep_cloud_btn.name = "ConflictKeepCloudBtn"
 	keep_cloud_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -4246,21 +4275,21 @@ func show_auth_modal(on_success: Callable = Callable()) -> void:
 			var name_val := name_input.text.strip_edges()
 			if name_val.is_empty(): name_val = t("ui.default_player_name")
 			SpiritAuth.sign_up_with_supabase(self, email_val, pass_val, name_val, func(ok: bool, res_code: String):
-				submit_btn.disabled = false
+				if is_instance_valid(submit_btn): submit_btn.disabled = false
 				if ok:
 					_close_auth_modal()
 					if on_success.is_valid(): on_success.call()
 				else:
-					hint_lbl.text = res_code
+					if is_instance_valid(hint_lbl): hint_lbl.text = res_code
 			)
 		else:
 			SpiritAuth.sign_in_with_supabase(self, email_val, pass_val, func(ok: bool, res_code: String):
-				submit_btn.disabled = false
+				if is_instance_valid(submit_btn): submit_btn.disabled = false
 				if ok:
 					_close_auth_modal()
 					if on_success.is_valid(): on_success.call()
 				else:
-					hint_lbl.text = res_code
+					if is_instance_valid(hint_lbl): hint_lbl.text = res_code
 			)
 	)
 

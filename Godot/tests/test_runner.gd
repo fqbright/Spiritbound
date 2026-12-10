@@ -1128,7 +1128,8 @@ func run() -> void:
 	check(str(test_prof.account.email) == "hero@privaterelay.appleid.com", "apple email is preserved")
 	check(str(test_prof.account.name) == "驭灵之王", "account name is preserved")
 	check(int(test_prof.account.linked_at) > 0, "linked_at timestamp is set")
-	check(int(test_prof.account.cloud_synced_at) > 0, "cloud_synced_at timestamp is set")
+	check(int(test_prof.account.cloud_synced_at) == 0, "cloud_synced_at stays 0 until cloud sync completes")
+	check(SpiritSave.owner_user_id(test_prof) == "apple_sub_999", "owner_user_id recorded on link_account")
 
 	SpiritSave.link_account(test_prof, "google", "google_sub_888", "hero@gmail.com")
 	check(SpiritSave.account_provider(test_prof) == "google", "profile upgraded to google provider")
