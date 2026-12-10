@@ -12,21 +12,32 @@ func test_pentatonic_scale_combo_notes():
 	assert_eq(pentatonic[5], 2.0, "High octave note is 2.0")
 
 func test_purge_card_from_deck():
-	var dummy_profile := {
-		"deck": ["strike", "strike", "strike", "strike", "strike", "strike",
-		         "ward", "ward", "ward", "ward", "ward", "ward", "foxfire"],
+	# 1. Refusal when deck is already < 25 cards
+	var small_profile := {
+		"deck": ["strike", "strike", "ward", "foxfire"],
+		"collection": {"strike": 2, "ward": 1, "foxfire": 1},
 		"purged_cards_count": 0
 	}
-	assert_eq(dummy_profile.deck.size(), 13, "Deck starts with 13 cards")
-	var ok: bool = SpiritSave.purge_card_from_deck(dummy_profile, "foxfire")
-	assert_true(ok, "Purging succeeds when deck size > 12")
-	assert_eq(dummy_profile.deck.size(), 12, "Deck reduced to 12 cards")
-	assert_false(dummy_profile.deck.has("foxfire"), "Target card removed from deck")
-	assert_eq(dummy_profile.purged_cards_count, 1, "purged_cards_count incremented")
+	assert_false(SpiritSave.purge_card_from_deck(small_profile, "foxfire", content), "Purging rejected when deck has fewer than 25 cards")
+	assert_eq(small_profile.deck.size(), 4, "Undersized deck untouched")
 
-	var ok_fail: bool = SpiritSave.purge_card_from_deck(dummy_profile, "strike")
-	assert_false(ok_fail, "Purging rejected when deck is at minimum 12 cards")
-	assert_eq(dummy_profile.deck.size(), 12, "Deck stays at 12 cards")
+	# 2. At exactly 25 owned cards (no un-decked non-Curse spare): refusal preserves 25-card invariant
+	var base_25: Dictionary = SpiritSave.defaults(content)
+	assert_eq(base_25.deck.size(), 25, "Starter deck starts at 25 cards")
+	var ok_at_25: bool = SpiritSave.purge_card_from_deck(base_25, "strike", content)
+	assert_false(ok_at_25, "Purging rejected at 25 owned with no spare un-decked non-Curse card")
+	assert_eq(base_25.deck.size(), 25, "Deck remains strictly 25 cards")
+	assert_eq(int(base_25.purged_cards_count), 0, "purged_cards_count unchanged on refusal")
+
+	# 3. With >25 owned cards (an un-decked spare exists): atomic backfill keeps deck strictly 25
+	base_25.collection["emberClaw"] = 1
+	var strikes_before: int = int(base_25.collection.get("strike", 0))
+	var ok_backfill: bool = SpiritSave.purge_card_from_deck(base_25, "strike", content)
+	assert_true(ok_backfill, "Purging succeeds when an un-decked non-Curse card can backfill")
+	assert_eq(base_25.deck.size(), 25, "Deck stays strictly 25 cards after atomic backfill")
+	assert_true(base_25.deck.has("emberClaw"), "Un-decked owned card filled the purged slot")
+	assert_eq(int(base_25.collection.get("strike", 0)), strikes_before - 1, "Purged card decremented from collection")
+	assert_eq(int(base_25.purged_cards_count), 1, "purged_cards_count incremented")
 
 func test_cultivation_realm_progression():
 	var dummy_profile := {

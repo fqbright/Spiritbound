@@ -9,6 +9,12 @@ var g: SpiritGame
 func _init(game: SpiritGame) -> void:
 	g = game
 
+static func _starter_transmutation_replacement(card_id: String) -> String:
+	var replacement_id: String = "foxfire" if card_id == "strike" else ("mirrorWard" if card_id == "ward" else ("emberClaw" if card_id == "wildSpark" else "wildSpark"))
+	if replacement_id == card_id:
+		replacement_id = "emberClaw" if card_id != "emberClaw" else "foxfire"
+	return replacement_id
+
 func show_deck_purge(return_callback: Callable, cost := 0, on_done := Callable()) -> void:
 	g._clear(); g._play_music(false)
 	g._back_action = return_callback
@@ -76,14 +82,20 @@ func show_deck_purge(return_callback: Callable, cost := 0, on_done := Callable()
 				if str(card.get("rarity", "")) != "Starter":
 					g._toast(g.t("ui.purge_min_collection_toast"), g.EMBER)
 					return
+				var card_id_str: String = str(card.id)
+				var replacement_id: String = _starter_transmutation_replacement(card_id_str)
+				var before_cnt: int = int(g.profile.collection.get(card_id_str, 0))
+				if before_cnt <= 0 or replacement_id == card_id_str:
+					g._toast(g.t("ui.purge_min_collection_toast"), g.EMBER)
+					return
 				if cost > 0:
 					g.profile.gold -= cost
-				var replacement_id: String = "foxfire" if str(card.id) == "strike" else ("mirrorWard" if str(card.id) == "ward" else "wildSpark")
-				var idx: int = g.profile.deck.find(card.id)
+				var idx: int = g.profile.deck.find(card_id_str)
 				if idx >= 0:
 					g.profile.deck[idx] = replacement_id
-				if int(g.profile.collection.get(card.id, 0)) > 0:
-					g.profile.collection[card.id] = maxi(0, int(g.profile.collection[card.id]) - 1)
+				g.profile.collection[card_id_str] = maxi(0, before_cnt - 1)
+				if int(g.profile.collection.get(card_id_str, 0)) >= before_cnt:
+					return
 				g.profile.collection[replacement_id] = int(g.profile.collection.get(replacement_id, 0)) + 1
 				g._mark_discovered("cards", replacement_id)
 				if dust_bonus > 0:
@@ -146,6 +158,7 @@ func show_deck_purge(return_callback: Callable, cost := 0, on_done := Callable()
 			if on_done.is_valid(): on_done.call()
 			else: return_callback.call()
 		, g.EMBER, Vector2(88, 44))
+		purge_btn.name = "PurgeBtn_%s" % str(card.id)
 		purge_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		hbox.add_child(purge_btn)
 

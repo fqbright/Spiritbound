@@ -296,14 +296,16 @@ func test_account_sign_out_bound_vs_guest():
 	SpiritAuth.sign_out(g)
 	assert_eq(int(g.profile.gold), 500, "Guest profile progress is retained on sign out")
 
-	# Scenario B: Cloud-linked account signs out -> profile resets to defaults for new account
+	# Scenario B: Cloud-linked account signs out -> unlinks cloud metadata & clears session while preserving local progress
 	SpiritSave.link_account(g.profile, "google", "goog_12345", "test@gmail.com", "Tester")
 	assert_true(SpiritSave.is_cloud_linked(g.profile), "Account is now cloud-linked")
 	g.profile.gold = 9999
+	SupabaseClient.save_session({"access_token": "tok_signout_test", "user": {"id": "goog_12345"}})
 
 	SpiritAuth.sign_out(g)
 	assert_false(SpiritSave.is_cloud_linked(g.profile), "Account is unlinked after sign out")
-	assert_eq(int(g.profile.gold), 30, "Cloud-linked account progress is reset to starter defaults (30 gold) so new login starts clean")
+	assert_false(SupabaseClient.is_authenticated(), "Supabase session is cleared after sign out")
+	assert_eq(int(g.profile.gold), 9999, "Local progress is retained as local guest data after sign out")
 
 # 10. Camp Screen UI Layout & Scrollbar Styling
 # ------------------------------------------------------------------------------

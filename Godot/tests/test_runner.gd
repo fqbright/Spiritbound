@@ -2087,6 +2087,16 @@ func run() -> void:
 	check(str(no_prov.get("error", "")) == "no_provider", "purchase with no provider reports no_provider")
 	check(not PurchaseService.has_premium(gate_prof), "a failed purchase grants nothing")
 
+	var auth_guard_prov := FakeBillingProvider.new({"ok": true, "receipt": "test-receipt", "transaction_id": "tx-unauth"})
+	PurchaseService.set_provider(auth_guard_prov)
+	SupabaseClient.clear_session()
+	var unauth_res: Dictionary = await PurchaseService.purchase(gate_prof)
+	check(not bool(unauth_res.get("ok", false)), "unauthenticated purchase does not succeed")
+	check(str(unauth_res.get("error", "")) == "not_authenticated", "unauthenticated purchase reports not_authenticated")
+	check(auth_guard_prov.purchase_calls == 0, "unauthenticated purchase never invokes billing provider")
+	check(not PurchaseService.has_premium(gate_prof), "unauthenticated purchase grants nothing")
+
+	SupabaseClient.save_session({"access_token": "test_iap_session_token", "user": {"id": "test_iap_uid"}})
 	PurchaseService.set_provider(FakeBillingProvider.new({"ok": true, "receipt": "test-receipt", "transaction_id": "tx-1"}))
 
 	# A provider reporting success with a receipt the server rejects must still grant nothing.
@@ -2156,6 +2166,7 @@ func run() -> void:
 	check(PurchaseService.configured_provider_candidates() is PackedStringArray, "configured_provider_candidates returns a list whether or not the setting exists")
 	PurchaseService.clear_provider()
 	PurchaseService.clear_verify_override()
+	SupabaseClient.clear_session()
 	check(not PurchaseService.provider_available(), "clear_provider still tears the wiring down")
 
 	# Milestone #002: Spirit Dust migration, cloud merge, hero_skins sanitization & HERO_SKINS schema
@@ -2187,14 +2198,16 @@ func run() -> void:
 	local_merge["card_dust"] = 25
 	local_merge["sanctuary_last_pet_day"] = 20010
 	local_merge["sanctuary_last_harvest_day"] = 20008
+	local_merge["updated_at"] = 1000
 	var cloud_merge := SpiritSave.defaults(content)
 	cloud_merge["spirit_dust"] = 50
 	cloud_merge["card_dust"] = 30
 	cloud_merge["sanctuary_last_pet_day"] = 20009
 	cloud_merge["sanctuary_last_harvest_day"] = 20012
+	cloud_merge["updated_at"] = 2000
 	var merged_dust := SpiritSave.merge_profiles(local_merge, cloud_merge)
 	check(int(merged_dust.get("spirit_dust", 0)) == 80,
-		"SpiritSave.merge_profiles() computes maxi(local_dust+legacy, cloud_dust+legacy) without double-counting")
+		"SpiritSave.merge_profiles() folds legacy card_dust into authoritative newer snapshot without double-counting")
 	check(not merged_dust.has("card_dust"),
 		"SpiritSave.merge_profiles() erases legacy card_dust key")
 	check(int(merged_dust.get("sanctuary_last_pet_day", -1)) == 20010,
@@ -2858,11 +2871,13 @@ func _force_hand(battle: SpiritCombat, card_id: String) -> void:
 # up the platform's own purchase sheet and hand back a signed receipt.
 class FakeBillingProvider:
 	var _result: Dictionary = {}
+	var purchase_calls: int = 0
 
 	func _init(result: Dictionary) -> void:
 		_result = result
 
 	func purchase(_product_id: String) -> Dictionary:
+		purchase_calls += 1
 		return _result
 
 class FakeNativeAuthPlugin extends Object:
