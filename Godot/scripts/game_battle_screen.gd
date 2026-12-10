@@ -1738,6 +1738,7 @@ func _build_player_stage() -> Control:
 	# Lay out items vertically in columns of up to 4 columns max
 	var items_per_col: int = maxi(4, int(ceil(float(all_items.size()) / 4.0)))
 	var cur_col: VBoxContainer = null
+	var col_widths: Array[float] = []
 	for idx in all_items.size():
 		if idx % items_per_col == 0:
 			cur_col = VBoxContainer.new()
@@ -1745,7 +1746,15 @@ func _build_player_stage() -> Control:
 			cur_col.add_theme_constant_override("separation", 4)
 			cur_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			side_panel.add_child(cur_col)
-		cur_col.add_child(all_items[idx])
+			col_widths.append(0.0)
+		var item_ctrl: Control = all_items[idx] as Control
+		cur_col.add_child(item_ctrl)
+		if item_ctrl != null and not col_widths.is_empty():
+			var item_w: float = maxf(item_ctrl.custom_minimum_size.x, item_ctrl.size.x)
+			if item_w <= 0.0:
+				item_w = 26.0
+			var last_col_idx: int = col_widths.size() - 1
+			col_widths[last_col_idx] = maxf(col_widths[last_col_idx], item_w)
 
 	var has_inspectable_effects: bool = not all_items.is_empty() or not str(g.combat.state.get("weather_affix", "")).is_empty()
 	if not has_inspectable_effects:
@@ -1772,9 +1781,15 @@ func _build_player_stage() -> Control:
 	inspect_btn.add_theme_stylebox_override("focus", empty_inspect_sb)
 	inspect_btn.pressed.connect(_show_combat_effects_modal)
 	if has_inspectable_effects:
+		var occupied_w: float = 0.0
+		for col_idx in col_widths.size():
+			if col_idx > 0:
+				occupied_w += 4.0
+			occupied_w += col_widths[col_idx]
+		var badge_x: float = 0.0 if col_widths.is_empty() else clampf(occupied_w + 4.0, 0.0, 154.0)
 		var hint_badge := PanelContainer.new()
 		hint_badge.name = "CombatEffectsHintBadge"
-		hint_badge.position = Vector2(154.0, 0.0)
+		hint_badge.position = Vector2(badge_x, 0.0)
 		hint_badge.custom_minimum_size = Vector2(20.0, 20.0)
 		hint_badge.size = Vector2(20.0, 20.0)
 		var hint_sb := g._panel(Color("0c1a1f", 0.90), 10, Color("67e8f9", 0.80))

@@ -13,6 +13,7 @@ const PKCE_VERIFIER_PATH: String = "user://oauth_pkce_verifier.dat"
 const TABLE_PLAYER_SAVES: String = "player_saves"
 const TABLE_LEADERBOARDS: String = "leaderboards"
 const TABLE_CLIENT_EVENTS: String = "client_events"
+const MAX_PENDING_SYNC_QUEUE: int = 20
 
 static var _current_session: Dictionary = {}
 static var _session_loaded: bool = false
@@ -20,6 +21,10 @@ static var _pkce_verifier: String = ""
 static var force_offline_for_test: bool = false
 static var _delete_auth_user_override: Callable = Callable()
 static var _http_request_override: Callable = Callable()
+static var _flush_in_flight: bool = false
+
+static func _reset_flush_in_flight() -> void:
+	_flush_in_flight = false
 
 static func set_delete_auth_user_override(cb: Callable) -> void:
 	_delete_auth_user_override = cb
@@ -45,7 +50,11 @@ static func load_session() -> Dictionary:
 		_current_session = {}
 		return _current_session
 	var file := FileAccess.open(SESSION_PATH, FileAccess.READ)
+	if file == null:
+		_current_session = {}
+		return _current_session
 	var text := file.get_as_text()
+	file.close()
 	var parsed = JSON.parse_string(text)
 	if parsed is Dictionary:
 		_current_session = parsed
@@ -504,9 +513,10 @@ static func fetch_player_save(node: Node = null) -> Dictionary:
 
 	if res.get("ok", false):
 		var data = res.get("data")
-		if data is Array and not data.is_empty():
-			var row: Dictionary = data[0]
-			var save_dict: Dictionary = row.get("save_data", {})
+		if data is Array and not data.is_empty() and data[0] is Dictionary:
+			var row: Dictionary = data[0] as Dictionary
+			var raw_save: Variant = row.get("save_data", {})
+			var save_dict: Dictionary = raw_save as Dictionary if raw_save is Dictionary else {}
 			return {"ok": true, "save": save_dict, "remote_row": row, "error": ""}
 		else:
 			return {"ok": true, "save": {}, "remote_row": {}, "error": ""}
@@ -610,6 +620,16 @@ static func post_client_event(kind: String, name: String, detail: Dictionary = {
 		"platform": OS.get_name()
 	}
 	var res = await _http_request(url, HTTPClient.METHOD_POST, headers, body, node)
+	if int(res.get("code", 0)) == 401 and not token.is_empty():
+		var ref = await refresh_session(node)
+		if bool(ref.get("ok", false)):
+			var new_token := get_access_token()
+			headers = PackedStringArray(["Prefer: return=minimal"])
+			if not new_token.is_empty():
+				headers.append("Authorization: Bearer " + new_token)
+			var new_uid := get_user_id()
+			body["user_id"] = new_uid if not new_uid.is_empty() else null
+			res = await _http_request(url, HTTPClient.METHOD_POST, headers, body, node)
 	return {"ok": res.get("ok", false), "error": str(res.get("error", ""))}
 
 static func verify_purchase(product_id: String, receipt: String, transaction_id: String = "", node: Node = null) -> Dictionary:
@@ -747,6 +767,14 @@ static func fetch_leaderboard(category: String, limit: int = 50, node: Node = nu
 	if not token.is_empty():
 		headers.append("Authorization: Bearer " + token)
 	var res = await _http_request(url, HTTPClient.METHOD_GET, headers, null, node)
+	if int(res.get("code", 0)) == 401 and not token.is_empty():
+		var ref = await refresh_session(node)
+		if bool(ref.get("ok", false)):
+			var new_token := get_access_token()
+			headers = PackedStringArray()
+			if not new_token.is_empty():
+				headers.append("Authorization: Bearer " + new_token)
+			res = await _http_request(url, HTTPClient.METHOD_GET, headers, null, node)
 
 	if res.get("ok", false):
 		var data = res.get("data")
@@ -781,6 +809,19 @@ static func submit_score(category: String, score: int, player_name: String, char
 		"created_at": Time.get_datetime_string_from_system(true, true)
 	}
 	var res = await _http_request(url, HTTPClient.METHOD_POST, headers, body, node)
+	if int(res.get("code", 0)) == 401 and not token.is_empty():
+		var ref = await refresh_session(node)
+		if bool(ref.get("ok", false)):
+			var new_token := get_access_token()
+			headers = PackedStringArray([
+				"Prefer: return=representation"
+			])
+			if not new_token.is_empty():
+				headers.append("Authorization: Bearer " + new_token)
+			var new_uid := get_user_id()
+			if not new_uid.is_empty():
+				body["user_id"] = new_uid
+			res = await _http_request(url, HTTPClient.METHOD_POST, headers, body, node)
 	return {"ok": res.get("ok", false), "data": res.get("data"), "error": str(res.get("error", ""))}
 
 # Friend-scoped leaderboard view (E3 Part 2): same table and row shape as fetch_leaderboard(),
@@ -804,6 +845,14 @@ static func fetch_leaderboard_for_users(category: String, user_ids: Array, node:
 	if not token.is_empty():
 		headers.append("Authorization: Bearer " + token)
 	var res = await _http_request(url, HTTPClient.METHOD_GET, headers, null, node)
+	if int(res.get("code", 0)) == 401 and not token.is_empty():
+		var ref = await refresh_session(node)
+		if bool(ref.get("ok", false)):
+			var new_token := get_access_token()
+			headers = PackedStringArray()
+			if not new_token.is_empty():
+				headers.append("Authorization: Bearer " + new_token)
+			res = await _http_request(url, HTTPClient.METHOD_GET, headers, null, node)
 	if res.get("ok", false):
 		var data = res.get("data")
 		if data is Array:
@@ -884,15 +933,27 @@ static func _get_fallback_leaderboard(category: String) -> Array:
 static func queue_sync_action(profile: Dictionary, action: String, payload: Dictionary) -> void:
 	if not profile.has("pending_sync_queue") or not (profile.pending_sync_queue is Array):
 		profile["pending_sync_queue"] = []
+	var q: Array = profile.pending_sync_queue
 	var item := {
 		"action": action,
 		"payload": payload.duplicate(true),
 		"timestamp": int(Time.get_unix_time_from_system())
 	}
-	profile.pending_sync_queue.append(item)
-	SpiritSave.write(profile)
+	# Coalesce duplicate entries for idempotent snapshot actions
+	if action in ["imprint_guard", "save"]:
+		for i in range(q.size() - 1, -1, -1):
+			var existing: Variant = q[i]
+			if existing is Dictionary and str((existing as Dictionary).get("action", "")) == action:
+				q.remove_at(i)
+	q.append(item)
+	while q.size() > MAX_PENDING_SYNC_QUEUE:
+		q.remove_at(0)
+	profile["pending_sync_queue"] = q
+	SpiritSave.write(profile, true)
 
 static func flush_sync_queue(profile: Dictionary, node: Node = null) -> Dictionary:
+	if _flush_in_flight:
+		return {"ok": false, "error": "Sync queue flush already in flight", "processed": 0}
 	if not profile.has("pending_sync_queue") or not (profile.pending_sync_queue is Array):
 		return {"ok": true, "processed": 0}
 	if profile.pending_sync_queue.is_empty():
@@ -900,27 +961,42 @@ static func flush_sync_queue(profile: Dictionary, node: Node = null) -> Dictiona
 	if not is_authenticated():
 		return {"ok": false, "error": "Not authenticated", "processed": 0}
 
+	_flush_in_flight = true
 	var queue: Array = profile.pending_sync_queue.duplicate(true)
 	var processed_count: int = 0
 	var remaining: Array = []
 
 	for item in queue:
-		var act: String = str(item.get("action", ""))
-		var pl: Dictionary = item.get("payload", {})
+		if not (item is Dictionary):
+			processed_count += 1
+			continue
+		var item_dict: Dictionary = item as Dictionary
+		var act: String = str(item_dict.get("action", ""))
+		var pl_raw: Variant = item_dict.get("payload", {})
+		var pl: Dictionary = pl_raw as Dictionary if pl_raw is Dictionary else {}
+		var safe_node: Node = node if (node != null and is_instance_valid(node)) else null
 		var success := false
 		if act == "save":
-			var res = await upload_player_save(pl, node)
+			var res = await upload_player_save(pl, safe_node)
 			success = bool(res.get("ok", false))
 		elif act == "score":
 			var cat: String = str(pl.get("category", "abyss"))
 			var score: int = int(pl.get("score", 0))
-			var p_name: String = str(pl.get("name", "修士"))
+			var lang_code: String = ""
+			if safe_node != null and "lang" in safe_node:
+				lang_code = str(safe_node.get("lang"))
+			elif profile.has("language"):
+				lang_code = str(profile.get("language", ""))
+			var p_name: String = str(pl.get("name", "")).strip_edges()
+			if p_name.is_empty():
+				p_name = _default_player_name(lang_code)
 			var c_id: String = str(pl.get("hero", "fox"))
-			var extra: Dictionary = pl.get("extra", {})
-			var res = await submit_score(cat, score, p_name, c_id, extra, node)
+			var extra_raw: Variant = pl.get("extra", {})
+			var extra: Dictionary = extra_raw as Dictionary if extra_raw is Dictionary else {}
+			var res = await submit_score(cat, score, p_name, c_id, extra, safe_node)
 			success = bool(res.get("ok", false))
 		elif act == "imprint_guard":
-			var res = await post_client_event("imprint_guard", "phantom_guard", pl, node)
+			var res = await post_client_event("event", "phantom_guard", pl, safe_node)
 			success = bool(res.get("ok", false))
 		else:
 			success = true
@@ -930,7 +1006,10 @@ static func flush_sync_queue(profile: Dictionary, node: Node = null) -> Dictiona
 		else:
 			remaining.append(item)
 
+	while remaining.size() > MAX_PENDING_SYNC_QUEUE:
+		remaining.remove_at(0)
 	profile["pending_sync_queue"] = remaining
-	SpiritSave.write(profile)
+	SpiritSave.write(profile, true)
+	_flush_in_flight = false
 	return {"ok": true, "processed": processed_count, "remaining": remaining.size()}
 

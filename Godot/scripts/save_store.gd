@@ -394,8 +394,41 @@ static func load_profile(content: SpiritContent) -> Dictionary:
 	base["vitality_gourd_hp"] = maxi(0, _safe_int(base.get("vitality_gourd_hp", 0), 0))
 	var max_hp_cap: int = compute_profile_max_hp(base, content, false)
 	base.health = clampi(_safe_int(base.get("health", 60), 60), 1, max_hp_cap)
+	_migrate(base)
 	base.schema_version = SCHEMA_VERSION
 	return base
+
+const LEGACY_PHANTOM_RUNE_MAP: Dictionary = {
+	"r_fire_1": "burning",
+	"r_water_1": "siphon",
+	"r_wood_1": "swift",
+	"r_stone_1": "guardian",
+	"r_void_1": "echo",
+}
+
+static func _migrate(profile: Dictionary) -> Dictionary:
+	var inv_raw: Variant = profile.get("rune_inventory", null)
+	if inv_raw is Dictionary:
+		var inv: Dictionary = inv_raw as Dictionary
+		for legacy_id in LEGACY_PHANTOM_RUNE_MAP:
+			if inv.has(legacy_id):
+				var cnt: int = maxi(0, _safe_int(inv[legacy_id], 0))
+				inv.erase(legacy_id)
+				if cnt > 0:
+					var canon_id: String = str(LEGACY_PHANTOM_RUNE_MAP[legacy_id])
+					inv[canon_id] = maxi(0, _safe_int(inv.get(canon_id, 0), 0)) + cnt
+	var disc_raw: Variant = profile.get("compendium_discovered", null)
+	if disc_raw is Dictionary:
+		var disc_runes_raw: Variant = (disc_raw as Dictionary).get("runes", null)
+		if disc_runes_raw is Dictionary:
+			var disc_runes: Dictionary = disc_runes_raw as Dictionary
+			for legacy_id in LEGACY_PHANTOM_RUNE_MAP:
+				if disc_runes.has(legacy_id):
+					var was_disc: bool = bool(disc_runes[legacy_id])
+					disc_runes.erase(legacy_id)
+					if was_disc:
+						disc_runes[str(LEGACY_PHANTOM_RUNE_MAP[legacy_id])] = true
+	return profile
 
 static var _cached_starting_collection: Dictionary = {}
 
@@ -926,6 +959,7 @@ static func merge_profiles(local_p: Dictionary, cloud_p: Dictionary) -> Dictiona
 			m_acc["email"] = o_acc["email"]
 		merged["account"] = m_acc
 
+	_migrate(merged)
 	return merged
 
 static func get_mastery_tier_for_count(count: int) -> int:
@@ -1028,12 +1062,12 @@ static func unbind_soul_pact(profile: Dictionary, pact_id: String) -> bool:
 	write(profile)
 	return true
 
-static func set_target_fps(profile: Dictionary, fps: int) -> void:
+static func set_target_fps(profile: Dictionary, fps: int, content: SpiritContent = null) -> void:
 	profile.target_fps = fps
-	write(profile)
+	write(profile, not has_meaningful_progress(profile, content))
 
-static func set_eco_mode(profile: Dictionary, enabled: bool) -> void:
+static func set_eco_mode(profile: Dictionary, enabled: bool, content: SpiritContent = null) -> void:
 	profile.eco_mode = enabled
-	write(profile)
+	write(profile, not has_meaningful_progress(profile, content))
 
 

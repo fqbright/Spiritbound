@@ -784,7 +784,7 @@ func _cycle_speed(max_allowed_speed: float = 0.0) -> void:
 	idx = (idx + 1) % options.size()
 	battle_speed = options[idx]
 	profile.battle_speed = battle_speed
-	SpiritSave.write(profile)
+	_write_profile_if_progressed()
 	_haptic("light")
 
 	if is_constrained and idx == 0 and options.size() > 1:
@@ -1241,6 +1241,9 @@ func show_account_setup(from_rename: bool = false) -> void:
 	if not field.text.is_empty():
 		field.grab_focus()
 
+func _write_profile_if_progressed() -> void:
+	SpiritSave.write(profile, not SpiritSave.has_meaningful_progress(profile, content))
+
 func _create_account(raw_name: String) -> void:
 	var chosen := raw_name.strip_edges()
 	if chosen.is_empty():
@@ -1249,7 +1252,7 @@ func _create_account(raw_name: String) -> void:
 	var account: Dictionary = profile.get("account", SpiritSave.new_account())
 	account.name = chosen
 	profile.account = account
-	SpiritSave.write(profile)
+	_write_profile_if_progressed()
 	show_map()
 
 # The three sign-in paths all funnel through here so the funnel records one completion per player
@@ -3387,15 +3390,25 @@ func show_samsara_modal() -> void:
 func show_delete_account_modal() -> void:
 	var existing: Node = overlay.get_node_or_null("DeleteAccountModal")
 	if existing:
+		if SpiritAuth.is_delete_account_in_flight():
+			return
 		if existing.get_parent(): existing.get_parent().remove_child(existing)
 		existing.queue_free()
 		return
 
-	var modal := _modal_dialog("DeleteAccountModal", func():
+	var deleting := [false]
+	var close_delete_modal := func():
+		if overlay == null or not is_instance_valid(overlay):
+			return
 		var m: Node = overlay.get_node_or_null("DeleteAccountModal")
 		if m != null:
 			if m.get_parent(): m.get_parent().remove_child(m)
 			m.queue_free()
+
+	var modal := _modal_dialog("DeleteAccountModal", func():
+		if deleting[0]:
+			return
+		close_delete_modal.call()
 	)
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -3423,27 +3436,36 @@ func show_delete_account_modal() -> void:
 	var btn_box2 := HBoxContainer.new()
 	btn_box2.add_theme_constant_override("separation", 8)
 	var cancel_btn2 := _button(t("ui.cancel"), func():
-		var m: Node = overlay.get_node_or_null("DeleteAccountModal")
-		if m != null:
-			if m.get_parent(): m.get_parent().remove_child(m)
-			m.queue_free()
+		if deleting[0]:
+			return
+		close_delete_modal.call()
 	, MUTED, Vector2(100, 44))
 	cancel_btn2.name = "DeleteAccountCancelBtn"
 	cancel_btn2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_box2.add_child(cancel_btn2)
 
-	var confirm_btn2 := _button(t("ui.account_delete_confirm_btn"), func():
-		var m: Node = overlay.get_node_or_null("DeleteAccountModal")
-		if m != null:
-			if m.get_parent(): m.get_parent().remove_child(m)
-			m.queue_free()
-		SpiritAuth.delete_account(self, func(ok):
-			if ok: show_account_setup()
-			else: show_settings()
-		)
-	, Color("963228"), Vector2(160, 44))
+	var confirm_btn2 := _button(t("ui.account_delete_confirm_btn"), Callable(), Color("963228"), Vector2(160, 44))
 	confirm_btn2.name = "DeleteAccountConfirmBtn"
 	confirm_btn2.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_bind_touch_guard(confirm_btn2, func():
+		if deleting[0] or SpiritAuth.is_delete_account_in_flight():
+			return
+		deleting[0] = true
+		confirm_btn2.disabled = true
+		cancel_btn2.disabled = true
+		confirm_btn2.text = t("ui.account_deleting")
+		SpiritAuth.delete_account(self, func(ok):
+			deleting[0] = false
+			if not is_instance_valid(self):
+				return
+			close_delete_modal.call()
+			if ok:
+				show_account_setup()
+			else:
+				_close_settings()
+				show_settings()
+		)
+	)
 	btn_box2.add_child(confirm_btn2)
 	vbox.add_child(btn_box2)
 
@@ -3776,7 +3798,7 @@ func show_settings() -> void:
 	var fast_combat_active: bool = bool(profile.get("fast_combat", false))
 	var fast_combat_btn := _button(t("ui.settings_on") if fast_combat_active else t("ui.settings_off"), func():
 		profile["fast_combat"] = not bool(profile.get("fast_combat", false))
-		SpiritSave.write(profile)
+		_write_profile_if_progressed()
 		_close_settings()
 		show_settings()
 	, Color("818cf8") if fast_combat_active else Color("1c333a"), Vector2(0, 44))
@@ -3821,7 +3843,7 @@ func show_settings() -> void:
 		var is_oh_active: bool = (cur_oh == oh_val)
 		var oh_btn := _button(t(oh_key), func():
 			profile["one_handed_mode"] = oh_val
-			SpiritSave.write(profile)
+			_write_profile_if_progressed()
 			_close_settings()
 			show_settings()
 		, JADE if is_oh_active else Color("1c333a"), Vector2(44, 44))
@@ -3854,7 +3876,7 @@ func show_settings() -> void:
 		else:
 			label_str += " (%s)" % t("ui.fps_max")
 		var fps_btn := _button(label_str, func():
-			SpiritSave.set_target_fps(profile, fps_val)
+			SpiritSave.set_target_fps(profile, fps_val, content)
 			_apply_performance_settings()
 			_close_settings()
 			show_settings()
@@ -3874,7 +3896,7 @@ func show_settings() -> void:
 	var eco_active: bool = bool(profile.get("eco_mode", false))
 	var eco_label: String = t("ui.eco_mode_label") + ": " + (t("ui.settings_on") if eco_active else t("ui.settings_off"))
 	var eco_btn := _button(eco_label, func():
-		SpiritSave.set_eco_mode(profile, not eco_active)
+		SpiritSave.set_eco_mode(profile, not eco_active, content)
 		_apply_performance_settings()
 		_close_settings()
 		show_settings()
@@ -4392,7 +4414,7 @@ func _close_auth_modal() -> void:
 func _change_language(new_lang: String) -> void:
 	lang = new_lang
 	profile.language = lang
-	SpiritSave.write(profile)
+	_write_profile_if_progressed()
 	_close_settings()
 	match current_screen_name:
 		"camp": show_camp()
@@ -4406,7 +4428,7 @@ func _change_language(new_lang: String) -> void:
 func _change_battle_speed(new_speed: float) -> void:
 	battle_speed = new_speed
 	profile.battle_speed = battle_speed
-	SpiritSave.write(profile)
+	_write_profile_if_progressed()
 	if root != null and is_instance_valid(root):
 		var speed_btn: Button = root.find_child("SpeedToggle", true, false) as Button
 		if speed_btn != null and is_instance_valid(speed_btn):
@@ -4435,7 +4457,7 @@ func _toggle_music_settings() -> void:
 		profile.music_volume = 1.0
 		var in_combat := (combat != null and is_instance_valid(combat) and combat.state != null and str(combat.state.get("phase", "")) != "")
 		_play_music(in_combat)
-	SpiritSave.write(profile)
+	_write_profile_if_progressed()
 	_close_settings()
 	if is_inside_tree(): show_settings()
 
@@ -4459,7 +4481,7 @@ func _change_music_volume(vol: float) -> void:
 		else:
 			if map_music != null and not map_music.playing:
 				_play_music(false)
-	SpiritSave.write(profile)
+	_write_profile_if_progressed()
 	_close_settings()
 	if is_inside_tree(): show_settings()
 
@@ -4467,7 +4489,7 @@ func _toggle_sfx_settings() -> void:
 	sfx_muted = not sfx_muted
 	profile.sfx_muted = sfx_muted
 	profile.sfx_volume = 0.0 if sfx_muted else 1.0
-	SpiritSave.write(profile)
+	_write_profile_if_progressed()
 	_close_settings()
 	if is_inside_tree(): show_settings()
 
@@ -4479,14 +4501,14 @@ func _change_sfx_volume(vol: float) -> void:
 	else:
 		sfx_muted = false
 		profile.sfx_muted = false
-	SpiritSave.write(profile)
+	_write_profile_if_progressed()
 	_close_settings()
 	if is_inside_tree(): show_settings()
 
 func _toggle_haptics() -> void:
 	var current: bool = bool(profile.get("haptics_enabled", true))
 	profile.haptics_enabled = not current
-	SpiritSave.write(profile)
+	_write_profile_if_progressed()
 	if profile.haptics_enabled:
 		Input.vibrate_handheld(20)
 	_close_settings()
@@ -4495,7 +4517,7 @@ func _toggle_haptics() -> void:
 func _toggle_reduce_motion() -> void:
 	var current: bool = bool(profile.get("reduce_motion", false))
 	profile.reduce_motion = not current
-	SpiritSave.write(profile)
+	_write_profile_if_progressed()
 	_close_settings()
 	show_settings()
 
@@ -4507,7 +4529,7 @@ func _text_scale_label(scale_value: float) -> String:
 
 func _change_text_scale(scale_value: float) -> void:
 	profile.text_scale = scale_value
-	SpiritSave.write(profile)
+	_write_profile_if_progressed()
 	_close_settings()
 	show_settings()
 
@@ -4550,11 +4572,12 @@ func claim_idle_harvest() -> int:
 	# P2: Deep Offline Expeditions (4h / 8h / 12h Milestones)
 	if secs >= 14400: # 4 Hours: 20 Spirit Dust + Rare Rune
 		profile.spirit_dust = int(profile.get("spirit_dust", 0)) + 20
-		var rare_runes := ["r_fire_1", "r_water_1", "r_wood_1", "r_stone_1", "r_void_1"]
-		var r_id: String = rare_runes[int(profile.get("position", 0)) % rare_runes.size()]
+		var rune_def: Dictionary = SpiritContent.RUNES[maxi(0, int(profile.get("position", 0))) % SpiritContent.RUNES.size()]
+		var r_id: String = str(rune_def.id)
 		if not profile.has("rune_inventory") or not profile.rune_inventory is Dictionary:
 			profile.rune_inventory = {}
 		profile.rune_inventory[r_id] = int(profile.rune_inventory.get(r_id, 0)) + 1
+		_mark_discovered("runes", r_id)
 		bonuses.append(t("ui.idle_harvest_bonus_4h"))
 
 	if secs >= 28800: # 8 Hours: 10 Spirit Jade + 30 Spirit Dust
@@ -4571,6 +4594,7 @@ func claim_idle_harvest() -> int:
 			"miasma_witch": cap_id = "catalyst"
 			_: cap_id = "samadhiFire"
 		profile.collection[cap_id] = int(profile.collection.get(cap_id, 0)) + 1
+		_mark_discovered("cards", cap_id)
 		bonuses.append(tf("ui.idle_harvest_bonus_12h", content.text(content.card(cap_id).get("nameKey", ""), lang)))
 
 	if gold_gain > 0 or not bonuses.is_empty():

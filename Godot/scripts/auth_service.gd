@@ -19,6 +19,14 @@ const _OAUTH_CALLBACK_RESULT_PATH := "user://oauth_callback_result.json"
 static var simulate_mode: bool = false
 static var _apple_signin_in_flight: bool = false
 static var _google_signin_in_flight: bool = false
+static var _delete_account_in_flight: bool = false
+
+static func _maybe_flush_sync_queue(game: SpiritGame) -> void:
+	if not is_instance_valid(game) or not SupabaseClient.is_authenticated():
+		return
+	var q_raw: Variant = game.profile.get("pending_sync_queue", [])
+	if q_raw is Array and not (q_raw as Array).is_empty():
+		await SupabaseClient.flush_sync_queue(game.profile, game)
 
 static func _invoke_done(on_done: Callable, is_sign_in: bool, ok: bool, detail: String = "") -> void:
 	if not on_done.is_valid():
@@ -69,6 +77,7 @@ static func _replace_profile_with_remote(game: SpiritGame, remote_save: Dictiona
 		base_profile["language"] = prev_lang
 	var max_hp_cap: int = SpiritSave.compute_profile_max_hp(base_profile, game.content, false)
 	base_profile["health"] = clampi(SpiritSave._safe_int(base_profile.get("health", max_hp_cap), max_hp_cap), 1, max_hp_cap)
+	SpiritSave._migrate(base_profile)
 	game.profile = base_profile
 	game.lang = str(game.profile.get("language", prev_lang))
 	if game.profile.get("fused_cards") is Dictionary:
@@ -106,6 +115,9 @@ static func _finish_conflict_resolution(
 		if game.profile.get("fused_cards") is Dictionary:
 			for fc_id in game.profile.fused_cards:
 				game.content.register_custom_card(game.profile.fused_cards[fc_id])
+		await _maybe_flush_sync_queue(game)
+		if not is_instance_valid(game):
+			return
 		game._toast(game.t(success_toast_key), game.JADE if is_sign_in else game.GOLD)
 		_invoke_done(on_done, is_sign_in, true, provider)
 		return
@@ -127,12 +139,20 @@ static func _finish_conflict_resolution(
 			game.profile.account = SpiritSave.new_account()
 		game.profile.account.cloud_synced_at = maxi(now_u, SpiritSave._safe_int(game.profile.get("updated_at", 0), 0))
 		SpiritSave.write(game.profile, true)
+		await _maybe_flush_sync_queue(game)
+		if not is_instance_valid(game):
+			return
 		game._toast(game.t(success_toast_key), game.JADE if is_sign_in else game.GOLD)
 		_invoke_done(on_done, is_sign_in, true, provider)
 	else:
 		var err_msg: String = str(up_res.get("error", game.t("ui.auth_sync_failed")))
-		game._toast(err_msg, game.MUTED)
-		_invoke_done(on_done, is_sign_in, false, err_msg)
+		if is_sign_in:
+			push_warning("[SpiritAuth] Cloud upload failed after conflict resolution during sign-in: %s" % err_msg)
+			game._toast(err_msg, game.MUTED)
+			_invoke_done(on_done, true, true, provider)
+		else:
+			game._toast(err_msg, game.MUTED)
+			_invoke_done(on_done, false, false, err_msg)
 
 static func _apply_sync_result(
 	game: SpiritGame,
@@ -154,8 +174,9 @@ static func _apply_sync_result(
 
 	if not bool(sync_res.get("ok", false)):
 		var err_msg: String = str(sync_res.get("error", game.t("ui.auth_sync_failed")))
-		if is_sign_in and is_cross_account:
-			# Abort cross-account switch cleanly: keep previous owner's local save untouched
+		if is_sign_in:
+			# Roll back Supabase session on ANY failed sign-in so disk session never diverges
+			# from unlinked/guest local profile state.
 			SupabaseClient.sign_out_client(game)
 		game._toast(err_msg, game.MUTED)
 		_invoke_done(on_done, is_sign_in, false, err_msg)
@@ -176,6 +197,9 @@ static func _apply_sync_result(
 			game.profile.account = SpiritSave.new_account()
 		game.profile.account.cloud_synced_at = maxi(now_dl, SpiritSave._safe_int(game.profile.get("updated_at", 0), 0))
 		SpiritSave.write(game.profile, true)
+		await _maybe_flush_sync_queue(game)
+		if not is_instance_valid(game):
+			return
 		game._toast(game.t(success_toast_key), toast_color)
 		_invoke_done(on_done, is_sign_in, true, provider)
 		return
@@ -196,6 +220,9 @@ static func _apply_sync_result(
 			var now_r: int = int(Time.get_unix_time_from_system())
 			game.profile.account.cloud_synced_at = maxi(now_r, SpiritSave._safe_int(game.profile.get("updated_at", 0), 0))
 			SpiritSave.write(game.profile, true)
+			await _maybe_flush_sync_queue(game)
+			if not is_instance_valid(game):
+				return
 			game._toast(game.t(success_toast_key), toast_color)
 		else:
 			var err_reset: String = str(up_reset.get("error", game.t("ui.auth_sync_failed")))
@@ -217,12 +244,20 @@ static func _apply_sync_result(
 				game.profile.account = SpiritSave.new_account()
 			game.profile.account.cloud_synced_at = maxi(now_up, SpiritSave._safe_int(game.profile.get("updated_at", 0), 0))
 			SpiritSave.write(game.profile, true)
+			await _maybe_flush_sync_queue(game)
+			if not is_instance_valid(game):
+				return
 			game._toast(game.t(success_toast_key), toast_color)
 			_invoke_done(on_done, is_sign_in, true, provider)
 		else:
 			var err_up: String = str(up_res.get("error", game.t("ui.auth_sync_failed")))
-			game._toast(err_up, game.MUTED)
-			_invoke_done(on_done, is_sign_in, false, err_up)
+			if is_sign_in:
+				push_warning("[SpiritAuth] Cloud upload failed after sign-in: %s" % err_up)
+				game._toast(err_up, game.MUTED)
+				_invoke_done(on_done, true, true, provider)
+			else:
+				game._toast(err_up, game.MUTED)
+				_invoke_done(on_done, false, false, err_up)
 		return
 
 	if action == "up_to_date":
@@ -232,6 +267,9 @@ static func _apply_sync_result(
 			game.profile.account = SpiritSave.new_account()
 		game.profile.account.cloud_synced_at = maxi(now_utd, SpiritSave._safe_int(game.profile.get("updated_at", 0), 0))
 		SpiritSave.write(game.profile, true)
+		await _maybe_flush_sync_queue(game)
+		if not is_instance_valid(game):
+			return
 		game._toast(game.t(success_toast_key), toast_color)
 		_invoke_done(on_done, is_sign_in, true, provider)
 		return
@@ -246,6 +284,8 @@ static func _apply_sync_result(
 		)
 		return
 
+	if is_sign_in:
+		SupabaseClient.sign_out_client(game)
 	game._toast(game.t("ui.auth_sync_failed"), game.MUTED)
 	_invoke_done(on_done, is_sign_in, false, "sync_unknown_action")
 
@@ -268,6 +308,10 @@ static func _complete_cloud_sign_in(
 
 static func sign_in_with_supabase(game: SpiritGame, email: String, password: String, on_done: Callable = Callable()) -> void:
 	var res = await SupabaseClient.sign_in(email, password, game)
+	if not is_instance_valid(game):
+		if on_done.is_valid():
+			on_done.call(false, "cancelled")
+		return
 	if res.get("ok", false):
 		var uid := SupabaseClient.get_user_id()
 		var uemail := SupabaseClient.get_email()
@@ -292,6 +336,10 @@ static func sign_in_with_supabase(game: SpiritGame, email: String, password: Str
 
 static func sign_up_with_supabase(game: SpiritGame, email: String, password: String, display_name: String, on_done: Callable = Callable()) -> void:
 	var res = await SupabaseClient.sign_up(email, password, display_name, game)
+	if not is_instance_valid(game):
+		if on_done.is_valid():
+			on_done.call(false, "cancelled")
+		return
 	if res.get("ok", false):
 		var clean_email := email.strip_edges()
 		var clean_name := display_name.strip_edges()
@@ -319,8 +367,16 @@ static func sign_up_with_supabase(game: SpiritGame, email: String, password: Str
 			on_done.call(false, user_friendly)
 
 static func sign_in_with_device(game: SpiritGame, on_done: Callable = Callable()) -> void:
+	if not is_instance_valid(game):
+		if on_done.is_valid():
+			on_done.call(false, "cancelled")
+		return
 	game._toast(game.t("ui.auth_syncing"), game.MUTED)
 	var res = await SupabaseClient.sign_in_with_device(game, game.lang)
+	if not is_instance_valid(game):
+		if on_done.is_valid():
+			on_done.call(false, "cancelled")
+		return
 	if res.get("ok", false):
 		var uid := SupabaseClient.get_user_id()
 		var uemail := SupabaseClient.get_email()
@@ -335,6 +391,10 @@ static func sign_in_with_device(game: SpiritGame, on_done: Callable = Callable()
 
 static func reset_password(game: SpiritGame, email: String, on_done: Callable = Callable()) -> void:
 	var res = await SupabaseClient.reset_password(email, game)
+	if not is_instance_valid(game):
+		if on_done.is_valid():
+			on_done.call(false)
+		return
 	if res.get("ok", false):
 		game._toast(game.t("ui.auth_reset_sent"), game.GOLD)
 		if on_done.is_valid():
@@ -371,6 +431,12 @@ static func is_google_signin_in_flight() -> bool:
 
 static func _reset_google_signin_in_flight() -> void:
 	_google_signin_in_flight = false
+
+static func is_delete_account_in_flight() -> bool:
+	return _delete_account_in_flight
+
+static func _reset_delete_account_in_flight() -> void:
+	_delete_account_in_flight = false
 
 # Disconnects any prior connection for `method_name` on `plugin`'s `sig_name` before attaching
 # `bound_callable`. In Godot 4 an unbound Callable never compares equal to a `.bind(...)` one,
@@ -738,6 +804,10 @@ static func _on_native_google_login(result: Dictionary, game: Variant, on_done: 
 		if on_done.is_valid(): on_done.call(false, "google")
 
 static func sync_cloud_save(game: SpiritGame, on_done: Callable = Callable()) -> void:
+	if not is_instance_valid(game):
+		if on_done.is_valid():
+			on_done.call(false)
+		return
 	if SupabaseClient.is_authenticated():
 		game._toast(game.t("ui.auth_syncing"), game.MUTED)
 		var prev_owner: String = SpiritSave.owner_user_id(game.profile)
@@ -746,6 +816,10 @@ static func sync_cloud_save(game: SpiritGame, on_done: Callable = Callable()) ->
 		var email: String = SupabaseClient.get_email()
 		var display_name: String = str(game.profile.get("account", {}).get("name", ""))
 		var sync_res = await SupabaseClient.sync_save_two_way(game.profile, game, prev_owner)
+		if not is_instance_valid(game):
+			if on_done.is_valid():
+				on_done.call(false)
+			return
 		await _apply_sync_result(game, sync_res, provider, uid, email, display_name, prev_owner, false, "ui.auth_cloud_success", on_done)
 		return
 
@@ -769,17 +843,26 @@ static func sign_out(game: SpiritGame, on_done: Callable = Callable()) -> void:
 # client signs out or resets the local profile. Never fall back to partial client-side row
 # deletes or wipe local state on failure — the player must retain their session/save to retry.
 static func delete_account(game: SpiritGame, on_done: Callable = Callable()) -> void:
+	if _delete_account_in_flight:
+		return
+	if not is_instance_valid(game):
+		return
+	_delete_account_in_flight = true
 	if not SpiritSave.is_cloud_linked(game.profile):
 		# Nothing cloud-side to remove for a guest — just clear local progress and receipts.
 		PurchaseService.clear_receipts()
 		game.profile = SpiritSave.defaults(game.content)
 		game.profile.language = game.lang
-		SpiritSave.write(game.profile)
+		SpiritSave.write(game.profile, true)
+		_delete_account_in_flight = false
 		game._toast(game.t("ui.account_delete_success_toast"), game.GOLD)
 		if on_done.is_valid(): on_done.call(true)
 		return
 
 	var auth_res: Dictionary = await SupabaseClient.delete_auth_user(game)
+	_delete_account_in_flight = false
+	if not is_instance_valid(game):
+		return
 	if not bool(auth_res.get("ok", false)):
 		game._toast(game.t("ui.account_delete_failed_toast"), game.EMBER)
 		if on_done.is_valid(): on_done.call(false)
@@ -789,7 +872,7 @@ static func delete_account(game: SpiritGame, on_done: Callable = Callable()) -> 
 	PurchaseService.clear_receipts()
 	game.profile = SpiritSave.defaults(game.content)
 	game.profile.language = game.lang
-	SpiritSave.write(game.profile)
+	SpiritSave.write(game.profile, true)
 	game._toast(game.t("ui.account_delete_success_toast"), game.GOLD)
 	if on_done.is_valid(): on_done.call(true)
 

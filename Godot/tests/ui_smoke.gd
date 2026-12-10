@@ -57,6 +57,8 @@ func _run() -> void:
 	game._create_account("测试驭灵者")
 	await process_frame
 	check(str(game.profile.account.name) == "测试驭灵者", "account name persists")
+	check(int(game.profile.get("updated_at", -1)) == 0, "zero-progress naming preserves updated_at == 0 to avoid spurious cloud conflicts")
+	SpiritSave.write(game.profile)
 	check(int(game.profile.get("updated_at", 0)) > 0, "write stamps updated_at for cloud sync")
 
 	section("== quests ==")
@@ -3012,6 +3014,7 @@ func _run() -> void:
 	if delete_confirm_btn != null:
 		tap_button(delete_confirm_btn, "DeleteAccountConfirmBtn")
 		await process_frame
+		check(game.overlay.find_child("DeleteAccountModal", true, false) == null, "DeleteAccountModal cleans up after failed deletion completes")
 		check(str(game.profile.account.user_id) == "test_delete_uid_do_not_have_real_session", "confirming with no real auth session (this headless test never has one) fails gracefully and leaves the account intact rather than signing out or wiping the shared profile")
 
 	game.profile.account.provider = "guest"
@@ -5809,6 +5812,11 @@ func _milestone_003_checks(game: Control) -> void:
 	await process_frame
 	var ce_inspect_btn: Control = game.root.find_child("CombatEffectsInspectBtn", true, false) as Control
 	check(ce_inspect_btn != null and ce_inspect_btn.size.x >= 44.0 and ce_inspect_btn.size.y >= 44.0, "CombatEffectsInspectBtn exists with >= 44x44 touch area")
+	var ce_hint_badge: Control = game.root.find_child("CombatEffectsHintBadge", true, false) as Control
+	check(ce_hint_badge != null, "CombatEffectsHintBadge exists when effects are active")
+	if ce_hint_badge != null:
+		check(ce_hint_badge.position.x < 154.0, "CombatEffectsHintBadge anchors adjacent to populated PlayerSidePanel columns instead of floating at x=154")
+		check(ce_hint_badge.get_global_rect().end.x <= 390.0, "CombatEffectsHintBadge stays within 390px viewport width")
 	if ce_inspect_btn != null:
 		tap_button(ce_inspect_btn, "CombatEffectsInspectBtn")
 		await process_frame

@@ -3699,6 +3699,7 @@ const UI_TEXT = {
 	"ui.account_delete_modal_title": {"zh-Hans":"删除账号？", "en":"Delete Account?"},
 	"ui.account_delete_modal_desc": {"zh-Hans":"此操作将永久删除你的云端存档与排行榜记录，且无法撤销。本地进度也会重置为全新状态。", "en":"This permanently deletes your cloud save and leaderboard records — this cannot be undone. Local progress will also reset to a fresh state."},
 	"ui.account_delete_confirm_btn": {"zh-Hans":"确认删除", "en":"Delete Permanently"},
+	"ui.account_deleting": {"zh-Hans":"正在删除...", "en":"Deleting..."},
 	"ui.account_delete_success_toast": {"zh-Hans":"账号已删除", "en":"Account deleted"},
 	"ui.account_delete_failed_toast": {"zh-Hans":"删除失败，请检查网络后重试", "en":"Deletion failed — check your connection and try again"},
 	"ui.auth_quick_title": {"zh-Hans":"快捷登录", "en":"Quick Sign-In"},

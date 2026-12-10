@@ -2050,8 +2050,10 @@ func _request_hero_switch(hero: Dictionary) -> void:
 			g.profile.deck_presets = {}
 		g.profile.deck_presets[str(int(g.profile.get("active_deck_preset", 1)))] = g.profile.deck.duplicate()
 		g._deck_entry_snapshot = g.profile.deck.duplicate()
-		if not target_relic.is_empty() and not g.profile.relics.has(target_relic):
-			g.profile.relics.append(target_relic)
+		if not target_relic.is_empty():
+			if not g.profile.relics.has(target_relic):
+				g.profile.relics.append(target_relic)
+			g._mark_discovered("relics", target_relic)
 		SpiritSave.write(g.profile)
 		g._haptic("heavy")
 		g._toast(g.tf("ui.hero_selected_toast", hero_name_str), g.GOLD)
@@ -2557,7 +2559,7 @@ func _phantom_arena_section() -> Control:
 			guard_name = g.t("ui.default_player_name")
 		var guard: Dictionary = {
 			"name": guard_name,
-			"hero": str(g.profile.get("active_hero", "fox_spirit")),
+			"hero": str(g.profile.get("hero_class", "fox_spirit")),
 			"deck": g.profile.get("deck", []).duplicate(true),
 			"equipment": g.profile.get("equipment_slots", {}).duplicate(true),
 			"power": int(g.profile.get("unlocked", 1)) * 10 + g.profile.get("deck", []).size() * 5,
@@ -2566,6 +2568,8 @@ func _phantom_arena_section() -> Control:
 		g.profile.phantom_guard = guard
 		SpiritSave.write(g.profile)
 		SupabaseClient.queue_sync_action(g.profile, "imprint_guard", guard)
+		if SupabaseClient.is_authenticated():
+			SupabaseClient.flush_sync_queue(g.profile, g)
 		g._toast(g.t("ui.arena_guard_updated"), g.JADE)
 	, Color("2d1a45"), Vector2(160, 44))
 	imprint_btn.name = "PhantomGuardImprintBtn"
