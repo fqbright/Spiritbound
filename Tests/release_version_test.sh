@@ -340,7 +340,92 @@ if [ -f "$BRIDGE_SWIFT" ]; then
         && ! grep -qF 'UIApplication.shared.windows' "$BRIDGE_SWIFT" \
         && ok "bridge uses connectedScenes + LaunchOptionsKey.url (no deprecated UIApplication.shared.windows)" \
         || bad "bridge missing connectedScenes/LaunchOptionsKey.url or uses deprecated UIApplication.shared.windows"
+
+    grep -qF 'isExcludedFromBackup' "$BRIDGE_SWIFT" && grep -qF 'completeFileProtection' "$BRIDGE_SWIFT" \
+        && ok "bridge marks auth artifacts isExcludedFromBackup and completeFileProtection" \
+        || bad "bridge missing isExcludedFromBackup or completeFileProtection"
+
+    grep -qF 'willConnectTo' "$BRIDGE_SWIFT" && grep -qF 'connectionOptions.urlContexts' "$BRIDGE_SWIFT" \
+        && ok "bridge swizzles scene(_:willConnectTo:options:) for cold-start URL contexts" \
+        || bad "bridge missing scene(_:willConnectTo:options:) cold-start URL handling"
+
+    grep -qF 'removeStaleAuthFiles' "$BRIDGE_SWIFT" && ! grep -qF 'saveResultToAll' "$BRIDGE_SWIFT" \
+        && ok "bridge writes single-copy auth results and removes stale copies" \
+        || bad "bridge still writes duplicate auth copies or missing stale cleanup"
 fi
+
+# --- 8: CFBundleURLTypes plist injection regression (buggy grep guard must stay dead) ---
+for sc_label in "release_ios.sh:$RELEASE_SCRIPT" "deploy_ios.sh:$DEPLOY_SCRIPT"; do
+    sc_name="${sc_label%%:*}"
+    sc_path="${sc_label#*:}"
+    if grep -qE 'grep -q "spiritbound" "\$PLIST"' "$sc_path"; then
+        bad "$sc_name still uses buggy grep -q \"spiritbound\" \"\$PLIST\" guard (falsely matches bundle ID)"
+    else
+        ok "$sc_name does not use buggy grep -q \"spiritbound\" \"\$PLIST\" guard"
+    fi
+    if grep -qF 'CFBundleURLTypes' "$sc_path" && grep -qF 'plistlib' "$sc_path"; then
+        ok "$sc_name injects/checks CFBundleURLTypes authoritatively via plistlib"
+    else
+        bad "$sc_name missing authoritative plistlib CFBundleURLTypes injection"
+    fi
+done
+
+if grep -qF 'ARCHIVED_PLIST' "$RELEASE_SCRIPT" && grep -qF "Archive Info.plist registers CFBundleURLTypes scheme 'spiritbound'" "$RELEASE_SCRIPT"; then
+    ok "release_ios.sh verifies CFBundleURLTypes scheme 'spiritbound' on post-archive Info.plist"
+else
+    bad "release_ios.sh missing post-archive CFBundleURLTypes scheme check"
+fi
+
+TMP_PLIST="$(mktemp)"
+python3 - "$TMP_PLIST" << 'PYEOF'
+import plistlib, sys
+
+plist_path = sys.argv[1]
+# Seed a plist that ALREADY contains "spiritbound" via CFBundleIdentifier (the exact case that broke grep)
+initial = {
+    "CFBundleIdentifier": "com.jiacong.spiritbound",
+    "CFBundleShortVersionString": "1.0.0",
+    "CFBundleVersion": "1",
+}
+with open(plist_path, "wb") as f:
+    plistlib.dump(initial, f)
+
+def ensure_scheme(path):
+    with open(path, "rb") as f:
+        data = plistlib.load(f)
+    url_types = data.get("CFBundleURLTypes")
+    if not isinstance(url_types, list):
+        url_types = []
+    has_scheme = any(
+        isinstance(e, dict) and isinstance(e.get("CFBundleURLSchemes"), list) and "spiritbound" in e["CFBundleURLSchemes"]
+        for e in url_types
+    )
+    if not has_scheme:
+        url_types.append({
+            "CFBundleURLName": "com.jiacong.spiritbound",
+            "CFBundleURLSchemes": ["spiritbound"],
+        })
+        data["CFBundleURLTypes"] = url_types
+        with open(path, "wb") as f:
+            plistlib.dump(data, f)
+
+ensure_scheme(plist_path)
+ensure_scheme(plist_path)  # idempotent check
+
+with open(plist_path, "rb") as f:
+    final_data = plistlib.load(f)
+
+url_types = final_data.get("CFBundleURLTypes", [])
+assert isinstance(url_types, list) and len(url_types) == 1, f"expected 1 CFBundleURLTypes entry, got {url_types}"
+assert url_types[0]["CFBundleURLName"] == "com.jiacong.spiritbound"
+assert url_types[0]["CFBundleURLSchemes"] == ["spiritbound"]
+PYEOF
+if [ $? -eq 0 ]; then
+    ok "CFBundleURLTypes injection succeeds even when CFBundleIdentifier already contains 'spiritbound' (and is idempotent)"
+else
+    bad "CFBundleURLTypes plist injection regression check failed"
+fi
+rm -f "$TMP_PLIST"
 
 if ! grep -qF 'spiritbound-internal' "$BRIDGE_SWIFT" "$RELEASE_SCRIPT" "$DEPLOY_SCRIPT" "$AUTH_GD"; then
     ok "zero spiritbound-internal references remain across bridge, deploy/release scripts, and auth_service.gd"

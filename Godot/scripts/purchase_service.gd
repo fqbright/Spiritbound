@@ -198,6 +198,8 @@ static func clear_receipts() -> void:
 static func purchase(profile: Dictionary, node: Node = null) -> Dictionary:
 	if _provider == null:
 		return {"ok": false, "verified": false, "error": "no_provider"}
+	if not SupabaseClient.is_authenticated():
+		return {"ok": false, "verified": false, "error": "not_authenticated"}
 	var raw = _provider.call("purchase", PRODUCT_SEASON_PASS)
 	if not (raw is Dictionary):
 		return {"ok": false, "verified": false, "error": "provider_bad_result"}

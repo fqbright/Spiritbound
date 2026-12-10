@@ -122,9 +122,28 @@ static func reset_password(game: SpiritGame, email: String, on_done: Callable = 
 		if on_done.is_valid():
 			on_done.call(false)
 
+const _AUTH_DIR_MARKER_PATH := "user://auth_user_dir_marker.json"
+const _AUTH_CLEANUP_TRIGGER_PATH := "user://auth_cleanup_trigger.json"
+
 static var simulate_mode: bool = false
 static var _apple_signin_in_flight: bool = false
 static var _google_signin_in_flight: bool = false
+
+static func _write_auth_dir_marker() -> void:
+	var f := FileAccess.open(_AUTH_DIR_MARKER_PATH, FileAccess.WRITE)
+	if f != null:
+		f.store_string("1")
+		f.close()
+
+static func _cleanup_auth_ipc_files(signal_native: bool = false) -> void:
+	for p in ["user://auth_apple_result.json", "user://oauth_callback_result.json", _AUTH_DIR_MARKER_PATH]:
+		if FileAccess.file_exists(p):
+			DirAccess.remove_absolute(p)
+	if signal_native and OS.get_name() == "iOS":
+		var cf := FileAccess.open(_AUTH_CLEANUP_TRIGGER_PATH, FileAccess.WRITE)
+		if cf != null:
+			cf.store_string("1")
+			cf.close()
 
 static func is_apple_signin_in_flight() -> bool:
 	return _apple_signin_in_flight
@@ -200,9 +219,9 @@ static func sign_in_with_apple(game: SpiritGame, on_done: Callable = Callable())
 
 	if OS.get_name() == "iOS":
 		_apple_signin_in_flight = true
-		# Clear any stale result
-		if FileAccess.file_exists("user://auth_apple_result.json"):
-			DirAccess.remove_absolute("user://auth_apple_result.json")
+		# Clear any stale result and mark the active Godot user:// directory for the native bridge
+		_cleanup_auth_ipc_files(false)
+		_write_auth_dir_marker()
 
 		# Trigger native iOS ASAuthorizationController via single file IPC path
 		game._toast(game.t("ui.auth_syncing"), game.MUTED)
@@ -215,6 +234,7 @@ static func sign_in_with_apple(game: SpiritGame, on_done: Callable = Callable())
 		var waited := 0.0
 		while waited < 45.0:
 			if not is_instance_valid(game) or not game.is_inside_tree():
+				_cleanup_auth_ipc_files(true)
 				_apple_signin_in_flight = false
 				return
 			if FileAccess.file_exists("user://auth_apple_result.json"):
@@ -222,6 +242,7 @@ static func sign_in_with_apple(game: SpiritGame, on_done: Callable = Callable())
 				var text := file.get_as_text() if file != null else ""
 				file = null
 				DirAccess.remove_absolute("user://auth_apple_result.json")
+				_cleanup_auth_ipc_files(true)
 				var parsed = JSON.parse_string(text)
 				if parsed is Dictionary:
 					await _on_native_apple_login(parsed, game, on_done)
@@ -232,11 +253,13 @@ static func sign_in_with_apple(game: SpiritGame, on_done: Callable = Callable())
 				return
 			var tree := game.get_tree()
 			if tree == null:
+				_cleanup_auth_ipc_files(true)
 				_apple_signin_in_flight = false
 				return
 			await tree.create_timer(0.2).timeout
 			waited += 0.2
 
+		_cleanup_auth_ipc_files(true)
 		_apple_signin_in_flight = false
 		if is_instance_valid(game):
 			game._toast(game.t("ui.auth_signin_cancelled"), game.MUTED)
@@ -353,8 +376,8 @@ static func sign_in_with_google(game: SpiritGame, on_done: Callable = Callable()
 
 	# OAuth 2.0 Web Authorization flow with deep link redirect
 	_google_signin_in_flight = true
-	if FileAccess.file_exists("user://oauth_callback_result.json"):
-		DirAccess.remove_absolute("user://oauth_callback_result.json")
+	_cleanup_auth_ipc_files(false)
+	_write_auth_dir_marker()
 
 	var auth_url := SupabaseClient.get_oauth_authorize_url("google", "spiritbound://auth-callback")
 	game._toast(game.t("ui.auth_syncing"), game.MUTED)
@@ -364,6 +387,7 @@ static func sign_in_with_google(game: SpiritGame, on_done: Callable = Callable()
 	var waited := 0.0
 	while waited < 90.0:
 		if not is_instance_valid(game) or not game.is_inside_tree():
+			_cleanup_auth_ipc_files(true)
 			_google_signin_in_flight = false
 			return
 		if FileAccess.file_exists("user://oauth_callback_result.json"):
@@ -371,6 +395,7 @@ static func sign_in_with_google(game: SpiritGame, on_done: Callable = Callable()
 			var text := file.get_as_text() if file != null else ""
 			file = null
 			DirAccess.remove_absolute("user://oauth_callback_result.json")
+			_cleanup_auth_ipc_files(true)
 			var parsed = JSON.parse_string(text)
 			if not (parsed is Dictionary) or not parsed.has("url"):
 				_google_signin_in_flight = false
@@ -418,11 +443,13 @@ static func sign_in_with_google(game: SpiritGame, on_done: Callable = Callable()
 				return
 		var tree := game.get_tree()
 		if tree == null:
+			_cleanup_auth_ipc_files(true)
 			_google_signin_in_flight = false
 			return
 		await tree.create_timer(0.3).timeout
 		waited += 0.3
 
+	_cleanup_auth_ipc_files(true)
 	_google_signin_in_flight = false
 	if is_instance_valid(game):
 		game._toast(game.t("ui.auth_google_cancelled"), game.MUTED)
@@ -519,32 +546,18 @@ static func sync_cloud_save(game: SpiritGame, on_done: Callable = Callable()) ->
 		on_done.call(false)
 
 static func sign_out(game: SpiritGame, on_done: Callable = Callable()) -> void:
-	var was_linked := SpiritSave.is_cloud_linked(game.profile)
 	SupabaseClient.sign_out_client(game)
+	game.profile.language = game.lang
 	SpiritSave.unlink_account(game.profile)
-	if was_linked:
-		var tut_seen: bool = bool(game.profile.get("tutorial_seen", true))
-		var intro_seen: bool = bool(game.profile.get("intro_seen", true))
-		game.profile = SpiritSave.defaults(game.content)
-		game.profile.language = game.lang
-		game.profile.tutorial_seen = tut_seen
-		game.profile.intro_seen = intro_seen
-		SpiritSave.write(game.profile)
 	game._toast(game.t("ui.auth_sign_out_confirm"), game.MUTED)
 	if on_done.is_valid():
 		on_done.call(true)
 
-# Account deletion (Docs/LAUNCH_READINESS.md Section 1). Order matters: the cloud deletes below
-# must happen while the account is still authenticated, since sign_out_client() immediately
-# clears the access token they need — mirrors fetch_player_save()/upload_player_save()'s own
-# "delete my own row" scoping via the user's own bearer token, not any elevated key. On a
-# request failure, deliberately does NOT sign out or touch the local profile: a player whose
-# deletion failed halfway through must still be able to retry, not be left in a half-deleted,
-# logged-out state with no way back. Does NOT delete the underlying Supabase auth.users record
-# itself — that needs a privileged service-role call from a trusted server context (a Supabase
-# Edge Function, or a backend endpoint), which must never receive that key from this client. If
-# that server-side piece exists separately, call it before this (it needs the account to still
-# exist to identify which one to remove); this function only ever needs its own bearer token.
+# Account deletion (Docs/LAUNCH_READINESS.md Section 1, Apple Guideline 5.1.1(v)).
+# Fail-closed: for a cloud-linked account, the server-side delete-account Edge Function MUST
+# succeed in removing the Supabase auth.users record and all server-side user data before the
+# client signs out or resets the local profile. Never fall back to partial client-side row
+# deletes or wipe local state on failure — the player must retain their session/save to retry.
 static func delete_account(game: SpiritGame, on_done: Callable = Callable()) -> void:
 	if not SpiritSave.is_cloud_linked(game.profile):
 		# Nothing cloud-side to remove for a guest — just clear local progress the same way a
@@ -556,19 +569,11 @@ static func delete_account(game: SpiritGame, on_done: Callable = Callable()) -> 
 		if on_done.is_valid(): on_done.call(true)
 		return
 
-	# Server-side half first (Docs/LAUNCH_READINESS.md Section 1): the delete-account Edge
-	# Function removes the auth.users record and this user's cloud rows using the service-role
-	# key, which never leaves the server. It needs the account to still exist to identify it, so
-	# it must run before sign-out below. Best-effort: if it isn't deployed yet, fall through to
-	# the client-scoped deletion, which is what Apple 5.1.1(v) practically requires.
 	var auth_res: Dictionary = await SupabaseClient.delete_auth_user(game)
-	if not auth_res.get("ok", false):
-		var save_res: Dictionary = await SupabaseClient.delete_player_save(game)
-		var lb_res: Dictionary = await SupabaseClient.delete_leaderboard_entries(game)
-		if not save_res.get("ok", false) or not lb_res.get("ok", false):
-			game._toast(game.t("ui.account_delete_failed_toast"), game.EMBER)
-			if on_done.is_valid(): on_done.call(false)
-			return
+	if not bool(auth_res.get("ok", false)):
+		game._toast(game.t("ui.account_delete_failed_toast"), game.EMBER)
+		if on_done.is_valid(): on_done.call(false)
+		return
 
 	SupabaseClient.sign_out_client(game)
 	game.profile = SpiritSave.defaults(game.content)

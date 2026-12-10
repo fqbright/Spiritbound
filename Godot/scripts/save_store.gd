@@ -4,6 +4,117 @@ class_name SpiritSave
 const PATH := "user://spiritbound-save.json"
 # Bump when the save shape changes; the sync layer will use it to decide on migration.
 const SCHEMA_VERSION := 4
+const HERB_HARVEST_COOLDOWN_SECONDS := 3600
+const _CRITICAL_NUMERIC_FIELDS := [
+	"gold", "spirit_jade", "spirit_dust", "card_dust", "health", "unlocked",
+	"position", "updated_at", "difficulty", "cultivation_realm", "samsara_count",
+	"music_volume", "sfx_volume", "text_scale", "vitality_gourd_hp"
+]
+
+static func _safe_int(val: Variant, fallback: int) -> int:
+	var t := typeof(val)
+	if t == TYPE_INT or t == TYPE_FLOAT:
+		return int(val)
+	if t == TYPE_STRING and (val as String).is_valid_int():
+		return int(val)
+	return fallback
+
+static func _safe_float(val: Variant, fallback: float) -> float:
+	var t := typeof(val)
+	if t == TYPE_INT or t == TYPE_FLOAT:
+		return float(val)
+	if t == TYPE_STRING and (val as String).is_valid_float():
+		return float(val)
+	return fallback
+
+static func _is_valid_raw_profile(parsed: Variant) -> bool:
+	if not (parsed is Dictionary):
+		return false
+	var d: Dictionary = parsed as Dictionary
+	if d.has("collection"):
+		var col_raw: Variant = d["collection"]
+		if not (col_raw is Dictionary):
+			return false
+		var col_dict: Dictionary = col_raw as Dictionary
+		for k in col_dict:
+			var vt := typeof(col_dict[k])
+			if vt != TYPE_INT and vt != TYPE_FLOAT:
+				return false
+	for field in _CRITICAL_NUMERIC_FIELDS:
+		if d.has(field):
+			var ft := typeof(d[field])
+			if ft != TYPE_INT and ft != TYPE_FLOAT:
+				return false
+	return true
+
+static func _is_valid_deck_card(cid: String, fused_cards: Dictionary, content: SpiritContent) -> bool:
+	var c_def: Dictionary = content.card(cid)
+	if not c_def.is_empty():
+		return str(c_def.get("rarity", "")) != "Curse" and str(c_def.get("kind", "")) != "Curse"
+	if fused_cards.has(cid):
+		var fc: Variant = fused_cards[cid]
+		if fc is Dictionary:
+			var fc_dict: Dictionary = fc as Dictionary
+			return str(fc_dict.get("rarity", "")) != "Curse" and str(fc_dict.get("kind", "")) != "Curse"
+		return true
+	return false
+
+static func _ensure_starting_deck_collection(collection: Dictionary, content: SpiritContent) -> void:
+	var needed: Dictionary = {}
+	for raw_id in content.raw.startingDeck:
+		var sid: String = str(raw_id)
+		needed[sid] = int(needed.get(sid, 0)) + 1
+	for sid in needed:
+		collection[sid] = maxi(maxi(0, _safe_int(collection.get(sid, 0), 0)), int(needed[sid]))
+
+static func _sanitize_deck_on_load(raw_deck: Variant, collection: Dictionary, fused_cards: Dictionary, content: SpiritContent) -> Array:
+	var col_keys: Array = collection.keys()
+	col_keys.sort()
+	var total_valid_owned: int = 0
+	for raw_k in col_keys:
+		var cid: String = str(raw_k)
+		if not _is_valid_deck_card(cid, fused_cards, content):
+			continue
+		total_valid_owned += maxi(0, _safe_int(collection.get(cid, 0), 0))
+	if total_valid_owned < 25:
+		_ensure_starting_deck_collection(collection, content)
+		return content.raw.startingDeck.duplicate()
+	if not (raw_deck is Array):
+		return content.raw.startingDeck.duplicate()
+	var arr: Array = raw_deck as Array
+	if arr.size() < 12 or arr.size() > 50:
+		return content.raw.startingDeck.duplicate()
+	var sanitized: Array = []
+	var used_counts: Dictionary = {}
+	for item in arr:
+		if sanitized.size() >= 25:
+			break
+		var cid: String = str(item)
+		if not _is_valid_deck_card(cid, fused_cards, content):
+			continue
+		var owned_n: int = maxi(0, _safe_int(collection.get(cid, 0), 0))
+		var used_n: int = int(used_counts.get(cid, 0))
+		if used_n >= owned_n:
+			continue
+		sanitized.append(cid)
+		used_counts[cid] = used_n + 1
+	while sanitized.size() < 25:
+		var added: bool = false
+		for raw_k in col_keys:
+			var cid: String = str(raw_k)
+			if not _is_valid_deck_card(cid, fused_cards, content):
+				continue
+			var owned_n: int = maxi(0, _safe_int(collection.get(cid, 0), 0))
+			var used_n: int = int(used_counts.get(cid, 0))
+			if used_n < owned_n:
+				sanitized.append(cid)
+				used_counts[cid] = used_n + 1
+				added = true
+				break
+		if not added:
+			_ensure_starting_deck_collection(collection, content)
+			return content.raw.startingDeck.duplicate()
+	return sanitized
 
 static func new_account() -> Dictionary:
 	return {
@@ -32,47 +143,65 @@ static func defaults(content: SpiritContent) -> Dictionary:
 
 static func load_profile(content: SpiritContent) -> Dictionary:
 	var base := defaults(content)
-	var parsed = null
+	var parsed: Variant = null
 	if FileAccess.file_exists(PATH):
 		var file := FileAccess.open(PATH, FileAccess.READ)
 		if file != null:
 			var txt: String = file.get_as_text()
 			if not txt.is_empty():
-				parsed = JSON.parse_string(txt)
-	# If primary save is missing or corrupted, attempt recovery from .bak
-	if not parsed is Dictionary and FileAccess.file_exists(PATH + ".bak"):
+				var candidate: Variant = JSON.parse_string(txt)
+				if _is_valid_raw_profile(candidate):
+					parsed = candidate
+	# If primary save is missing, unparseable, or schema-invalid, attempt recovery from .bak
+	if not _is_valid_raw_profile(parsed) and FileAccess.file_exists(PATH + ".bak"):
 		var bak_file := FileAccess.open(PATH + ".bak", FileAccess.READ)
 		if bak_file != null:
 			var bak_txt: String = bak_file.get_as_text()
 			if not bak_txt.is_empty():
-				var bak_parsed = JSON.parse_string(bak_txt)
-				if bak_parsed is Dictionary:
+				var bak_parsed: Variant = JSON.parse_string(bak_txt)
+				if _is_valid_raw_profile(bak_parsed):
 					parsed = bak_parsed
-	if not parsed is Dictionary: return base
-	for key in parsed: base[key] = parsed[key]
-	base.gold = maxi(0, int(base.get("gold", 30)))
-	base.spirit_jade = maxi(0, int(base.get("spirit_jade", 10)))
-	var legacy_card_dust: int = maxi(0, int(base.get("card_dust", 0)))
-	base.spirit_dust = maxi(0, int(base.get("spirit_dust", 0))) + legacy_card_dust
+	if not _is_valid_raw_profile(parsed): return base
+	var parsed_dict: Dictionary = parsed as Dictionary
+	for key in parsed_dict: base[key] = parsed_dict[key]
+	base.gold = maxi(0, _safe_int(base.get("gold", 30), 30))
+	base.spirit_jade = maxi(0, _safe_int(base.get("spirit_jade", 10), 10))
+	var legacy_card_dust: int = maxi(0, _safe_int(base.get("card_dust", 0), 0))
+	base.spirit_dust = maxi(0, _safe_int(base.get("spirit_dust", 0), 0)) + legacy_card_dust
 	base.erase("card_dust")
-	base.sanctuary_last_pet_day = int(base.get("sanctuary_last_pet_day", -1))
-	base.sanctuary_last_harvest_day = int(base.get("sanctuary_last_harvest_day", -1))
-	base.music_volume = clampf(float(base.get("music_volume", 1.0)), 0.0, 1.0)
-	base.sfx_volume = clampf(float(base.get("sfx_volume", 1.0)), 0.0, 1.0)
-	base.text_scale = clampf(float(base.get("text_scale", 1.0)), 0.8, 1.3)
-	if not base.deck is Array or base.deck.size() < 12 or base.deck.size() > 50: base.deck = content.raw.startingDeck.duplicate()
-	if base.get("deck_presets") is Dictionary:
-		for p_key in base.deck_presets:
-			var p_deck = base.deck_presets[p_key]
-			if not p_deck is Array or p_deck.size() < 12 or p_deck.size() > 50:
-				base.deck_presets[p_key] = content.raw.startingDeck.duplicate()
+	base.sanctuary_last_pet_day = _safe_int(base.get("sanctuary_last_pet_day", -1), -1)
+	base.sanctuary_last_harvest_day = _safe_int(base.get("sanctuary_last_harvest_day", -1), -1)
+	base.music_volume = clampf(_safe_float(base.get("music_volume", 1.0), 1.0), 0.0, 1.0)
+	base.sfx_volume = clampf(_safe_float(base.get("sfx_volume", 1.0), 1.0), 0.0, 1.0)
+	base.text_scale = clampf(_safe_float(base.get("text_scale", 1.0), 1.0), 0.8, 1.3)
+	if not base.get("fused_cards") is Dictionary: base.fused_cards = {}
+	var clean_col: Dictionary = {}
+	var raw_col: Variant = base.get("collection", {})
+	if raw_col is Dictionary:
+		var col_dict: Dictionary = raw_col as Dictionary
+		for raw_k in col_dict.keys():
+			var cid: String = str(raw_k)
+			var cnt: int = maxi(0, _safe_int(col_dict[raw_k], 0))
+			if cnt <= 0:
+				continue
+			if not content.card(cid).is_empty() or base.fused_cards.has(cid):
+				clean_col[cid] = cnt
+	base.collection = clean_col
+	base.deck = _sanitize_deck_on_load(base.get("deck"), base.collection, base.fused_cards, content)
+	if not base.get("deck_presets") is Dictionary:
+		base.deck_presets = {"1": base.deck.duplicate(), "2": base.deck.duplicate(), "3": base.deck.duplicate()}
+	else:
+		for p_key in base.deck_presets.keys():
+			base.deck_presets[p_key] = _sanitize_deck_on_load(base.deck_presets[p_key], base.collection, base.fused_cards, content)
 	if not base.get("card_branches") is Dictionary: base.card_branches = {}
 	if not base.has("first_boss_capstone_awarded"): base.first_boss_capstone_awarded = false
 	if not base.get("seven_day_journey") is Dictionary: base.seven_day_journey = {"unlocked_day": 1, "claimed": [], "progress": {}}
 	var last_stage: int = content.encounters.size() - 1
-	base.health = clampi(int(base.health),1,60)
-	base.unlocked = clampi(int(base.unlocked),0,last_stage)
-	base.position = clampi(int(base.position),0,last_stage)
+	base.cultivation_realm = clampi(_safe_int(base.get("cultivation_realm", 0), 0), 0, 4)
+	var max_hp_cap: int = mini(100, 60 + int(base.cultivation_realm) * 10)
+	base.health = clampi(_safe_int(base.get("health", 60), 60), 1, max_hp_cap)
+	base.unlocked = clampi(_safe_int(base.get("unlocked", 0), 0), 0, last_stage)
+	base.position = clampi(_safe_int(base.get("position", 0), 0), 0, last_stage)
 	if not base.has("intro_seen"): base.intro_seen = false
 	if not base.has("samsara_count"): base.samsara_count = 0
 	if not base.has("spirit_jade"): base.spirit_jade = 10
@@ -257,7 +386,7 @@ static func load_profile(content: SpiritContent) -> Dictionary:
 	if not base.get("pagoda_soul_pacts") is Array: base.pagoda_soul_pacts = []
 	if not base.get("destiny_boons") is Array: base.destiny_boons = []
 	if not base.get("awakened_cards") is Array: base.awakened_cards = []
-	base["vitality_gourd_hp"] = maxi(0, int(base.get("vitality_gourd_hp", 0)))
+	base["vitality_gourd_hp"] = maxi(0, _safe_int(base.get("vitality_gourd_hp", 0), 0))
 	base.schema_version = SCHEMA_VERSION
 	return base
 
@@ -272,17 +401,19 @@ static func write(profile: Dictionary) -> void:
 	if tmp_file != null:
 		tmp_file.store_string(json_payload)
 		tmp_file.close()
-		# 2. Backup existing valid save
+		# 2. Backup existing valid save only if it parses & passes schema validation
 		if FileAccess.file_exists(PATH):
 			var cur_file := FileAccess.open(PATH, FileAccess.READ)
 			if cur_file != null:
 				var cur_text := cur_file.get_as_text()
 				cur_file.close()
 				if not cur_text.is_empty():
-					var bak_file := FileAccess.open(PATH + ".bak", FileAccess.WRITE)
-					if bak_file != null:
-						bak_file.store_string(cur_text)
-						bak_file.close()
+					var cur_parsed: Variant = JSON.parse_string(cur_text)
+					if _is_valid_raw_profile(cur_parsed):
+						var bak_file := FileAccess.open(PATH + ".bak", FileAccess.WRITE)
+						if bak_file != null:
+							bak_file.store_string(cur_text)
+							bak_file.close()
 		# 3. Commit tmp to target PATH
 		var dir := DirAccess.open("user://")
 		if dir != null:
@@ -321,14 +452,48 @@ static func record_pagoda_progress(profile: Dictionary, floor: int) -> void:
 	profile.pagoda_highest_floor = maxi(int(profile.get("pagoda_highest_floor", 1)), floor)
 	write(profile)
 
-static func purge_card_from_deck(profile: Dictionary, card_id: String) -> bool:
+static func purge_card_from_deck(profile: Dictionary, card_id: String, content: SpiritContent = null) -> bool:
 	if not profile.get("deck") is Array: return false
 	var deck: Array = profile.deck
-	if deck.size() <= 12: return false
+	if deck.size() < 25: return false
 	var idx := deck.find(card_id)
 	if idx == -1: return false
-	deck.remove_at(idx)
-	profile.purged_cards_count = int(profile.get("purged_cards_count", 0)) + 1
+	if deck.size() > 25:
+		deck.remove_at(idx)
+		if profile.get("collection") is Dictionary:
+			var cur_col: int = _safe_int(profile.collection.get(card_id, 0), 0)
+			if cur_col > 0:
+				profile.collection[card_id] = cur_col - 1
+		profile.purged_cards_count = _safe_int(profile.get("purged_cards_count", 0), 0) + 1
+		write(profile)
+		return true
+	# deck.size() == 25: require a distinct owned un-decked non-Curse card to atomically refill
+	if not (profile.get("collection") is Dictionary):
+		return false
+	var col: Dictionary = profile.collection
+	var fused: Dictionary = profile.get("fused_cards", {}) if profile.get("fused_cards") is Dictionary else {}
+	var c: SpiritContent = content if content != null else SpiritContent.new()
+	var col_keys: Array = col.keys()
+	col_keys.sort()
+	var replacement_id: String = ""
+	for raw_k in col_keys:
+		var cid: String = str(raw_k)
+		if cid == card_id:
+			continue
+		var owned_n: int = maxi(0, _safe_int(col.get(cid, 0), 0))
+		if owned_n <= deck.count(cid):
+			continue
+		if not _is_valid_deck_card(cid, fused, c):
+			continue
+		replacement_id = cid
+		break
+	if replacement_id.is_empty():
+		return false
+	var cur_owned: int = _safe_int(col.get(card_id, 0), 0)
+	if cur_owned > 0:
+		col[card_id] = cur_owned - 1
+	deck[idx] = replacement_id
+	profile.purged_cards_count = _safe_int(profile.get("purged_cards_count", 0), 0) + 1
 	write(profile)
 	return true
 
@@ -382,37 +547,181 @@ static func reset() -> void:
 	if FileAccess.file_exists(PATH + ".tmp"): DirAccess.remove_absolute(PATH + ".tmp")
 	if FileAccess.file_exists(PATH + ".bak"): DirAccess.remove_absolute(PATH + ".bak")
 
+static func _merge_max_int_map(dst_raw: Variant, src_raw: Variant) -> Dictionary:
+	var out: Dictionary = {}
+	if dst_raw is Dictionary:
+		var dst: Dictionary = dst_raw as Dictionary
+		for k in dst:
+			out[k] = maxi(0, _safe_int(dst[k], 0))
+	if src_raw is Dictionary:
+		var src: Dictionary = src_raw as Dictionary
+		for k in src:
+			var sv: int = maxi(0, _safe_int(src[k], 0))
+			out[k] = maxi(int(out.get(k, 0)), sv)
+	return out
+
+static func _merge_array_union(dst_raw: Variant, src_raw: Variant) -> Array:
+	var out: Array = []
+	if dst_raw is Array:
+		for item in (dst_raw as Array):
+			if not out.has(item):
+				out.append(item)
+	if src_raw is Array:
+		for item in (src_raw as Array):
+			if not out.has(item):
+				out.append(item)
+	return out
+
+static func _merge_dict_add_missing(dst_raw: Variant, src_raw: Variant) -> Dictionary:
+	var out: Dictionary = (dst_raw as Dictionary).duplicate(true) if dst_raw is Dictionary else {}
+	if src_raw is Dictionary:
+		var src: Dictionary = src_raw as Dictionary
+		for k in src:
+			if not out.has(k):
+				var v: Variant = src[k]
+				out[k] = v.duplicate(true) if (v is Dictionary or v is Array) else v
+	return out
+
 static func merge_profiles(local_p: Dictionary, cloud_p: Dictionary) -> Dictionary:
-	var merged := local_p.duplicate(true)
-	merged.unlocked = maxi(int(local_p.get("unlocked", 0)), int(cloud_p.get("unlocked", 0)))
-	merged.position = maxi(int(local_p.get("position", 0)), int(cloud_p.get("position", 0)))
-	merged.highest_ascension = maxi(int(local_p.get("highest_ascension", 0)), int(cloud_p.get("highest_ascension", 0)))
-	merged.ascension_level = mini(int(merged.highest_ascension), maxi(int(local_p.get("ascension_level", 0)), int(cloud_p.get("ascension_level", 0))))
-	merged.gold = maxi(int(local_p.get("gold", 0)), int(cloud_p.get("gold", 0)))
-	merged.spirit_jade = maxi(int(local_p.get("spirit_jade", 0)), int(cloud_p.get("spirit_jade", 0)))
-	var local_dust: int = maxi(0, int(local_p.get("spirit_dust", 0))) + maxi(0, int(local_p.get("card_dust", 0)))
-	var cloud_dust: int = maxi(0, int(cloud_p.get("spirit_dust", 0))) + maxi(0, int(cloud_p.get("card_dust", 0)))
-	merged.spirit_dust = maxi(local_dust, cloud_dust)
+	var local_ts: int = _safe_int(local_p.get("updated_at", 0), 0)
+	var cloud_ts: int = _safe_int(cloud_p.get("updated_at", 0), 0)
+	var cloud_newer: bool = cloud_ts > local_ts
+	var base: Dictionary = cloud_p.duplicate(true) if cloud_newer else local_p.duplicate(true)
+	var other: Dictionary = local_p if cloud_newer else cloud_p
+	var merged: Dictionary = base
+
+	# Mutable currencies strictly follow the authoritative newer snapshot (no maxi duplication)
+	merged["gold"] = maxi(0, _safe_int(base.get("gold", 0), 0))
+	merged["spirit_jade"] = maxi(0, _safe_int(base.get("spirit_jade", 0), 0))
+	var base_dust: int = maxi(0, _safe_int(base.get("spirit_dust", 0), 0)) + maxi(0, _safe_int(base.get("card_dust", 0), 0))
+	merged["spirit_dust"] = base_dust
 	merged.erase("card_dust")
-	merged.sanctuary_last_pet_day = maxi(int(local_p.get("sanctuary_last_pet_day", -1)), int(cloud_p.get("sanctuary_last_pet_day", -1)))
-	merged.sanctuary_last_harvest_day = maxi(int(local_p.get("sanctuary_last_harvest_day", -1)), int(cloud_p.get("sanctuary_last_harvest_day", -1)))
-	merged.abyss_floor = maxi(int(local_p.get("abyss_floor", 1)), int(cloud_p.get("abyss_floor", 1)))
-	merged.abyss_record = maxi(int(local_p.get("abyss_record", 0)), int(cloud_p.get("abyss_record", 0)))
-	merged.boss_rush_record = maxi(int(local_p.get("boss_rush_record", 0)), int(cloud_p.get("boss_rush_record", 0)))
-	merged["vitality_gourd_hp"] = maxi(maxi(0, int(local_p.get("vitality_gourd_hp", 0))), maxi(0, int(cloud_p.get("vitality_gourd_hp", 0))))
-	var local_disc_raw: Variant = local_p.get("compendium_discovered", {})
-	var c_disc: Dictionary = (local_disc_raw as Dictionary).duplicate(true) if local_disc_raw is Dictionary else {}
-	var cloud_disc_raw: Variant = cloud_p.get("compendium_discovered", {})
-	var cloud_disc: Dictionary = cloud_disc_raw as Dictionary if cloud_disc_raw is Dictionary else {}
-	for k in cloud_disc:
-		if not c_disc.has(k) or not (c_disc[k] is Array):
-			c_disc[k] = []
-		if cloud_disc[k] is Array:
-			for item in cloud_disc[k]:
-				if not c_disc[k].has(item):
-					c_disc[k].append(item)
-	merged.compendium_discovered = c_disc
-	merged.updated_at = maxi(int(local_p.get("updated_at", 0)), int(cloud_p.get("updated_at", 0)))
+
+	# High-water progression scalars
+	merged["unlocked"] = maxi(_safe_int(base.get("unlocked", 0), 0), _safe_int(other.get("unlocked", 0), 0))
+	merged["position"] = maxi(_safe_int(base.get("position", 0), 0), _safe_int(other.get("position", 0), 0))
+	merged["highest_ascension"] = maxi(_safe_int(base.get("highest_ascension", 0), 0), _safe_int(other.get("highest_ascension", 0), 0))
+	merged["ascension_level"] = mini(int(merged["highest_ascension"]), maxi(_safe_int(base.get("ascension_level", 0), 0), _safe_int(other.get("ascension_level", 0), 0)))
+	merged["sanctuary_last_pet_day"] = maxi(_safe_int(base.get("sanctuary_last_pet_day", -1), -1), _safe_int(other.get("sanctuary_last_pet_day", -1), -1))
+	merged["sanctuary_last_harvest_day"] = maxi(_safe_int(base.get("sanctuary_last_harvest_day", -1), -1), _safe_int(other.get("sanctuary_last_harvest_day", -1), -1))
+	merged["abyss_floor"] = maxi(_safe_int(base.get("abyss_floor", 1), 1), _safe_int(other.get("abyss_floor", 1), 1))
+	merged["abyss_record"] = maxi(_safe_int(base.get("abyss_record", 0), 0), _safe_int(other.get("abyss_record", 0), 0))
+	merged["boss_rush_floor"] = maxi(_safe_int(base.get("boss_rush_floor", 1), 1), _safe_int(other.get("boss_rush_floor", 1), 1))
+	merged["boss_rush_record"] = maxi(_safe_int(base.get("boss_rush_record", 0), 0), _safe_int(other.get("boss_rush_record", 0), 0))
+	merged["pagoda_highest_floor"] = maxi(_safe_int(base.get("pagoda_highest_floor", 1), 1), _safe_int(other.get("pagoda_highest_floor", 1), 1))
+	merged["vitality_gourd_hp"] = maxi(maxi(0, _safe_int(base.get("vitality_gourd_hp", 0), 0)), maxi(0, _safe_int(other.get("vitality_gourd_hp", 0), 0)))
+	merged["cultivation_realm"] = maxi(_safe_int(base.get("cultivation_realm", 0), 0), _safe_int(other.get("cultivation_realm", 0), 0))
+	merged["samsara_count"] = maxi(_safe_int(base.get("samsara_count", 0), 0), _safe_int(other.get("samsara_count", 0), 0))
+	merged["familiar_stage"] = maxi(_safe_int(base.get("familiar_stage", 0), 0), _safe_int(other.get("familiar_stage", 0), 0))
+	merged["familiar_affinity"] = maxi(_safe_int(base.get("familiar_affinity", 0), 0), _safe_int(other.get("familiar_affinity", 0), 0))
+	merged["max_win_streak"] = maxi(_safe_int(base.get("max_win_streak", 0), 0), _safe_int(other.get("max_win_streak", 0), 0))
+	merged["updated_at"] = maxi(local_ts, cloud_ts)
+
+	# Monotonic integer maps (maxi per key)
+	for int_map_key in ["collection", "upgrades", "rune_inventory", "equipment_tiers", "card_mastery", "bestiary_kills", "astral_roots", "spiritual_roots", "meridians", "lifetime_stats"]:
+		if base.has(int_map_key) or other.has(int_map_key):
+			merged[int_map_key] = _merge_max_int_map(base.get(int_map_key), other.get(int_map_key))
+
+	# Hero masteries (per hero xp = maxi)
+	if base.has("hero_masteries") or other.has("hero_masteries"):
+		var hm: Dictionary = (base.get("hero_masteries") as Dictionary).duplicate(true) if base.get("hero_masteries") is Dictionary else {}
+		if other.get("hero_masteries") is Dictionary:
+			var other_hm: Dictionary = other["hero_masteries"] as Dictionary
+			for hero_id in other_hm:
+				var other_entry: Variant = other_hm[hero_id]
+				if not (other_entry is Dictionary):
+					continue
+				if not hm.has(hero_id) or not (hm[hero_id] is Dictionary):
+					hm[hero_id] = (other_entry as Dictionary).duplicate(true)
+				else:
+					var base_entry: Dictionary = hm[hero_id] as Dictionary
+					base_entry["xp"] = maxi(_safe_int(base_entry.get("xp", 0), 0), _safe_int((other_entry as Dictionary).get("xp", 0), 0))
+					hm[hero_id] = base_entry
+		merged["hero_masteries"] = hm
+
+	# Deduplicated set/array unions
+	for arr_key in [
+		"relics", "equipment_owned", "foil_cards", "awakened_cards",
+		"claimed_stage_events", "compendium_milestones_claimed", "lethal_puzzles_cleared",
+		"feature_unlocks_seen", "pagoda_soul_pacts", "destiny_boons", "abyss_boons",
+		"return_days_reported"
+	]:
+		if base.has(arr_key) or other.has(arr_key):
+			merged[arr_key] = _merge_array_union(base.get(arr_key), other.get(arr_key))
+
+	# Compendium discovered (per-category array union)
+	var base_disc_raw: Variant = base.get("compendium_discovered", {})
+	var c_disc: Dictionary = (base_disc_raw as Dictionary).duplicate(true) if base_disc_raw is Dictionary else {}
+	var other_disc_raw: Variant = other.get("compendium_discovered", {})
+	var other_disc: Dictionary = other_disc_raw as Dictionary if other_disc_raw is Dictionary else {}
+	for k in other_disc:
+		c_disc[k] = _merge_array_union(c_disc.get(k, []), other_disc[k])
+	merged["compendium_discovered"] = c_disc
+
+	# Dict unions (add missing keys from other)
+	for dict_key in [
+		"achievements_unlocked", "achievements_claimed", "tutorials_seen",
+		"equipment_inscriptions", "card_inscriptions", "card_affixes", "fused_cards"
+	]:
+		if base.has(dict_key) or other.has(dict_key):
+			merged[dict_key] = _merge_dict_add_missing(base.get(dict_key), other.get(dict_key))
+
+	# Nested progression dicts
+	if base.has("novice_journey") or other.has("novice_journey"):
+		var nj: Dictionary = (base.get("novice_journey") as Dictionary).duplicate(true) if base.get("novice_journey") is Dictionary else {"claimed": []}
+		var other_nj: Dictionary = other.get("novice_journey") as Dictionary if other.get("novice_journey") is Dictionary else {}
+		nj["claimed"] = _merge_array_union(nj.get("claimed", []), other_nj.get("claimed", []))
+		merged["novice_journey"] = nj
+
+	if base.has("seven_day_journey") or other.has("seven_day_journey"):
+		var sdj: Dictionary = (base.get("seven_day_journey") as Dictionary).duplicate(true) if base.get("seven_day_journey") is Dictionary else {"unlocked_day": 1, "claimed": [], "progress": {}}
+		var other_sdj: Dictionary = other.get("seven_day_journey") as Dictionary if other.get("seven_day_journey") is Dictionary else {}
+		sdj["unlocked_day"] = maxi(_safe_int(sdj.get("unlocked_day", 1), 1), _safe_int(other_sdj.get("unlocked_day", 1), 1))
+		sdj["claimed"] = _merge_array_union(sdj.get("claimed", []), other_sdj.get("claimed", []))
+		merged["seven_day_journey"] = sdj
+
+	if base.has("season_pass") or other.has("season_pass"):
+		var sp: Dictionary = (base.get("season_pass") as Dictionary).duplicate(true) if base.get("season_pass") is Dictionary else {"season_id": 1, "season_name": "灵火初醒", "xp": 0, "claimed_free": [], "claimed_premium": [], "is_premium": false}
+		var other_sp: Dictionary = other.get("season_pass") as Dictionary if other.get("season_pass") is Dictionary else {}
+		sp["xp"] = maxi(_safe_int(sp.get("xp", 0), 0), _safe_int(other_sp.get("xp", 0), 0))
+		sp["claimed_free"] = _merge_array_union(sp.get("claimed_free", []), other_sp.get("claimed_free", []))
+		sp["claimed_premium"] = _merge_array_union(sp.get("claimed_premium", []), other_sp.get("claimed_premium", []))
+		sp["is_premium"] = bool(sp.get("is_premium", false)) or bool(other_sp.get("is_premium", false))
+		merged["season_pass"] = sp
+
+	if base.has("curse_run") or other.has("curse_run"):
+		var cr: Dictionary = (base.get("curse_run") as Dictionary).duplicate(true) if base.get("curse_run") is Dictionary else {"selected": "", "floors": {}, "records": {}, "cleared": []}
+		var other_cr: Dictionary = other.get("curse_run") as Dictionary if other.get("curse_run") is Dictionary else {}
+		cr["cleared"] = _merge_array_union(cr.get("cleared", []), other_cr.get("cleared", []))
+		cr["records"] = _merge_max_int_map(cr.get("records", {}), other_cr.get("records", {}))
+		merged["curse_run"] = cr
+
+	if base.has("world_event_record") or other.has("world_event_record"):
+		var wer: Dictionary = (base.get("world_event_record") as Dictionary).duplicate(true) if base.get("world_event_record") is Dictionary else {"period": -1, "claimed": false, "badges": []}
+		var other_wer: Dictionary = other.get("world_event_record") as Dictionary if other.get("world_event_record") is Dictionary else {}
+		wer["badges"] = _merge_array_union(wer.get("badges", []), other_wer.get("badges", []))
+		merged["world_event_record"] = wer
+
+	if base.has("daily_trial_record") or other.has("daily_trial_record"):
+		var dtr: Dictionary = (base.get("daily_trial_record") as Dictionary).duplicate(true) if base.get("daily_trial_record") is Dictionary else {"day": -1, "stage": 0, "badges": 0, "best_stage": 0, "streak": 0, "streak_claimed": [], "history": []}
+		var other_dtr: Dictionary = other.get("daily_trial_record") as Dictionary if other.get("daily_trial_record") is Dictionary else {}
+		dtr["best_stage"] = maxi(_safe_int(dtr.get("best_stage", 0), 0), _safe_int(other_dtr.get("best_stage", 0), 0))
+		dtr["streak_claimed"] = _merge_array_union(dtr.get("streak_claimed", []), other_dtr.get("streak_claimed", []))
+		merged["daily_trial_record"] = dtr
+
+	# Preserve linked account metadata when merging a cloud save with a local save
+	if not is_cloud_linked(merged) and is_cloud_linked(other):
+		merged["account"] = (other["account"] as Dictionary).duplicate(true)
+	elif is_cloud_linked(merged) and is_cloud_linked(other):
+		var m_acc: Dictionary = merged["account"] as Dictionary
+		var o_acc: Dictionary = other["account"] as Dictionary
+		m_acc["cloud_synced_at"] = maxi(_safe_int(m_acc.get("cloud_synced_at", 0), 0), _safe_int(o_acc.get("cloud_synced_at", 0), 0))
+		if str(m_acc.get("name", "")).is_empty() and not str(o_acc.get("name", "")).is_empty():
+			m_acc["name"] = o_acc["name"]
+		if str(m_acc.get("email", "")).is_empty() and not str(o_acc.get("email", "")).is_empty():
+			m_acc["email"] = o_acc["email"]
+		merged["account"] = m_acc
+
 	return merged
 
 static func get_mastery_tier_for_count(count: int) -> int:
@@ -439,17 +748,34 @@ static func get_card_mastery_tier(profile: Dictionary, card_id: String) -> int:
 static func is_card_awakened(profile: Dictionary, card_id: String) -> bool:
 	return get_card_mastery_tier(profile, card_id) >= 3
 
-static func harvest_herbs(profile: Dictionary) -> Dictionary:
+static func herb_harvest_remaining_seconds(profile: Dictionary, now_ts: int = -1) -> int:
+	var garden_raw: Variant = profile.get("herb_garden", {})
+	if not (garden_raw is Dictionary):
+		return 0
+	var last_ts: int = _safe_int((garden_raw as Dictionary).get("last_harvest_time", 0), 0)
+	if last_ts <= 0:
+		return 0
+	var cur_now: int = now_ts if now_ts >= 0 else int(Time.get_unix_time_from_system())
+	var elapsed: int = cur_now - last_ts
+	if elapsed < 0:
+		return HERB_HARVEST_COOLDOWN_SECONDS
+	return maxi(0, HERB_HARVEST_COOLDOWN_SECONDS - elapsed)
+
+static func harvest_herbs(profile: Dictionary, now_ts: int = -1) -> Dictionary:
 	if not profile.get("herb_garden") is Dictionary:
 		profile.herb_garden = {"purple_lingzhi": 0, "sun_grass": 0, "frost_flower": 0, "last_harvest_time": 0}
+	var cur_now: int = now_ts if now_ts >= 0 else int(Time.get_unix_time_from_system())
+	var rem: int = herb_harvest_remaining_seconds(profile, cur_now)
+	if rem > 0:
+		return {}
 	var gained := {
 		"purple_lingzhi": 2,
 		"sun_grass": 2,
 		"frost_flower": 2
 	}
 	for herb in gained:
-		profile.herb_garden[herb] = int(profile.herb_garden.get(herb, 0)) + gained[herb]
-	profile.herb_garden.last_harvest_time = int(Time.get_unix_time_from_system())
+		profile.herb_garden[herb] = _safe_int(profile.herb_garden.get(herb, 0), 0) + int(gained[herb])
+	profile.herb_garden.last_harvest_time = cur_now
 	write(profile)
 	return gained
 

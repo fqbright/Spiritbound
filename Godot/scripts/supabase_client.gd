@@ -9,13 +9,22 @@ class_name SupabaseClient
 const SUPABASE_URL: String = "https://jjfchkdbxwrjvxxiypen.supabase.co"
 const SUPABASE_ANON_KEY: String = "sb_publishable_ntvm_D4g8ayE3G5TpY6JFw_IF-2ht2I"
 const SESSION_PATH: String = "user://spiritbound_session.json"
+const PKCE_VERIFIER_PATH: String = "user://oauth_pkce_verifier.dat"
 const TABLE_PLAYER_SAVES: String = "player_saves"
 const TABLE_LEADERBOARDS: String = "leaderboards"
 const TABLE_CLIENT_EVENTS: String = "client_events"
 
 static var _current_session: Dictionary = {}
 static var _session_loaded: bool = false
+static var _pkce_verifier: String = ""
 static var force_offline_for_test: bool = false
+static var _delete_auth_user_override: Callable = Callable()
+
+static func set_delete_auth_user_override(cb: Callable) -> void:
+	_delete_auth_user_override = cb
+
+static func clear_delete_auth_user_override() -> void:
+	_delete_auth_user_override = Callable()
 
 # ------------------------------------------------------------------------------
 # Session Storage & Token Management
@@ -49,6 +58,7 @@ static func clear_session() -> void:
 	_session_loaded = true
 	if FileAccess.file_exists(SESSION_PATH):
 		DirAccess.remove_absolute(SESSION_PATH)
+	clear_pkce_verifier()
 
 static func is_authenticated() -> bool:
 	var sess := load_session()
@@ -230,8 +240,48 @@ static func sign_in_with_id_token(provider: String, id_token: String, nonce: Str
 		err_str = _format_provider_disabled_error(provider, lang_code)
 	return {"ok": false, "session": {}, "error": err_str}
 
+static func _base64url_encode(raw: PackedByteArray) -> String:
+	return Marshalls.raw_to_base64(raw).replace("+", "-").replace("/", "_").replace("=", "")
+
+static func compute_pkce_challenge(verifier: String) -> String:
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_SHA256)
+	ctx.update(verifier.to_utf8_buffer())
+	var digest: PackedByteArray = ctx.finish()
+	return _base64url_encode(digest)
+
+static func _generate_and_store_pkce_verifier() -> String:
+	var crypto := Crypto.new()
+	var raw_bytes: PackedByteArray = crypto.generate_random_bytes(32)
+	var verifier: String = _base64url_encode(raw_bytes)
+	_pkce_verifier = verifier
+	var f := FileAccess.open(PKCE_VERIFIER_PATH, FileAccess.WRITE)
+	if f != null:
+		f.store_string(verifier)
+		f.close()
+	return verifier
+
+static func get_pending_pkce_verifier() -> String:
+	if not _pkce_verifier.is_empty():
+		return _pkce_verifier
+	if FileAccess.file_exists(PKCE_VERIFIER_PATH):
+		var f := FileAccess.open(PKCE_VERIFIER_PATH, FileAccess.READ)
+		if f != null:
+			var txt: String = f.get_as_text().strip_edges()
+			f.close()
+			_pkce_verifier = txt
+			return _pkce_verifier
+	return ""
+
+static func clear_pkce_verifier() -> void:
+	_pkce_verifier = ""
+	if FileAccess.file_exists(PKCE_VERIFIER_PATH):
+		DirAccess.remove_absolute(PKCE_VERIFIER_PATH)
+
 static func get_oauth_authorize_url(provider: String, redirect_to: String = "spiritbound://auth-callback") -> String:
-	return SUPABASE_URL + "/auth/v1/authorize?provider=" + provider + "&redirect_to=" + redirect_to.uri_encode()
+	var verifier: String = _generate_and_store_pkce_verifier()
+	var challenge: String = compute_pkce_challenge(verifier)
+	return SUPABASE_URL + "/auth/v1/authorize?provider=" + provider + "&redirect_to=" + redirect_to.uri_encode() + "&code_challenge=" + challenge + "&code_challenge_method=s256"
 
 static func fetch_user(token: String, node: Node = null) -> Dictionary:
 	var url := SUPABASE_URL + "/auth/v1/user"
@@ -242,10 +292,15 @@ static func fetch_user(token: String, node: Node = null) -> Dictionary:
 	return {"ok": false, "user": {}, "error": str(res.get("error", "Failed to fetch user"))}
 
 static func exchange_code_for_session(auth_code: String, provider: String = "google", node: Node = null) -> Dictionary:
+	var verifier: String = get_pending_pkce_verifier()
+	if verifier.is_empty():
+		return {"ok": false, "session": {}, "error": "Missing PKCE code_verifier"}
 	var url := SUPABASE_URL + "/auth/v1/token?grant_type=pkce"
 	var body_dict: Dictionary = {
-		"auth_code": auth_code
+		"auth_code": auth_code,
+		"code_verifier": verifier
 	}
+	clear_pkce_verifier()
 	var res = await _http_request(url, HTTPClient.METHOD_POST, PackedStringArray(), JSON.stringify(body_dict), node)
 	if res.get("ok", false) and res.get("data") is Dictionary:
 		var data: Dictionary = res.get("data")
@@ -577,10 +632,14 @@ static func verify_purchase(product_id: String, receipt: String, transaction_id:
 static func delete_auth_user(node: Node = null) -> Dictionary:
 	# Calls the delete-account Edge Function (supabase/functions/delete-account/), the only place
 	# that ever touches the service-role key - it stays server-side and never ships in the client.
-	# Deliberately best-effort: the caller's account-deletion flow still completes locally when
-	# this isn't deployed yet or the network is down, which is what Apple 5.1.1(v) requires of the
-	# shipped client. Sends only the caller's own bearer token; the function derives the user id
-	# from that token, never from this request body.
+	# Fail-closed per Apple Guideline 5.1.1(v): callers must not treat a failed server deletion as
+	# a completed account deletion. Sends only the caller's own bearer token; the function derives
+	# the user id from that token, never from this request body.
+	if _delete_auth_user_override.is_valid():
+		var override_res: Variant = await _delete_auth_user_override.call(node)
+		if override_res is Dictionary:
+			return override_res as Dictionary
+		return {"ok": false, "error": "Invalid delete_auth_user override result"}
 	var token := get_access_token()
 	if token.is_empty():
 		return {"ok": false, "error": "Not authenticated"}

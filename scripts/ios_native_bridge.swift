@@ -85,7 +85,7 @@ private func findActiveKeyWindow() -> UIWindow? {
         DispatchQueue.main.async {
             self.isSigningIn = false
             self.activeController = nil
-            AppURLInterceptor.saveResultToAll(dict, filename: "auth_apple_result.json")
+            AppURLInterceptor.saveAuthResult(dict, filename: "auth_apple_result.json")
         }
     }
 
@@ -109,7 +109,7 @@ private func findActiveKeyWindow() -> UIWindow? {
         DispatchQueue.main.async {
             self.isSigningIn = false
             self.activeController = nil
-            AppURLInterceptor.saveResultToAll(dict, filename: "auth_apple_result.json")
+            AppURLInterceptor.saveAuthResult(dict, filename: "auth_apple_result.json")
         }
     }
 }
@@ -117,6 +117,7 @@ private func findActiveKeyWindow() -> UIWindow? {
 @objc public class AppURLInterceptor: NSObject {
     private typealias OpenURLIMP = @convention(c) (AnyObject, Selector, UIApplication, URL, [UIApplication.OpenURLOptionsKey: Any]) -> Bool
     private typealias SceneOpenURLIMP = @convention(c) (AnyObject, Selector, UIScene, Set<UIOpenURLContext>) -> Void
+    private typealias SceneWillConnectIMP = @convention(c) (AnyObject, Selector, UIScene, UISceneSession, UIScene.ConnectionOptions) -> Void
 
     private static var swizzledOpenURLClasses: Set<ObjectIdentifier> = []
     private static var originalOpenURLIMPs: [ObjectIdentifier: IMP] = [:]
@@ -126,7 +127,17 @@ private func findActiveKeyWindow() -> UIWindow? {
     private static var originalSceneOpenURLIMPs: [ObjectIdentifier: IMP] = [:]
     private static var installedSceneOpenURLIMPs: Set<IMP> = []
 
+    private static var swizzledSceneWillConnectClasses: Set<ObjectIdentifier> = []
+    private static var originalSceneWillConnectIMPs: [ObjectIdentifier: IMP] = [:]
+    private static var installedSceneWillConnectIMPs: Set<IMP> = []
+
     private static var hasRegisteredSceneObserver: Bool = false
+
+    private static let authResultFilenames = ["auth_apple_result.json", "oauth_callback_result.json"]
+    static let authMarkerFilename = "auth_user_dir_marker.json"
+    static let authCleanupFilename = "auth_cleanup_trigger.json"
+    private static let dirLock = NSLock()
+    private static var activeUserDir: URL?
 
     public static func getSearchDirectories() -> [URL] {
         var dirs: [URL] = []
@@ -141,28 +152,82 @@ private func findActiveKeyWindow() -> UIWindow? {
         return dirs
     }
 
-    public static func saveResultToAll(_ dict: [String: Any], filename: String) {
-        guard let data = try? JSONSerialization.data(withJSONObject: dict, options: [.prettyPrinted]) else { return }
+    public static func recordUserDirectory(_ dir: URL) {
+        dirLock.lock()
+        activeUserDir = dir
+        dirLock.unlock()
+    }
+
+    public static func resolveUserDirectory() -> URL? {
+        dirLock.lock()
+        let cached = activeUserDir
+        dirLock.unlock()
+        if let cached = cached {
+            return cached
+        }
+        let fm = FileManager.default
         for dir in getSearchDirectories() {
-            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-            let fileURL = dir.appendingPathComponent(filename)
-            try? data.write(to: fileURL)
+            if fm.fileExists(atPath: dir.appendingPathComponent(authMarkerFilename).path)
+                || fm.fileExists(atPath: dir.appendingPathComponent("auth_apple_trigger.json").path) {
+                recordUserDirectory(dir)
+                return dir
+            }
+        }
+        return fm.urls(for: .documentDirectory, in: .userDomainMask).first
+    }
+
+    private static func excludeFromBackup(_ url: URL) {
+        var mutableURL = url
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? mutableURL.setResourceValues(values)
+    }
+
+    public static func removeStaleAuthFiles(excluding keepURL: URL? = nil, filenames: [String]? = nil) {
+        let fm = FileManager.default
+        let targets = filenames ?? authResultFilenames
+        let keepPath = keepURL?.standardizedFileURL.path
+        for dir in getSearchDirectories() {
+            for name in targets {
+                let candidate = dir.appendingPathComponent(name).standardizedFileURL
+                if let keepPath = keepPath, candidate.path == keepPath {
+                    continue
+                }
+                if fm.fileExists(atPath: candidate.path) {
+                    try? fm.removeItem(at: candidate)
+                }
+            }
         }
     }
 
+    public static func saveAuthResult(_ dict: [String: Any], filename: String) {
+        guard let data = try? JSONSerialization.data(withJSONObject: dict, options: [.prettyPrinted]) else { return }
+        guard let targetDir = resolveUserDirectory() else { return }
+        try? FileManager.default.createDirectory(at: targetDir, withIntermediateDirectories: true)
+        let targetURL = targetDir.appendingPathComponent(filename)
+        removeStaleAuthFiles(excluding: targetURL, filenames: [filename])
+        try? data.write(to: targetURL, options: [.atomic, .completeFileProtection])
+        excludeFromBackup(targetURL)
+    }
+
     @objc public static func setup(launchOptions: [AnyHashable: Any]? = nil) {
+        removeStaleAuthFiles()
         if let gdtDelegate = NSClassFromString("GDTApplicationDelegate") {
             swizzleOpenURL(on: gdtDelegate)
             swizzleSceneOpenURL(on: gdtDelegate)
+            swizzleSceneWillConnect(on: gdtDelegate)
         }
         if let appDelegate = UIApplication.shared.delegate {
             let delegateClass: AnyClass = type(of: appDelegate)
             swizzleOpenURL(on: delegateClass)
             swizzleSceneOpenURL(on: delegateClass)
+            swizzleSceneWillConnect(on: delegateClass)
         }
         for scene in UIApplication.shared.connectedScenes {
             if let delegate = scene.delegate {
-                swizzleSceneOpenURL(on: type(of: delegate))
+                let sceneDelegateClass: AnyClass = type(of: delegate)
+                swizzleSceneOpenURL(on: sceneDelegateClass)
+                swizzleSceneWillConnect(on: sceneDelegateClass)
             }
         }
         if !hasRegisteredSceneObserver {
@@ -173,7 +238,9 @@ private func findActiveKeyWindow() -> UIWindow? {
                 queue: .main
             ) { notif in
                 guard let scene = notif.object as? UIScene, let delegate = scene.delegate else { return }
-                swizzleSceneOpenURL(on: type(of: delegate))
+                let sceneDelegateClass: AnyClass = type(of: delegate)
+                swizzleSceneOpenURL(on: sceneDelegateClass)
+                swizzleSceneWillConnect(on: sceneDelegateClass)
             }
         }
         if let launchURL = launchOptions?[UIApplication.LaunchOptionsKey.url] as? URL {
@@ -271,11 +338,57 @@ private func findActiveKeyWindow() -> UIWindow? {
         class_replaceMethod(cls, sel, newIMP, typeEncoding)
     }
 
+    private static func swizzleSceneWillConnect(on cls: AnyClass) {
+        let classID = ObjectIdentifier(cls)
+        guard !swizzledSceneWillConnectClasses.contains(classID) else { return }
+        swizzledSceneWillConnectClasses.insert(classID)
+
+        let sel = #selector(UIWindowSceneDelegate.scene(_:willConnectTo:options:))
+        let existingMethod = class_getInstanceMethod(cls, sel)
+        if let method = existingMethod {
+            let origIMP = method_getImplementation(method)
+            if installedSceneWillConnectIMPs.contains(origIMP) {
+                return
+            }
+            originalSceneWillConnectIMPs[classID] = origIMP
+        }
+
+        let typeEncoding: UnsafePointer<CChar>?
+        if let method = existingMethod {
+            typeEncoding = method_getTypeEncoding(method)
+        } else if let stub = class_getInstanceMethod(AppURLInterceptor.self, #selector(_sceneWillConnectTypeEncodingStub(_:willConnectTo:options:))) {
+            typeEncoding = method_getTypeEncoding(stub)
+        } else {
+            typeEncoding = nil
+        }
+
+        let block: @convention(block) (AnyObject, UIScene, UISceneSession, UIScene.ConnectionOptions) -> Void = { target, scene, session, connectionOptions in
+            for ctx in connectionOptions.urlContexts {
+                AppURLInterceptor.handleIncomingURL(ctx.url)
+            }
+            var cursor: AnyClass? = type(of: target)
+            while let current = cursor {
+                if let origIMP = AppURLInterceptor.originalSceneWillConnectIMPs[ObjectIdentifier(current)] {
+                    let fn = unsafeBitCast(origIMP, to: SceneWillConnectIMP.self)
+                    fn(target, sel, scene, session, connectionOptions)
+                    return
+                }
+                cursor = class_getSuperclass(current)
+            }
+        }
+        let newIMP = imp_implementationWithBlock(block)
+        installedSceneWillConnectIMPs.insert(newIMP)
+        class_replaceMethod(cls, sel, newIMP, typeEncoding)
+    }
+
     @objc private func _openURLTypeEncodingStub(_ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any]) -> Bool {
         return false
     }
 
     @objc private func _sceneOpenURLTypeEncodingStub(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>) {
+    }
+
+    @objc private func _sceneWillConnectTypeEncodingStub(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
     }
 
     @discardableResult
@@ -284,7 +397,7 @@ private func findActiveKeyWindow() -> UIWindow? {
             return false
         }
         let dict: [String: Any] = ["url": url.absoluteString]
-        saveResultToAll(dict, filename: "oauth_callback_result.json")
+        saveAuthResult(dict, filename: "oauth_callback_result.json")
         return true
     }
 }
@@ -363,8 +476,19 @@ public final class TriggerWatcher {
     private func pollOnce() {
         let fm = FileManager.default
         for dir in searchDirectories {
+            let marker = dir.appendingPathComponent(AppURLInterceptor.authMarkerFilename)
+            if fm.fileExists(atPath: marker.path) {
+                AppURLInterceptor.recordUserDirectory(dir)
+                try? fm.removeItem(at: marker)
+            }
+            let cleanup = dir.appendingPathComponent(AppURLInterceptor.authCleanupFilename)
+            if fm.fileExists(atPath: cleanup.path) {
+                try? fm.removeItem(at: cleanup)
+                AppURLInterceptor.removeStaleAuthFiles()
+            }
             let trigger = dir.appendingPathComponent("auth_apple_trigger.json")
             if fm.fileExists(atPath: trigger.path) {
+                AppURLInterceptor.recordUserDirectory(dir)
                 try? fm.removeItem(at: trigger)
                 DispatchQueue.main.async {
                     if #available(iOS 13.0, *) {

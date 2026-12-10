@@ -1670,8 +1670,24 @@ func _herb_garden_and_cauldron_section() -> Control:
 	herb_row.add_child(g._label("%s: %d" % [g.t("ui.herb_frost_flower"), f_flower], 10, Color("67e8f9")))
 	vbox.add_child(herb_row)
 
+	var fmt_cd := func(secs: int) -> String:
+		var s: int = maxi(0, secs)
+		var mins: int = s / 60
+		var rem_s: int = s % 60
+		return "%02d:%02d" % [mins, rem_s]
+
+	var harvest_cd: int = SpiritSave.herb_harvest_remaining_seconds(g.profile)
 	var on_harvest := func():
+		var rem_now: int = SpiritSave.herb_harvest_remaining_seconds(g.profile)
+		if rem_now > 0:
+			g._toast(g.tf("ui.herb_harvest_cooldown_toast_fmt", fmt_cd.call(rem_now)), g.MUTED)
+			return
 		var harvested: Dictionary = SpiritSave.harvest_herbs(g.profile)
+		if harvested.is_empty():
+			var rem_after: int = maxi(1, SpiritSave.herb_harvest_remaining_seconds(g.profile))
+			g._toast(g.tf("ui.herb_harvest_cooldown_toast_fmt", fmt_cd.call(rem_after)), g.MUTED)
+			show_camp()
+			return
 		var h_str: String = "%s+%d · %s+%d · %s+%d" % [
 			g.t("ui.herb_purple_lingzhi"), int(harvested.get("purple_lingzhi", 0)),
 			g.t("ui.herb_sun_grass"), int(harvested.get("sun_grass", 0)),
@@ -1680,7 +1696,8 @@ func _herb_garden_and_cauldron_section() -> Control:
 		g._toast("✦ " + g.t("ui.harvest_btn") + " " + h_str, g.JADE)
 		show_camp()
 
-	var harvest_btn := g._button("", on_harvest, Color("14382c"), Vector2(0, 44))
+	var harvest_btn_color: Color = Color("1a2624") if harvest_cd > 0 else Color("14382c")
+	var harvest_btn := g._button("", on_harvest, harvest_btn_color, Vector2(0, 44))
 	harvest_btn.name = "HarvestHerbsBtn"
 	harvest_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var hv_center := CenterContainer.new()
@@ -1690,8 +1707,9 @@ func _herb_garden_and_cauldron_section() -> Control:
 	hv_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	hv_row.add_theme_constant_override("separation", 6)
 	hv_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hv_row.add_child(g._vector_icon("leaf", 15.0, g.JADE, "HarvestLeafIcon"))
-	var hv_lbl := g._label(g.t("ui.harvest_btn"), 12, g.TEXT)
+	hv_row.add_child(g._vector_icon("leaf", 15.0, g.MUTED if harvest_cd > 0 else g.JADE, "HarvestLeafIcon"))
+	var hv_text: String = g.tf("ui.herb_harvest_cooldown_btn_fmt", fmt_cd.call(harvest_cd)) if harvest_cd > 0 else g.t("ui.harvest_btn")
+	var hv_lbl := g._label(hv_text, 12, g.MUTED if harvest_cd > 0 else g.TEXT)
 	hv_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hv_row.add_child(hv_lbl)
 	hv_center.add_child(hv_row)
@@ -3652,6 +3670,8 @@ func _buy_season_pass() -> void:
 		g._toast(g.t("ui.season_pass_purchase_success"), g.GOLD)
 	elif str(res.get("error", "")) == "no_provider":
 		g._toast(g.t("ui.season_pass_purchase_unavailable"), g.EMBER)
+	elif str(res.get("error", "")) == "not_authenticated":
+		g._toast(g.t("ui.season_pass_purchase_auth_required"), g.EMBER)
 	else:
 		g._toast(g.t("ui.season_pass_purchase_failed"), g.EMBER)
 	show_season_pass()

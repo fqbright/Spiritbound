@@ -280,13 +280,52 @@ fi
 # asking the export-compliance question on every single upload.
 PLIST="$BUILD_DIR/Spiritbound/Spiritbound-Info.plist"
 if [ "$DRY_RUN" = false ] && [ -f "$PLIST" ]; then
-    if ! grep -q "spiritbound" "$PLIST"; then
-        /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes array" "$PLIST" 2>/dev/null || true
-        /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0 dict" "$PLIST" 2>/dev/null || true
-        /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" "$PLIST" 2>/dev/null || true
-        /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string spiritbound" "$PLIST" 2>/dev/null || true
-        /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLName string com.jiacong.spiritbound" "$PLIST" 2>/dev/null || true
-        echo "   ✓ Added URL Scheme (spiritbound) to Spiritbound-Info.plist"
+    python3 - "$PLIST" << 'PYEOF'
+import plistlib, sys
+
+plist_path = sys.argv[1]
+with open(plist_path, "rb") as f:
+    data = plistlib.load(f)
+
+url_types = data.get("CFBundleURLTypes")
+if not isinstance(url_types, list):
+    url_types = []
+
+has_scheme = False
+for entry in url_types:
+    if isinstance(entry, dict):
+        schemes = entry.get("CFBundleURLSchemes", [])
+        if isinstance(schemes, list) and "spiritbound" in schemes:
+            has_scheme = True
+            break
+
+if not has_scheme:
+    url_types.append({
+        "CFBundleURLName": "com.jiacong.spiritbound",
+        "CFBundleURLSchemes": ["spiritbound"],
+    })
+    data["CFBundleURLTypes"] = url_types
+    with open(plist_path, "wb") as f:
+        plistlib.dump(data, f)
+    print("   ✓ Added URL Scheme (spiritbound) under CFBundleURLTypes in Spiritbound-Info.plist")
+else:
+    print("   ✓ URL Scheme (spiritbound) already registered under CFBundleURLTypes")
+PYEOF
+
+    if ! python3 - "$PLIST" << 'PYEOF'
+import plistlib, sys
+with open(sys.argv[1], "rb") as f:
+    data = plistlib.load(f)
+url_types = data.get("CFBundleURLTypes", [])
+found = any(
+    isinstance(e, dict) and isinstance(e.get("CFBundleURLSchemes"), list) and "spiritbound" in e["CFBundleURLSchemes"]
+    for e in (url_types if isinstance(url_types, list) else [])
+)
+sys.exit(0 if found else 1)
+PYEOF
+    then
+        echo -e "${RED}✗ Exported Info.plist is missing CFBundleURLTypes scheme 'spiritbound' — OAuth callback deep-links would fail.${NC}"
+        exit 1
     fi
 
     if plutil -extract ITSAppUsesNonExemptEncryption raw "$PLIST" >/dev/null 2>&1; then
@@ -440,6 +479,22 @@ if [ "$DRY_RUN" = false ]; then
         exit 1
     fi
     echo "  ✓ Archive carries version $ARCHIVED_SHORT, build $ARCHIVED_BUILD (override applied)"
+    if ! python3 - "$ARCHIVED_PLIST" << 'PYEOF'
+import plistlib, sys
+with open(sys.argv[1], "rb") as f:
+    data = plistlib.load(f)
+url_types = data.get("CFBundleURLTypes", [])
+found = any(
+    isinstance(e, dict) and isinstance(e.get("CFBundleURLSchemes"), list) and "spiritbound" in e["CFBundleURLSchemes"]
+    for e in (url_types if isinstance(url_types, list) else [])
+)
+sys.exit(0 if found else 1)
+PYEOF
+    then
+        echo -e "${RED}✗ The archive's Info.plist is missing CFBundleURLTypes scheme 'spiritbound' — do not upload this.${NC}"
+        exit 1
+    fi
+    echo "  ✓ Archive Info.plist registers CFBundleURLTypes scheme 'spiritbound'"
 fi
 
 # ---- Export for App Store Connect -------------------------------------------
@@ -581,6 +636,22 @@ if [ "$DRY_RUN" = false ]; then
         rm -rf "$VERIFY_DIR"; exit 1
     fi
     echo "  ✓ .ipa carries version $IPA_SHORT, build $IPA_BUILD"
+    if ! python3 - "$IPA_PLIST" << 'PYEOF'
+import plistlib, sys
+with open(sys.argv[1], "rb") as f:
+    data = plistlib.load(f)
+url_types = data.get("CFBundleURLTypes", [])
+found = any(
+    isinstance(e, dict) and isinstance(e.get("CFBundleURLSchemes"), list) and "spiritbound" in e["CFBundleURLSchemes"]
+    for e in (url_types if isinstance(url_types, list) else [])
+)
+sys.exit(0 if found else 1)
+PYEOF
+    then
+        echo -e "${RED}✗ The .ipa's Info.plist is missing CFBundleURLTypes scheme 'spiritbound' — do not upload this.${NC}"
+        rm -rf "$VERIFY_DIR"; exit 1
+    fi
+    echo "  ✓ .ipa Info.plist registers CFBundleURLTypes scheme 'spiritbound'"
     rm -rf "$VERIFY_DIR"
 fi
 
