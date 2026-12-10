@@ -36,15 +36,25 @@ static func review_url() -> String:
 # the discovery input that matters most for a title in this genre — the indie-tier median is
 # only 270 ratings/year — so the first few hundred ratings are worth prompting for at the best
 # available moment rather than at launch.
+static func _has_earned_prompt(profile: Dictionary) -> bool:
+	var career_raw: Variant = profile.get("career_stats", {})
+	if career_raw is Dictionary and int((career_raw as Dictionary).get("bosses_slain", 0)) > 0:
+		return true
+	var lifetime_raw: Variant = profile.get("lifetime_stats", {})
+	if lifetime_raw is Dictionary:
+		var lt: Dictionary = lifetime_raw as Dictionary
+		if int(lt.get("defeat_great_boss", 0)) > 0 or int(lt.get("bosses_slain", 0)) > 0:
+			return true
+	# A player who has already reached a Great Boss but somehow has no kill recorded (a save
+	# from an older build) still qualifies — the flag is what gates this, not the stat.
+	return int(profile.get("unlocked", 0)) >= FIRST_GREAT_BOSS_STAGE
+
 static func should_prompt(profile: Dictionary) -> bool:
 	if not is_available():
 		return false
 	if bool(profile.get("rated_prompted", false)):
 		return false
-	# A player who has already reached a Great Boss but somehow has no kill recorded (a save
-	# from an older build) still qualifies — the flag is what gates this, not the stat.
-	return bool(profile.get("lifetime_stats", {}).get("bosses_slain", 0)) \
-		or int(profile.get("unlocked", 0)) >= FIRST_GREAT_BOSS_STAGE
+	return _has_earned_prompt(profile)
 
 # Records that the ask happened, regardless of whether the player rated anything. There is no
 # API that reports back whether a review was left, so this must never be treated as "rated".

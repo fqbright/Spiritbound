@@ -20,7 +20,31 @@ holding a phone. Nothing here would have failed a headless test — a 26-pixel-t
 Thresholds are borrowed, not invented: 44x44 pt is Apple's HIG minimum for a hit target; 4.5:1 and
 3.0:1 are WCAG 2.1 AA for normal and large text.
 
-## Measured state (Milestone #017 — 14 screens × 2 locales = 28 audits)
+## Measured state (Milestone #021 — 14 screens × 2 locales = 28 audits)
+
+Milestone #021 resolved every remaining code-solvable P1/P2 runtime, cloud-sync, PostgREST auth, data-integrity, and UX polish issue surfaced through Milestone #020: replaced phantom 4-hour Idle Harvest rune IDs with canonical `SpiritContent.RUNES` entries plus Compendium discovery tracking (and `_migrate()` healing for legacy `r_fire_1..r_void_1` saves) and Hero Switch signature relic discovery; eliminated auth/cloud-sync split-brain by rolling back the Supabase session on any failed sign-in, aligned sign-in `needs_upload`/conflict upload failure handling so linked users are never trapped in `AuthModal`, hardened `SpiritAuth.delete_account()` with in-flight re-entrancy guards, post-`await` validity checks, `updated_at == 0` post-deletion resets, and a busy non-dismissible state on `DeleteAccountModal` (`ui.account_deleting`); extended HTTP 401 JWT refresh-and-retry to `post_client_event()`, `fetch_leaderboard()`, `submit_score()`, and `fetch_leaderboard_for_users()`, hardened `load_session()`/`fetch_player_save()` IO & type guards, fixed Phantom Guard Imprint hero-class persistence, and bounded/coalesced/wired `pending_sync_queue` with `client_events`-compliant `kind = "event"`; preserved `updated_at == 0` across fresh-install naming and all Settings changes; fixed `SpiritRate._has_earned_prompt()` boss-kill stat paths while keeping `APP_STORE_ID == 0` fail-closed; and anchored Battle HUD's `CombatEffectsHintBadge` immediately adjacent to the populated `PlayerSidePanel` columns (clamped within `<= 154px` inside the `176×122` HIG hit target).
+
+| Screen | `zh-Hans` touch<44 | `en` touch<44 | cut off / overflow | low contrast | truncated | `≤ 8pt` nodes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 01 map | 0 | 0 | 0 | 0 | 0 | 0 |
+| 02 battle | 0 | 0 | 0 | 0 | 0 | 0 |
+| 03 rewards | 0 | 0 | 0 | 0 | 0 | 0 |
+| 04 shop | 0 | 0 | 0 | 0 | 0 | 0 |
+| 05 deck | 0 | 0 | 0 | 0 | 0 | 0 |
+| 06 camp | 0 | 0 | 0 | 0 | 0 | 0 |
+| 07 treasury | 0 | 0 | 0 | 0 | 0 | 0 |
+| 08 codex | 0 | 0 | 0 | 0 | 0 | 0 |
+| 09 challenges | 0 | 0 | 0 | 0 | 0 | 0 |
+| 10 title | 0 | 0 | 0 | 0 | 0 | 0 |
+| 11 account setup | 0 | 0 | 0 | 0 | 0 | 0 |
+| 12 settings modal | 0 | 0 | 0 | 0 | 0 | 0 |
+| 13 season pass | 0 | 0 | 0 | 0 | 0 | 0 |
+| 14 deck expanded | 0 | 0 | 0 | 0 | 0 | 0 |
+| **total (28 audits)** | **0** | **0** | **0** | **0** | **0** | **0** |
+
+Font-size distribution across all 28 audits: **0** nodes at ≤ 8pt, **22** nodes at 9pt (unchanged — only the 22 compact 5-card Battle fan card labels; 13 of 14 screens have zero 9pt nodes), **653** at 10pt, **296** at 11pt, **691** at 12pt+.
+
+## Historical measured state (Milestone #017 — 14 screens × 2 locales = 28 audits)
 
 Milestone #017 closed every remaining code-solvable P0, P1, and P2 gameplay, deck-invariant, combat-wiring, sprite-resolution, progression, and localization defect across both `zh-Hans` and `en`: enforced the 25-card deck & ownership invariants across Card Fusion (60 Gold + 20 Spirit Dust cost gating, recursive `fused_*` skip + eligible-count check, canonical primary element, vacating `idx2` prior to collection backfill, and active-preset sync), Seven-Day Journey (`_grant_event_card()` direct grant without double-counting or Camp navigation), and Shop Card Exchange recycling (owned un-decked backfill with zero phantom `"strike"` copies); normalized special-mode enemy `art_key` resolution and bilingual labels across Daily Trial, Weekly Challenge, Lethal Puzzles, Endless Abyss, Ghost Arena, and Demon Pagoda; rebuilt all 3 Lethal Tactical Puzzles with engine-supported `starting_shield`/`starting_poison`, post-intent lethal guard, mathematically verified Turn-1 solutions & failing decoys, and visible objective descriptions in Challenges and Battle; fixed `_is_defense_card()` (gating `ten_thousand_swords`), canonical camelCase `AWAKENED_CARDS` (`spiritSurge`, `samadhiFire`, `shieldSlam`), Demon Pagoda Floor 2 (`shield_per_turn`) & Floor 3 (`poison_on_hit` + player poison tick & cleanse), `goldenAbacus` (-25% card upgrade gold costs with live discounted UI), and `hex_dui` (+20% Gold & Spirit Dust battle spoils across all modes); added earning sources for `astral_sparks` (Boss/Great Boss, Abyss & Pagoda every 5th floor) and `spiritual_root_points` (Realm Breakthrough +2, Samsara +3); rendered equipped `hero_skins` tint across Battle (fox rig + non-fox heroes), Camp, and Map (preserving `a = 0.0` in chapter transitions); exposed the 44pt 3-way `OneHandedBtn_*` toggle in Settings, wrapped `MeridianModal` branch tabs cleanly for 390×844 portrait screens, localized Deck Inspector categories & branch tags (`branch.flow_name`/`branch.surge_name`, uplifted 9pt labels to 10pt), migrated remaining inline ternaries to `UI_TEXT`, and replaced all remaining raw color emojis in `RELIC_RESONANCES` and `DESTINY_BOONS` with monochrome Xianxia glyphs.
 

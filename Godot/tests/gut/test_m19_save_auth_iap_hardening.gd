@@ -147,7 +147,7 @@ func test_b1_cloud_merge_prevents_currency_duplication_and_preserves_cloud_progr
 	assert_eq(int(merged.hero_masteries.get("fox_spirit", {}).get("xp", 0)), 400, "Higher hero mastery XP kept")
 	assert_eq(int(merged.hero_masteries.get("stone_sentinel", {}).get("xp", 0)), 600, "Cloud-only hero mastery preserved")
 	assert_eq(int(merged.season_pass.get("xp", 0)), 1200, "Season pass XP takes maxi")
-	assert_true(bool(merged.season_pass.get("is_premium", false)), "Season pass is_premium OR-ed")
+	assert_false(bool(merged.season_pass.get("is_premium", false)), "Newer local non-premium is authoritative; stale cloud is_premium is not resurrected")
 	assert_true(merged.season_pass.claimed_free.has(2), "Season pass claimed_free unioned")
 	assert_eq(int(merged.seven_day_journey.get("unlocked_day", 1)), 5, "seven_day_journey unlocked_day takes maxi")
 	assert_true(merged.seven_day_journey.claimed.has("day2"), "seven_day_journey claimed unioned")

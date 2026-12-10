@@ -253,6 +253,7 @@ func test_story_events_purge_for_gold_relic_discovery_and_upgrade_two_refund():
 		var laojun_idx := _find_stage_for_story_event(g.content, "immortal_laojun", 0)
 		g._rewards_screen._mark_discovered("bestiary", str(g.content.encounters[laojun_idx].name))
 		g.profile.gold = 100
+		g.profile.relics = []
 		g.profile.upgrades = {}
 		g.show_event(laojun_idx, "event")
 		await _settle_frames(2)

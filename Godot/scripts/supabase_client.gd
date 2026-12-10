@@ -13,18 +13,30 @@ const PKCE_VERIFIER_PATH: String = "user://oauth_pkce_verifier.dat"
 const TABLE_PLAYER_SAVES: String = "player_saves"
 const TABLE_LEADERBOARDS: String = "leaderboards"
 const TABLE_CLIENT_EVENTS: String = "client_events"
+const MAX_PENDING_SYNC_QUEUE: int = 20
 
 static var _current_session: Dictionary = {}
 static var _session_loaded: bool = false
 static var _pkce_verifier: String = ""
 static var force_offline_for_test: bool = false
 static var _delete_auth_user_override: Callable = Callable()
+static var _http_request_override: Callable = Callable()
+static var _flush_in_flight: bool = false
+
+static func _reset_flush_in_flight() -> void:
+	_flush_in_flight = false
 
 static func set_delete_auth_user_override(cb: Callable) -> void:
 	_delete_auth_user_override = cb
 
 static func clear_delete_auth_user_override() -> void:
 	_delete_auth_user_override = Callable()
+
+static func set_http_request_override(cb: Callable) -> void:
+	_http_request_override = cb
+
+static func clear_http_request_override() -> void:
+	_http_request_override = Callable()
 
 # ------------------------------------------------------------------------------
 # Session Storage & Token Management
@@ -38,7 +50,11 @@ static func load_session() -> Dictionary:
 		_current_session = {}
 		return _current_session
 	var file := FileAccess.open(SESSION_PATH, FileAccess.READ)
+	if file == null:
+		_current_session = {}
+		return _current_session
 	var text := file.get_as_text()
+	file.close()
 	var parsed = JSON.parse_string(text)
 	if parsed is Dictionary:
 		_current_session = parsed
@@ -108,6 +124,11 @@ static func get_display_name(language: String = "") -> String:
 # ------------------------------------------------------------------------------
 
 static func _http_request(url: String, method: int, extra_headers: PackedStringArray = PackedStringArray(), body_json: Variant = null, node: Node = null) -> Dictionary:
+	if _http_request_override.is_valid():
+		var override_res: Variant = await _http_request_override.call(url, method, extra_headers, body_json, node)
+		if override_res is Dictionary:
+			return override_res as Dictionary
+		return {"ok": false, "code": 0, "error": "Invalid HTTP override result", "data": null}
 	if force_offline_for_test:
 		return {"ok": false, "code": 0, "error": "Offline (test)", "data": null}
 	var tree: SceneTree = Engine.get_main_loop() as SceneTree
@@ -492,9 +513,10 @@ static func fetch_player_save(node: Node = null) -> Dictionary:
 
 	if res.get("ok", false):
 		var data = res.get("data")
-		if data is Array and not data.is_empty():
-			var row: Dictionary = data[0]
-			var save_dict: Dictionary = row.get("save_data", {})
+		if data is Array and not data.is_empty() and data[0] is Dictionary:
+			var row: Dictionary = data[0] as Dictionary
+			var raw_save: Variant = row.get("save_data", {})
+			var save_dict: Dictionary = raw_save as Dictionary if raw_save is Dictionary else {}
 			return {"ok": true, "save": save_dict, "remote_row": row, "error": ""}
 		else:
 			return {"ok": true, "save": {}, "remote_row": {}, "error": ""}
@@ -598,6 +620,16 @@ static func post_client_event(kind: String, name: String, detail: Dictionary = {
 		"platform": OS.get_name()
 	}
 	var res = await _http_request(url, HTTPClient.METHOD_POST, headers, body, node)
+	if int(res.get("code", 0)) == 401 and not token.is_empty():
+		var ref = await refresh_session(node)
+		if bool(ref.get("ok", false)):
+			var new_token := get_access_token()
+			headers = PackedStringArray(["Prefer: return=minimal"])
+			if not new_token.is_empty():
+				headers.append("Authorization: Bearer " + new_token)
+			var new_uid := get_user_id()
+			body["user_id"] = new_uid if not new_uid.is_empty() else null
+			res = await _http_request(url, HTTPClient.METHOD_POST, headers, body, node)
 	return {"ok": res.get("ok", false), "error": str(res.get("error", ""))}
 
 static func verify_purchase(product_id: String, receipt: String, transaction_id: String = "", node: Node = null) -> Dictionary:
@@ -619,6 +651,14 @@ static func verify_purchase(product_id: String, receipt: String, transaction_id:
 		"platform": "android" if OS.get_name() == "Android" else "ios"
 	}
 	var res = await _http_request(SUPABASE_URL + "/functions/v1/verify-purchase", HTTPClient.METHOD_POST, headers, body, node)
+	if int(res.get("code", 0)) == 401:
+		var ref = await refresh_session(node)
+		if bool(ref.get("ok", false)):
+			var new_token := get_access_token()
+			headers = PackedStringArray()
+			if not new_token.is_empty():
+				headers.append("Authorization: Bearer " + new_token)
+			res = await _http_request(SUPABASE_URL + "/functions/v1/verify-purchase", HTTPClient.METHOD_POST, headers, body, node)
 	if not res.get("ok", false):
 		return {"ok": false, "premium": false, "error": str(res.get("error", "Verify request failed"))}
 	var data = res.get("data", null)
@@ -646,10 +686,17 @@ static func delete_auth_user(node: Node = null) -> Dictionary:
 	var url := SUPABASE_URL + "/functions/v1/delete-account"
 	var headers := PackedStringArray(["Authorization: Bearer " + token])
 	var res = await _http_request(url, HTTPClient.METHOD_POST, headers, {}, node)
+	if int(res.get("code", 0)) == 401:
+		var ref = await refresh_session(node)
+		if bool(ref.get("ok", false)):
+			var new_token := get_access_token()
+			if not new_token.is_empty():
+				headers = PackedStringArray(["Authorization: Bearer " + new_token])
+				res = await _http_request(url, HTTPClient.METHOD_POST, headers, {}, node)
 	return {"ok": res.get("ok", false), "error": str(res.get("error", ""))}
 
-static func sync_save_two_way(local_profile: Dictionary, node: Node = null) -> Dictionary:
-	# Returns: {"ok": bool, "action": "none"|"uploaded"|"downloaded", "profile": Dictionary, "error": String}
+static func sync_save_two_way(local_profile: Dictionary, node: Node = null, prev_owner_override: String = "") -> Dictionary:
+	# Returns: {"ok": bool, "action": "none"|"downloaded"|"needs_upload"|"up_to_date"|"reset_for_new_account"|"conflict", ...}
 	if not is_authenticated():
 		return {"ok": false, "action": "none", "profile": local_profile, "error": "Not authenticated"}
 
@@ -657,36 +704,57 @@ static func sync_save_two_way(local_profile: Dictionary, node: Node = null) -> D
 	if not fetch_res.get("ok", false):
 		return {"ok": false, "action": "none", "profile": local_profile, "error": str(fetch_res.get("error", "Fetch failed"))}
 
-	var remote_save: Dictionary = fetch_res.get("save", {})
-	var remote_row: Dictionary = fetch_res.get("remote_row", {})
+	var remote_raw: Variant = fetch_res.get("save", {})
+	var remote_save: Dictionary = remote_raw as Dictionary if remote_raw is Dictionary else {}
+
+	var target_uid: String = get_user_id().strip_edges()
+	var prev_owner: String = prev_owner_override.strip_edges()
+	if prev_owner.is_empty():
+		prev_owner = SpiritSave.owner_user_id(local_profile)
+
+	# Cross-account switch: never leak previous owner's local save into the new account
+	if not prev_owner.is_empty() and not target_uid.is_empty() and prev_owner != target_uid:
+		if not remote_save.is_empty():
+			return {"ok": true, "action": "downloaded", "profile": remote_save, "error": ""}
+		return {"ok": true, "action": "reset_for_new_account", "profile": {}, "error": ""}
+
+	# Same account or unowned guest
+	var content_ref: SpiritContent = null
+	if node != null and is_instance_valid(node) and "content" in node:
+		var c_val: Variant = node.get("content")
+		if c_val is SpiritContent:
+			content_ref = c_val as SpiritContent
+
+	var local_updated: int = SpiritSave._safe_int(local_profile.get("updated_at", 0), 0)
+	var remote_updated: int = SpiritSave._safe_int(remote_save.get("updated_at", 0), 0)
+	var acc_raw: Variant = local_profile.get("account", {})
+	var last_synced: int = SpiritSave._safe_int((acc_raw as Dictionary).get("cloud_synced_at", 0), 0) if acc_raw is Dictionary else 0
+	var local_has_progress: bool = local_updated > 0 or SpiritSave.has_meaningful_progress(local_profile, content_ref)
 
 	if remote_save.is_empty():
-		# No remote save exists yet: upload local save to Supabase
-		var up_res = await upload_player_save(local_profile, node)
-		if up_res.get("ok", false):
-			local_profile.get("account", {})["cloud_synced_at"] = int(Time.get_unix_time_from_system())
-			return {"ok": true, "action": "uploaded", "profile": local_profile, "error": ""}
-		else:
-			return {"ok": false, "action": "none", "profile": local_profile, "error": str(up_res.get("error", "Upload failed"))}
+		return {"ok": true, "action": "needs_upload", "profile": local_profile, "error": ""}
 
-	# Both exist: Compare timestamps
-	var local_updated: int = int(local_profile.get("updated_at", 0))
-	var remote_updated: int = int(remote_save.get("updated_at", 0))
+	if not local_has_progress:
+		return {"ok": true, "action": "downloaded", "profile": remote_save, "error": ""}
+
+	# Genuine two-sided divergence:
+	# - Never synced before (last_synced == 0), except untouched same-account sign-out & immediate re-sign-in
+	# - Both local and remote modified since last_synced
+	var same_account_identical_ts: bool = (not prev_owner.is_empty() and prev_owner == target_uid and local_updated == remote_updated and local_updated > 0)
+	if (last_synced == 0 and not same_account_identical_ts) or (last_synced > 0 and local_updated > last_synced and remote_updated > last_synced):
+		return {
+			"ok": true,
+			"action": "conflict",
+			"local_profile": local_profile,
+			"remote_profile": remote_save,
+			"error": ""
+		}
 
 	if remote_updated > local_updated:
-		# Remote is newer: take remote save and preserve account metadata
-		if local_profile.has("account") and not remote_save.has("account"):
-			remote_save["account"] = local_profile["account"].duplicate(true)
-		remote_save.get("account", {})["cloud_synced_at"] = int(Time.get_unix_time_from_system())
 		return {"ok": true, "action": "downloaded", "profile": remote_save, "error": ""}
-	else:
-		# Local is newer or equal: upload local save
-		var up_res2 = await upload_player_save(local_profile, node)
-		if up_res2.get("ok", false):
-			local_profile.get("account", {})["cloud_synced_at"] = int(Time.get_unix_time_from_system())
-			return {"ok": true, "action": "uploaded", "profile": local_profile, "error": ""}
-		else:
-			return {"ok": false, "action": "none", "profile": local_profile, "error": str(up_res2.get("error", "Upload failed"))}
+	if local_updated > remote_updated:
+		return {"ok": true, "action": "needs_upload", "profile": local_profile, "error": ""}
+	return {"ok": true, "action": "up_to_date", "profile": local_profile, "error": ""}
 
 # ------------------------------------------------------------------------------
 # Leaderboard Endpoints (PostgREST /leaderboards)
@@ -699,6 +767,14 @@ static func fetch_leaderboard(category: String, limit: int = 50, node: Node = nu
 	if not token.is_empty():
 		headers.append("Authorization: Bearer " + token)
 	var res = await _http_request(url, HTTPClient.METHOD_GET, headers, null, node)
+	if int(res.get("code", 0)) == 401 and not token.is_empty():
+		var ref = await refresh_session(node)
+		if bool(ref.get("ok", false)):
+			var new_token := get_access_token()
+			headers = PackedStringArray()
+			if not new_token.is_empty():
+				headers.append("Authorization: Bearer " + new_token)
+			res = await _http_request(url, HTTPClient.METHOD_GET, headers, null, node)
 
 	if res.get("ok", false):
 		var data = res.get("data")
@@ -733,6 +809,19 @@ static func submit_score(category: String, score: int, player_name: String, char
 		"created_at": Time.get_datetime_string_from_system(true, true)
 	}
 	var res = await _http_request(url, HTTPClient.METHOD_POST, headers, body, node)
+	if int(res.get("code", 0)) == 401 and not token.is_empty():
+		var ref = await refresh_session(node)
+		if bool(ref.get("ok", false)):
+			var new_token := get_access_token()
+			headers = PackedStringArray([
+				"Prefer: return=representation"
+			])
+			if not new_token.is_empty():
+				headers.append("Authorization: Bearer " + new_token)
+			var new_uid := get_user_id()
+			if not new_uid.is_empty():
+				body["user_id"] = new_uid
+			res = await _http_request(url, HTTPClient.METHOD_POST, headers, body, node)
 	return {"ok": res.get("ok", false), "data": res.get("data"), "error": str(res.get("error", ""))}
 
 # Friend-scoped leaderboard view (E3 Part 2): same table and row shape as fetch_leaderboard(),
@@ -756,6 +845,14 @@ static func fetch_leaderboard_for_users(category: String, user_ids: Array, node:
 	if not token.is_empty():
 		headers.append("Authorization: Bearer " + token)
 	var res = await _http_request(url, HTTPClient.METHOD_GET, headers, null, node)
+	if int(res.get("code", 0)) == 401 and not token.is_empty():
+		var ref = await refresh_session(node)
+		if bool(ref.get("ok", false)):
+			var new_token := get_access_token()
+			headers = PackedStringArray()
+			if not new_token.is_empty():
+				headers.append("Authorization: Bearer " + new_token)
+			res = await _http_request(url, HTTPClient.METHOD_GET, headers, null, node)
 	if res.get("ok", false):
 		var data = res.get("data")
 		if data is Array:
@@ -836,15 +933,27 @@ static func _get_fallback_leaderboard(category: String) -> Array:
 static func queue_sync_action(profile: Dictionary, action: String, payload: Dictionary) -> void:
 	if not profile.has("pending_sync_queue") or not (profile.pending_sync_queue is Array):
 		profile["pending_sync_queue"] = []
+	var q: Array = profile.pending_sync_queue
 	var item := {
 		"action": action,
 		"payload": payload.duplicate(true),
 		"timestamp": int(Time.get_unix_time_from_system())
 	}
-	profile.pending_sync_queue.append(item)
-	SpiritSave.write(profile)
+	# Coalesce duplicate entries for idempotent snapshot actions
+	if action in ["imprint_guard", "save"]:
+		for i in range(q.size() - 1, -1, -1):
+			var existing: Variant = q[i]
+			if existing is Dictionary and str((existing as Dictionary).get("action", "")) == action:
+				q.remove_at(i)
+	q.append(item)
+	while q.size() > MAX_PENDING_SYNC_QUEUE:
+		q.remove_at(0)
+	profile["pending_sync_queue"] = q
+	SpiritSave.write(profile, true)
 
 static func flush_sync_queue(profile: Dictionary, node: Node = null) -> Dictionary:
+	if _flush_in_flight:
+		return {"ok": false, "error": "Sync queue flush already in flight", "processed": 0}
 	if not profile.has("pending_sync_queue") or not (profile.pending_sync_queue is Array):
 		return {"ok": true, "processed": 0}
 	if profile.pending_sync_queue.is_empty():
@@ -852,27 +961,42 @@ static func flush_sync_queue(profile: Dictionary, node: Node = null) -> Dictiona
 	if not is_authenticated():
 		return {"ok": false, "error": "Not authenticated", "processed": 0}
 
+	_flush_in_flight = true
 	var queue: Array = profile.pending_sync_queue.duplicate(true)
 	var processed_count: int = 0
 	var remaining: Array = []
 
 	for item in queue:
-		var act: String = str(item.get("action", ""))
-		var pl: Dictionary = item.get("payload", {})
+		if not (item is Dictionary):
+			processed_count += 1
+			continue
+		var item_dict: Dictionary = item as Dictionary
+		var act: String = str(item_dict.get("action", ""))
+		var pl_raw: Variant = item_dict.get("payload", {})
+		var pl: Dictionary = pl_raw as Dictionary if pl_raw is Dictionary else {}
+		var safe_node: Node = node if (node != null and is_instance_valid(node)) else null
 		var success := false
 		if act == "save":
-			var res = await upload_player_save(pl, node)
+			var res = await upload_player_save(pl, safe_node)
 			success = bool(res.get("ok", false))
 		elif act == "score":
 			var cat: String = str(pl.get("category", "abyss"))
 			var score: int = int(pl.get("score", 0))
-			var p_name: String = str(pl.get("name", "修士"))
+			var lang_code: String = ""
+			if safe_node != null and "lang" in safe_node:
+				lang_code = str(safe_node.get("lang"))
+			elif profile.has("language"):
+				lang_code = str(profile.get("language", ""))
+			var p_name: String = str(pl.get("name", "")).strip_edges()
+			if p_name.is_empty():
+				p_name = _default_player_name(lang_code)
 			var c_id: String = str(pl.get("hero", "fox"))
-			var extra: Dictionary = pl.get("extra", {})
-			var res = await submit_score(cat, score, p_name, c_id, extra, node)
+			var extra_raw: Variant = pl.get("extra", {})
+			var extra: Dictionary = extra_raw as Dictionary if extra_raw is Dictionary else {}
+			var res = await submit_score(cat, score, p_name, c_id, extra, safe_node)
 			success = bool(res.get("ok", false))
 		elif act == "imprint_guard":
-			var res = await post_client_event("imprint_guard", "phantom_guard", pl, node)
+			var res = await post_client_event("event", "phantom_guard", pl, safe_node)
 			success = bool(res.get("ok", false))
 		else:
 			success = true
@@ -882,7 +1006,10 @@ static func flush_sync_queue(profile: Dictionary, node: Node = null) -> Dictiona
 		else:
 			remaining.append(item)
 
+	while remaining.size() > MAX_PENDING_SYNC_QUEUE:
+		remaining.remove_at(0)
 	profile["pending_sync_queue"] = remaining
-	SpiritSave.write(profile)
+	SpiritSave.write(profile, true)
+	_flush_in_flight = false
 	return {"ok": true, "processed": processed_count, "remaining": remaining.size()}
 

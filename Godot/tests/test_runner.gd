@@ -1128,7 +1128,8 @@ func run() -> void:
 	check(str(test_prof.account.email) == "hero@privaterelay.appleid.com", "apple email is preserved")
 	check(str(test_prof.account.name) == "驭灵之王", "account name is preserved")
 	check(int(test_prof.account.linked_at) > 0, "linked_at timestamp is set")
-	check(int(test_prof.account.cloud_synced_at) > 0, "cloud_synced_at timestamp is set")
+	check(int(test_prof.account.cloud_synced_at) == 0, "cloud_synced_at stays 0 until cloud sync completes")
+	check(SpiritSave.owner_user_id(test_prof) == "apple_sub_999", "owner_user_id recorded on link_account")
 
 	SpiritSave.link_account(test_prof, "google", "google_sub_888", "hero@gmail.com")
 	check(SpiritSave.account_provider(test_prof) == "google", "profile upgraded to google provider")
@@ -2444,6 +2445,20 @@ func run() -> void:
 	var pre_boss: Dictionary = SpiritSave.defaults(content)
 	check(int(pre_boss.get("unlocked", 0)) < SpiritRate.FIRST_GREAT_BOSS_STAGE,
 		"a fresh profile has not reached the first Great Boss, so the ask has not been earned yet")
+	check(not SpiritRate._has_earned_prompt(pre_boss),
+		"fresh profile has not earned the rating prompt")
+	var career_boss: Dictionary = SpiritSave.defaults(content)
+	career_boss.career_stats.bosses_slain = 1
+	check(SpiritRate._has_earned_prompt(career_boss),
+		"career_stats.bosses_slain > 0 earns the rating prompt")
+	var lifetime_boss: Dictionary = SpiritSave.defaults(content)
+	lifetime_boss.lifetime_stats = {"defeat_great_boss": 1}
+	check(SpiritRate._has_earned_prompt(lifetime_boss),
+		"lifetime_stats.defeat_great_boss > 0 earns the rating prompt")
+	var stage_boss: Dictionary = SpiritSave.defaults(content)
+	stage_boss.unlocked = SpiritRate.FIRST_GREAT_BOSS_STAGE
+	check(SpiritRate._has_earned_prompt(stage_boss),
+		"reaching FIRST_GREAT_BOSS_STAGE earns the rating prompt")
 
 	# Milestone #003: UI_TEXT bilingual localization hygiene & deterministic countdown
 	for m3_key in [
