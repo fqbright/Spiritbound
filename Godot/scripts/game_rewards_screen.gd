@@ -569,7 +569,7 @@ func _grant_stage_rewards() -> void:
 		g.profile["vitality_gourd_hp"] = int(g.profile.get("vitality_gourd_hp", 0)) + 1
 		g._toast(g.t("ui.vitality_gourd_proc_toast"), g.JADE)
 	g.profile.health = 60
-	g.profile.unlocked = maxi(int(g.profile.unlocked), mini(g.content.encounters.size() - 1, g.current_stage + 1))
+	g.profile.unlocked = maxi(int(g.profile.unlocked), mini(g.content.encounters.size(), g.current_stage + 1))
 	g.profile.position = g.current_stage
 	g._check_feature_unlocks()
 	_mark_stage_event_claimed(g.current_stage)

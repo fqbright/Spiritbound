@@ -3,6 +3,9 @@ config/name="Spiritbound"
 config/version="1.1.0"
 run/main_scene="res://Main.tscn"
 config/features=PackedStringArray("4.7")
+boot_splash/bg_color=Color(0.025, 0.067, 0.086, 1)
+boot_splash/image="res://icon.png"
+boot_splash/show_image=true
 
 [display]
 window/size/viewport_width=390

@@ -188,6 +188,7 @@ static func _apply_sync_result(
 	if action == "downloaded":
 		if is_cross_account:
 			PurchaseService.clear_receipts()
+			SpiritSave.reset()
 		var remote_raw: Variant = sync_res.get("profile", {})
 		var remote: Dictionary = remote_raw as Dictionary if remote_raw is Dictionary else {}
 		_replace_profile_with_remote(game, remote)
@@ -207,6 +208,7 @@ static func _apply_sync_result(
 	if action == "reset_for_new_account":
 		if is_cross_account:
 			PurchaseService.clear_receipts()
+			SpiritSave.reset()
 		var prev_lang: String = game.lang
 		game.profile = SpiritSave.defaults(game.content)
 		game.profile.language = prev_lang
@@ -853,6 +855,7 @@ static func delete_account(game: SpiritGame, on_done: Callable = Callable()) -> 
 		PurchaseService.clear_receipts()
 		game.profile = SpiritSave.defaults(game.content)
 		game.profile.language = game.lang
+		SpiritSave.reset()
 		SpiritSave.write(game.profile, true)
 		_delete_account_in_flight = false
 		game._toast(game.t("ui.account_delete_success_toast"), game.GOLD)
@@ -872,6 +875,7 @@ static func delete_account(game: SpiritGame, on_done: Callable = Callable()) -> 
 	PurchaseService.clear_receipts()
 	game.profile = SpiritSave.defaults(game.content)
 	game.profile.language = game.lang
+	SpiritSave.reset()
 	SpiritSave.write(game.profile, true)
 	game._toast(game.t("ui.account_delete_success_toast"), game.GOLD)
 	if on_done.is_valid(): on_done.call(true)

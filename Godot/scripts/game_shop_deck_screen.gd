@@ -2089,8 +2089,8 @@ func show_deck() -> void:
 			if g.deck_filter_element != "all" and str(card.get("element", "")) != g.deck_filter_element: continue
 			if not g.deck_search_query.strip_edges().is_empty():
 				var q: String = g.deck_search_query.to_lower().strip_edges()
-				var c_name: String = str(g.content.card_name(card, g.lang)).to_lower()
-				var c_desc: String = str(g.content.card_desc(card, g.lang)).to_lower()
+				var c_name: String = g._card_name(card).to_lower()
+				var c_desc: String = g._card_description(card).to_lower()
 				if not (q in c_name or q in c_desc or q in str(card.id).to_lower()): continue
 			group.append(card)
 		if group.is_empty(): continue
@@ -2613,14 +2613,14 @@ func _show_card_detail_modal(card: Dictionary) -> void:
 		branch_title += "【未分化 / 基础】" if g.lang == "zh-Hans" else "[Base Form]"
 	b_vbox.add_child(g._label(branch_title, 10, g.JADE if cur_branch == "flow" else (g.EMBER if cur_branch == "surge" else g.MUTED)))
 
-	var rune_id: String = g.profile.get("card_runes", {}).get(card.id, "")
+	var rune_id: String = str(g.profile.get("card_runes", {}).get(card.id, ""))
+	var r_info: Dictionary = g.content.rune(rune_id) if not rune_id.is_empty() else {}
 	var rune_text: String
-	if not rune_id.is_empty():
-		var r_info := g.content.rune(rune_id)
-		rune_text = "✦ 已镶嵌符文: %s · %s" % [r_info.name, r_info.desc] if g.lang == "zh-Hans" else "✦ Inscribed Rune: %s" % r_info.name
+	if not r_info.is_empty():
+		rune_text = g.tf("ui.card_detail_rune_inscribed_fmt", [g.content.rune_name(r_info, g.lang), g.content.rune_detail(r_info, g.lang)])
 	else:
-		rune_text = "✦ 符文孔位: 未镶嵌" if g.lang == "zh-Hans" else "✦ Rune Slot: Empty"
-	b_vbox.add_child(g._label(rune_text, 10, Color("fef08a") if not rune_id.is_empty() else g.MUTED))
+		rune_text = g.t("ui.card_detail_rune_empty")
+	b_vbox.add_child(g._label(rune_text, 10, Color("fef08a") if not r_info.is_empty() else g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	vbox.add_child(branch_box)
 
 	var act_row := HBoxContainer.new()

@@ -813,10 +813,15 @@ func _cycle_speed(max_allowed_speed: float = 0.0) -> void:
 
 
 func _pass_turn() -> void:
-	if combat == null or combat.state.phase != "player" or resolving: return
+	if combat == null or combat.state.phase != "player" or resolving or not is_inside_tree(): return
+	resolving = true
+	var session: int = battle_session
 	_toast(t("ui.no_playable"))
 	await get_tree().create_timer(_battle_delay(0.65)).timeout
-	if combat == null or combat.state.phase != "player": return
+	if not is_inside_tree() or session != battle_session: return
+	if combat == null or combat.state.phase != "player":
+		resolving = false
+		return
 	await _enemy_turn()
 
 # Keywords that may appear on cards and warrant a tap-to-explain tooltip.
@@ -1357,6 +1362,22 @@ func _free_node_safe(node: Node) -> void:
 		p.remove_child(node)
 	node.queue_free()
 
+func _try_dismiss_top_modal() -> bool:
+	if overlay == null or overlay.get_child_count() == 0:
+		return false
+	var top_modal := overlay.get_child(overlay.get_child_count() - 1)
+	if top_modal == null or not is_instance_valid(top_modal):
+		return false
+	if top_modal.name == "DeleteAccountModal" and SpiritAuth.is_delete_account_in_flight():
+		get_viewport().set_input_as_handled()
+		return true
+	if top_modal.name == "CloudConflictModal":
+		get_viewport().set_input_as_handled()
+		return true
+	top_modal.queue_free()
+	get_viewport().set_input_as_handled()
+	return true
+
 # iOS-style interactive back: a drag that starts on the left screen edge pops the page.
 func _input(event: InputEvent) -> void:
 	if _handle_targeting(event): return
@@ -1369,12 +1390,8 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		elif key == KEY_ESCAPE:
-			if overlay and overlay.get_child_count() > 0:
-				var top_modal := overlay.get_child(overlay.get_child_count() - 1)
-				if top_modal and is_instance_valid(top_modal):
-					top_modal.queue_free()
-					get_viewport().set_input_as_handled()
-					return
+			if _try_dismiss_top_modal():
+				return
 			elif _back_action.is_valid():
 				var action := _back_action
 				_back_action = Callable()
@@ -1401,6 +1418,9 @@ func _input(event: InputEvent) -> void:
 	# Gamepad Controller Support (Xbox / PlayStation / Backbone / MFi)
 	if event is InputEventJoypadButton and event.pressed:
 		var btn: int = event.button_index
+		if btn == JOY_BUTTON_B:
+			if _try_dismiss_top_modal():
+				return
 		if combat != null and combat.state != null and combat.state.phase == "player" and not resolving:
 			if btn == JOY_BUTTON_DPAD_LEFT:
 				var new_c := maxi(0, selected_card - 1)
@@ -1425,13 +1445,6 @@ func _input(event: InputEvent) -> void:
 			elif btn == JOY_BUTTON_X:
 				if combat.can_cast_ultimate():
 					_battle_screen._cast_hero_ultimate(0)
-					get_viewport().set_input_as_handled()
-					return
-		elif btn == JOY_BUTTON_B:
-			if overlay and overlay.get_child_count() > 0:
-				var top_modal := overlay.get_child(overlay.get_child_count() - 1)
-				if top_modal and is_instance_valid(top_modal):
-					top_modal.queue_free()
 					get_viewport().set_input_as_handled()
 					return
 

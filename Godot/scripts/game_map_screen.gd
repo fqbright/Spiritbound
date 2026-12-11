@@ -447,7 +447,8 @@ func show_map() -> void:
 
 	_add_map_right_rail(overlay_page)
 
-	if g.current_map_chapter < 0 or g.current_map_chapter > int(g.profile.unlocked) / 5:
+	var max_ch: int = clampi(int(g.profile.unlocked) / 5, 0, maxi(0, g.content.encounters.size() / 5 - 1))
+	if g.current_map_chapter < 0 or g.current_map_chapter > max_ch:
 		g.current_map_chapter = int(g.profile.position) / 5
 
 	var active_chapter: int = g.current_map_chapter
@@ -940,7 +941,7 @@ func _add_map_chapter(chapter: int) -> void:
 # every chapter behind the current one is unlocked by definition.
 func _on_map_swipe(delta: Vector2) -> void:
 	if absf(delta.y) > 70.0 or _chapter_slide_active: return
-	if delta.x <= -64.0 and (g.current_map_chapter + 1) * 5 <= int(g.profile.unlocked):
+	if delta.x <= -64.0 and (g.current_map_chapter + 1) * 5 < g.content.encounters.size() and (g.current_map_chapter + 1) * 5 <= int(g.profile.unlocked):
 		_slide_to_chapter(g.current_map_chapter + 1, 1)
 	elif delta.x >= 64.0 and g.current_map_chapter > 0:
 		_slide_to_chapter(g.current_map_chapter - 1, -1)
@@ -1727,6 +1728,8 @@ const TRAVEL_SECONDS_PER_STAGE := 2.0
 # Total travel time is fixed to 2.0 seconds regardless of distance — so traveling across many
 # stages covers intermediate waypoints quickly, and a single stage hop is slower and deliberate.
 func _travel_to(index: int) -> void:
+	if index < 0 or index >= g.content.encounters.size():
+		return
 	if index > int(g.profile.unlocked):
 		_show_locked_node_intel(index)
 		return
@@ -1840,8 +1843,9 @@ func _travel_to(index: int) -> void:
 		g.begin_battle(index)
 
 func _next_stage() -> void:
-	if int(g.profile.position) < int(g.profile.unlocked): _travel_to(int(g.profile.position)+1)
-	else: _travel_to(int(g.profile.position))
+	var max_playable: int = mini(int(g.profile.unlocked), g.content.encounters.size() - 1)
+	if int(g.profile.position) < max_playable: _travel_to(int(g.profile.position) + 1)
+	else: _travel_to(mini(int(g.profile.position), max_playable))
 
 # Shown when the player arrives at a branch-able node (levels 2, 3, 4) that has no saved
 # choice yet.  Two side-by-side cards let the player pick a path; the choice is persisted
@@ -2156,7 +2160,7 @@ func show_chapter_transition(cleared_ch: int, next_ch: int, on_complete := Calla
 		active_tweens.append(pop)
 		pop.tween_property(pin_container, "scale", Vector2(1.2, 1.2), 0.15)
 		pop.tween_property(pin_container, "scale", Vector2.ONE, 0.15)
-		g._toast(g.tf("ui.chapter_enter_toast", next_ch_name), g.GOLD)
+		g._toast(g.tf("ui.chapter_enter_toast", [safe_next_ch + 1, next_ch_name]), g.GOLD)
 	)
 	seq.tween_interval(g._battle_delay(0.8))
 	seq.tween_callback(func() -> void:
