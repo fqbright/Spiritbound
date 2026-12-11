@@ -73,6 +73,16 @@ func _clear_all_mode_flags() -> void:
 func is_special_battle_mode() -> bool:
 	return g.in_abyss or g.in_daily_trial or g.in_daily_challenge or g.in_weekly_challenge or g.in_boss_rush or g.in_curse_run or g.in_world_event or g.in_phantom_arena or g.in_ghost_arena or g.in_draft_battle or g.in_sandbox
 
+func _is_zero_stakes_battle() -> bool:
+	return g.in_sandbox and not bool(g.active_modifier.get("is_tribulation", false)) and not bool(g.active_modifier.get("is_pagoda", false))
+
+func _battle_return_destination() -> String:
+	if g.in_sandbox and bool(g.active_modifier.get("is_tribulation", false)):
+		return "camp"
+	if is_special_battle_mode():
+		return "challenges"
+	return "map"
+
 func prepare_battle_session(active_mode: String = "") -> void:
 	_reset_hitstop()
 	# New battle invalidates any previous one's in-flight coroutines (_resolve_play,
@@ -109,7 +119,8 @@ func begin_battle(index: int) -> void:
 	# a map shown before this call (the header hides during battle, but the state persists)
 	# or after _leave_battle() returns to it (see its final else-branch) already lands on the
 	# right chapter instead of wherever the player last happened to be browsing.
-	g.current_map_chapter = index / 5
+	if not g.in_draft_battle:
+		g.current_map_chapter = index / 5
 	g.current_stage = index
 	var seed := g._battle_seed()
 	g.active_modifier = _apply_difficulty(_modifier(seed, index), g.content.difficulty_modifier(int(g.profile.difficulty)))
@@ -705,11 +716,9 @@ func show_battle() -> void:
 			_advance_to_reward()
 		else:
 			g.play_sfx("battle_defeat")
-			g._record_battle_result(false)
-			g.profile.win_streak = 0
-			if g.profile.get("career_stats") is Dictionary:
-				g.profile.career_stats.current_win_streak = 0
-			SpiritSave.write(g.profile)
+			if not _is_zero_stakes_battle() and g.battle_result_recorded_session != g.battle_session:
+				g.battle_result_recorded_session = g.battle_session
+				g._record_battle_result(false)
 			var diag: Dictionary = g.diagnose_battle_defeat()
 			var diag_card := PanelContainer.new()
 			diag_card.name = "DefeatDiagnosisCard"
@@ -749,7 +758,11 @@ func show_battle() -> void:
 
 			page.add_child(diag_card)
 
-			var ret_btn := g._button(g.t("ui.return_map"), _leave_battle, g.EMBER, Vector2(0, 46))
+			var ret_key: String = "ui.return_map"
+			match _battle_return_destination():
+				"camp": ret_key = "ui.return_camp"
+				"challenges": ret_key = "ui.return_challenges"
+			var ret_btn := g._button(g.t(ret_key), _leave_battle, g.EMBER, Vector2(0, 46))
 			ret_btn.name = "DefeatReturnBtn"
 			page.add_child(ret_btn)
 
@@ -5024,16 +5037,13 @@ func _advance_to_reward() -> void:
 	_reset_hitstop()
 	# show_battle can run several times while the win is on screen; only one hand-off.
 	if g.advancing_to_reward: return
+	if g.combat == null or g.combat.state == null or g.combat.state.phase != "won": return
 	var session: int = g.battle_session
 	g.advancing_to_reward = true
 	g.play_sfx("battle_victory")
-	var streak: int = int(g.profile.get("win_streak", 0)) + 1
-	g.profile.win_streak = streak
-	g.profile.max_win_streak = maxi(int(g.profile.get("max_win_streak", 0)), streak)
-	if g.profile.get("career_stats") is Dictionary:
-		g.profile.career_stats.current_win_streak = streak
-		g.profile.career_stats.longest_win_streak = maxi(int(g.profile.career_stats.get("longest_win_streak", 0)), streak)
-	SpiritSave.write(g.profile)
+	if not _is_zero_stakes_battle() and g.battle_result_recorded_session != session:
+		g.battle_result_recorded_session = session
+		g._record_battle_result(true)
 	if g.is_inside_tree() and g.get_tree() != null:
 		await g.get_tree().create_timer(g._battle_delay(0.8)).timeout
 	if g.battle_session != session:
@@ -5083,7 +5093,7 @@ func _advance_to_reward() -> void:
 			return
 		else:
 			g._toast(g.t("ui.sandbox_complete_toast"), g.JADE)
-		g.show_camp()
+		g.show_challenges()
 		return
 	g.show_reward()
 
@@ -6460,7 +6470,9 @@ func _leave_battle() -> void:
 	_reset_hitstop()
 	if g.has_method("_set_low_hp_tension_audio"):
 		g._set_low_hp_tension_audio(false)
-	if g.combat != null and g.combat.state != null and g.combat.state.phase != "won":
+	var return_dest: String = _battle_return_destination()
+	var was_zero_stakes: bool = _is_zero_stakes_battle()
+	if not was_zero_stakes and g.combat != null and g.combat.state != null and g.combat.state.phase != "won":
 		g.profile.win_streak = 0
 		if g.profile.get("career_stats") is Dictionary:
 			g.profile.career_stats.current_win_streak = 0
@@ -6486,28 +6498,16 @@ func _leave_battle() -> void:
 	g.active_modifier = {}
 	if g.auto_battle_active: g.stop_auto_battle("manual")
 
-	var was_sandbox: bool = g.in_sandbox
-	var was_boss_rush: bool = g.in_boss_rush
-	var was_curse_run: bool = g.in_curse_run
-	var was_world_event: bool = g.in_world_event
-	var was_abyss: bool = g.in_abyss
-	var was_daily_trial: bool = g.in_daily_trial or g.in_daily_challenge
-	var was_phantom_arena: bool = g.in_phantom_arena
-	var was_ghost_arena: bool = g.in_ghost_arena
-	var was_weekly_challenge: bool = g.in_weekly_challenge
 	var was_draft_battle: bool = g.in_draft_battle
 	_clear_all_mode_flags()
 
-	if was_sandbox:
+	if was_zero_stakes:
 		# Zero-stakes: profile.health was never touched on the way in, so there is nothing to
 		# restore and nothing worth writing to disk on the way out either.
-		g.show_camp()
-		return
-	if was_boss_rush or was_curse_run or was_world_event or was_abyss or was_daily_trial or was_phantom_arena or was_ghost_arena or was_weekly_challenge:
-		# A loss or early retreat costs the attempt, not the run/floor progress; restore HP and return.
-		g.profile.health = 60
-		SpiritSave.write(g.profile)
-		g.show_camp()
+		match return_dest:
+			"camp": g.show_camp()
+			"challenges": g.show_challenges()
+			_: g.show_map()
 		return
 	if was_draft_battle:
 		# A loss counts against SpiritContent.DRAFT_LOSS_CAP rather than ending the run
@@ -6533,7 +6533,10 @@ func _leave_battle() -> void:
 		return
 	g.profile.health = 60
 	SpiritSave.write(g.profile)
-	g.show_map()
+	match return_dest:
+		"camp": g.show_camp()
+		"challenges": g.show_challenges()
+		_: g.show_map()
 
 static func _hypergeom_at_least_one(total_cards: int, target_cards: int, draw_count: int) -> float:
 	if total_cards <= 0 or target_cards <= 0 or draw_count <= 0: return 0.0

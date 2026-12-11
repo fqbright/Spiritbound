@@ -93,7 +93,7 @@ func create(seed: int, encounter: Dictionary, deck: Array, player_health: int, u
 		dominant_archetype = "archetype_stone"
 	elif int(elem_tally.get("poison", 0)) >= 4 or int(elem_tally.get("wood", 0)) >= 4:
 		dominant_archetype = "archetype_poison"
-	elif int(elem_tally.get("wind", 0)) >= 4 or int(elem_tally.get("thunder", 0)) >= 4:
+	elif int(elem_tally.get("gale", 0)) + int(elem_tally.get("wind", 0)) >= 4 or int(elem_tally.get("thunder", 0)) >= 4:
 		dominant_archetype = "archetype_wind"
 	state = {
 		"player":{"health":player_health,"max_health":60,"shield":0,"burn":0,"poison":0,"focus":0,"strength":0,"weak":0,"vulnerable":0}, "enemies":enemies,
@@ -356,6 +356,7 @@ func use_alchemy_pill(pill_id: String) -> bool:
 	var recipe: Dictionary = SpiritContent.ALCHEMY_RECIPES.get(pill_id, {})
 	if recipe.is_empty(): return false
 	state.pill_used_this_combat = true
+	state.undo_state = {}
 	var eff: Dictionary = recipe.get("effect", {})
 	var mult: float = 1.5 if state.get("destiny_boons", []).has("alchemical_physique") else 1.0
 	if eff.has("energy"):
@@ -364,6 +365,8 @@ func use_alchemy_pill(pill_id: String) -> bool:
 	if eff.has("shield"):
 		var gain_s: int = int(round(float(eff.shield) * mult))
 		state.player.shield += gain_s
+		if state.has("stats"):
+			state.stats.shield_gained = int(state.stats.get("shield_gained", 0)) + gain_s
 	if eff.has("heal"):
 		var gain_h: int = int(round(float(eff.heal) * mult))
 		state.player.health = mini(state.player.max_health, state.player.health + gain_h)
@@ -497,9 +500,12 @@ func claim_epiphany(boon_id: String) -> bool:
 	if state.has("epiphany_triggered") and not bool(state.get("epiphany_triggered", false)): return false
 	if not (boon_id in ["shield", "energy", "drain"]): return false
 	state.epiphany_claimed = true
+	state.undo_state = {}
 	match boon_id:
 		"shield":
 			state.player.shield += 15
+			if state.has("stats"):
+				state.stats.shield_gained = int(state.stats.get("shield_gained", 0)) + 15
 		"energy":
 			state.energy += 2
 		"drain":
@@ -513,6 +519,7 @@ func can_cast_ultimate() -> bool:
 func cast_ultimate(target_index: int = 0) -> bool:
 	if not can_cast_ultimate(): return false
 	state.qi_gauge = 0
+	state.undo_state = {}
 	var h_class: String = str(state.get("hero_class", "fox_spirit"))
 	var resolved_target: int = target_index
 	if resolved_target < 0 or resolved_target >= state.enemies.size() or int(state.enemies[resolved_target].get("health", 0)) <= 0:
@@ -2118,7 +2125,10 @@ func activate_familiar_ultimate() -> Dictionary:
 	if int(state.get("familiar_qi", 0)) < 100:
 		return {"ok": false, "reason": "qi_not_full"}
 	state.familiar_qi = 0
+	state.undo_state = {}
 	state.player.shield = int(state.player.get("shield", 0)) + 14
+	if state.has("stats"):
+		state.stats.shield_gained = int(state.stats.get("shield_gained", 0)) + 14
 	for enemy in state.enemies:
 		if enemy.health > 0:
 			enemy.weak = int(enemy.get("weak", 0)) + 2

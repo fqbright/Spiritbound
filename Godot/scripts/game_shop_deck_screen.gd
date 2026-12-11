@@ -250,7 +250,21 @@ func _show_card_upgrade_diff_modal(card: Dictionary, up_lvl: int) -> void:
 	surge_v.add_child(g._label(g.t("ui.upgrade_diff_surge_desc"), 10, Color("fed7aa"), HORIZONTAL_ALIGNMENT_LEFT, true))
 	list.add_child(surge_box)
 
-func show_deck_upgrade(return_callback: Callable, on_done := Callable()) -> void:
+func _has_upgradable_deck_card() -> bool:
+	var seen_ids: Dictionary = {}
+	for card_id in g.profile.deck:
+		var cid: String = str(card_id)
+		if seen_ids.has(cid):
+			continue
+		seen_ids[cid] = true
+		var card: Dictionary = g.content.card(cid)
+		if card.is_empty():
+			continue
+		if int(g.profile.upgrades.get(cid, 0)) < SpiritContent.MAX_CARD_UPGRADE:
+			return true
+	return false
+
+func show_deck_upgrade(return_callback: Callable, on_done := Callable(), before_apply := Callable()) -> void:
 	g._clear(); g._play_music(false)
 	g._back_action = return_callback
 	var page := g._create_page(12)
@@ -320,6 +334,9 @@ func show_deck_upgrade(return_callback: Callable, on_done := Callable()) -> void
 			var next_lvl := up_lvl + 1
 			var flow_title := ("+1 " if up_lvl == 0 else (g.t("ui.awaken_btn") + "·")) + g.t("ui.upgrade_branch_flow")
 			var flow_btn := g._button(flow_title, func():
+				if before_apply.is_valid() and not bool(before_apply.call()):
+					return_callback.call()
+					return
 				g.profile.upgrades[card_id] = next_lvl
 				if not g.profile.get("card_branches") is Dictionary: g.profile.card_branches = {}
 				g.profile.card_branches[card_id] = "flow"
@@ -334,6 +351,9 @@ func show_deck_upgrade(return_callback: Callable, on_done := Callable()) -> void
 
 			var surge_title := ("+1 " if up_lvl == 0 else (g.t("ui.awaken_btn") + "·")) + g.t("ui.upgrade_branch_surge")
 			var surge_btn := g._button(surge_title, func():
+				if before_apply.is_valid() and not bool(before_apply.call()):
+					return_callback.call()
+					return
 				g.profile.upgrades[card_id] = next_lvl
 				if not g.profile.get("card_branches") is Dictionary: g.profile.card_branches = {}
 				g.profile.card_branches[card_id] = "surge"
@@ -517,6 +537,22 @@ func _buy_rune(rune: Dictionary, price_gold: int, price_jade: int, display_name:
 	show_shop()
 
 func _buy_consumable(item: Dictionary, price_gold: int, price_jade: int, display_name: String) -> void:
+	if str(item.id) == "upgrade_stone":
+		if not _has_upgradable_deck_card():
+			g._toast(g.t("ui.shop_upgrade_stone_all_maxed"), g.MUTED)
+			return
+		if not _can_pay(price_gold, price_jade):
+			g._toast(g.t("ui.shop_no_gold"))
+			return
+		g._haptic("tap")
+		show_deck_upgrade(show_shop, show_shop, func() -> bool:
+			if not _spend_payment(price_gold, price_jade):
+				g._toast(g.t("ui.shop_no_gold"))
+				return false
+			g._advance_quest("shop_purchase", 1)
+			return true
+		)
+		return
 	if not _spend_payment(price_gold, price_jade):
 		g._toast(g.t("ui.shop_no_gold"))
 		return
@@ -549,9 +585,6 @@ func _buy_consumable(item: Dictionary, price_gold: int, price_jade: int, display
 			g._toast(g.tf("ui.shop_item_bought", display_name), Color("c79bff"))
 			SpiritSave.write(g.profile)
 			show_shop()
-		"upgrade_stone":
-			SpiritSave.write(g.profile)
-			show_deck_upgrade(show_shop)
 	g._advance_quest("shop_purchase", 1)
 	g._haptic("tap")
 
@@ -877,6 +910,9 @@ func _shop_specialties_shelf() -> Control:
 		if costs.is_empty(): costs.append(["gold", 0])
 
 		var buy_btn := g._currency_button(costs, func():
+			if str(item.id) == "upgrade_stone" and not _has_upgradable_deck_card():
+				g._toast(g.t("ui.shop_upgrade_stone_all_maxed"), g.MUTED)
+				return
 			_confirm_purchase("ShopConfirmItem_%s" % str(item.id), g.t("ui.shop_confirm_item_title"),
 				[item_name, item_desc], p_gold, p_jade, item_color,
 				func(): _buy_consumable(item, p_gold, p_jade, item_name))
@@ -992,7 +1028,7 @@ func _build_shop_exchange(page: VBoxContainer) -> void:
 
 		var card_name: String = g.content.text(card.nameKey, g.lang)
 		texts.add_child(g._label("%s  ×%d" % [card_name, count], 12, g.TEXT))
-		texts.add_child(g._label("%s · %s" % [g.t("kind.%s" % card.get("kind", "Skill")), g.t("rarity.%s" % card.get("rarity", "Common"))], 9, g.GOLD))
+		texts.add_child(g._label("%s · %s" % [g.t("kind.%s" % card.get("kind", "Skill")), g.t("rarity.%s" % card.get("rarity", "Common"))], 10, g.GOLD))
 
 		var is_soulbound: bool = g.content.is_card_soulbound(card_id)
 		if is_soulbound:
@@ -1087,7 +1123,7 @@ func _build_shop_exchange(page: VBoxContainer) -> void:
 		var card_name: String = g.content.text(card.nameKey, g.lang)
 		var owned_cnt: int = int(g.profile.collection.get(card.id, 0))
 		texts.add_child(g._label("%s%s" % [card_name, " (×%d)" % owned_cnt if owned_cnt > 0 else ""], 12, g.TEXT))
-		texts.add_child(g._label("%s · %s" % [g.t("kind.%s" % card.get("kind", "Skill")), g.t("rarity.%s" % card.get("rarity", "Common"))], 9, g.GOLD))
+		texts.add_child(g._label("%s · %s" % [g.t("kind.%s" % card.get("kind", "Skill")), g.t("rarity.%s" % card.get("rarity", "Common"))], 10, g.GOLD))
 
 		var craft_btn := g._currency_button([["dust", craft_cost]], func():
 			_confirm_shop_action("ShopConfirmCraft", g.t("ui.shop_craft_confirm_title"),
@@ -1100,6 +1136,7 @@ func _build_shop_exchange(page: VBoxContainer) -> void:
 					if int(g.profile.collection.get(card.id, 0)) == 0:
 						g._advance_quest("collect_cards", 1)
 					g.profile.collection[card.id] = int(g.profile.collection.get(card.id, 0)) + 1
+					g._mark_discovered("cards", card.id)
 					SpiritSave.write(g.profile)
 					g._haptic("heavy")
 					g._toast(g.tf("ui.transmute_success_toast", card_name), g.GOLD)
@@ -1529,10 +1566,14 @@ func _build_deck_analytics_box() -> PanelContainer:
 	return box
 
 func _evaluate_deck_archetype(p_deck: Array) -> Dictionary:
-	var counts := {"fire": 0, "poison": 0, "stone": 0, "thunder": 0, "water": 0}
+	var counts := {"fire": 0, "poison": 0, "stone": 0, "thunder": 0, "gale": 0, "water": 0}
 	for cid in p_deck:
 		var c := g.content.card(cid)
 		var el: String = str(c.get("element", "")).to_lower()
+		if el == "wind":
+			el = "gale"
+		elif el == "frost" or el == "ice":
+			el = "water"
 		if el in counts:
 			counts[el] += 1
 		else:
@@ -1576,6 +1617,14 @@ func _evaluate_deck_archetype(p_deck: Array) -> Dictionary:
 				result.name = g.t("ui.archetype_combo")
 				result.icon = "ϟ"
 				result.icon_path = "res://assets/icons/rune_chain.png"
+			"gale":
+				result.name = g.t("ui.archetype_gale")
+				result.icon = "༄"
+				result.icon_path = "res://assets/icons/rune_chain.png"
+			"water":
+				result.name = g.t("ui.archetype_water")
+				result.icon = "≈"
+				result.icon_path = "res://assets/icons/rune_cleanse.png"
 	return result
 
 func _calc_preset_archetype(p_deck: Array) -> String:
@@ -1593,12 +1642,12 @@ func _calc_preset_archetype(p_deck: Array) -> String:
 			top_el = el
 	if top_cnt >= 3:
 		match top_el:
-			"fire": return "火" if g.lang == "zh-Hans" else "F"
-			"frost", "water": return "霜" if g.lang == "zh-Hans" else "I"
-			"thunder", "gale": return "雷" if g.lang == "zh-Hans" else "V"
-			"stone": return "岩" if g.lang == "zh-Hans" else "S"
-			"poison": return "毒" if g.lang == "zh-Hans" else "P"
-	return "剑" if g.lang == "zh-Hans" else "★"
+			"fire": return g.t("ui.preset_arch_fire")
+			"frost", "water": return g.t("ui.preset_arch_water")
+			"thunder", "gale": return g.t("ui.preset_arch_wind")
+			"stone": return g.t("ui.preset_arch_stone")
+			"poison": return g.t("ui.preset_arch_poison")
+	return g.t("ui.preset_arch_balanced")
 
 func _resolve_preset_name(slot_idx: int) -> String:
 	var raw_name: String = str(g.profile.get("deck_preset_names", {}).get(str(slot_idx), "")).strip_edges()

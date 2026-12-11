@@ -14,6 +14,7 @@ func _init(game: SpiritGame) -> void:
 	g = game
 
 func show_compendium() -> void:
+	g.current_screen_name = "compendium"
 	g._clear(); g._play_music(false)
 	g._back_action = show_camp
 	var page := g._create_page(6)
@@ -961,6 +962,7 @@ func _account_panel() -> Control:
 	return panel
 
 func show_quests() -> void:
+	g.current_screen_name = "quests"
 	g._clear(); g._play_music(false)
 	g._back_action = g.show_map
 	var page := g._create_page(8)
@@ -1246,6 +1248,7 @@ func show_camp() -> void:
 	if g.camp_tab == "challenges":
 		show_challenges()
 		return
+	g.current_screen_name = "camp"
 	g._clear(); g._play_music(false)
 	g._back_action = g.show_map
 	var page := g._create_page(6)
@@ -1301,6 +1304,7 @@ func show_camp() -> void:
 		_: _build_camp_character(list)
 
 func show_challenges() -> void:
+	g.current_screen_name = "challenges"
 	g._clear(); g._play_music(false)
 	g._back_action = g.show_map
 	var page := g._create_page(6)
@@ -1747,17 +1751,34 @@ func _herb_garden_and_cauldron_section() -> Control:
 		pill_title_row.add_child(pill_title_lbl)
 		info_box.add_child(pill_title_row)
 		info_box.add_child(g._label(r_desc, 10, Color("94a3b8"), HORIZONTAL_ALIGNMENT_LEFT, true))
+		var recipe_cost: Dictionary = recipe.get("cost", {})
+		var cost_parts: PackedStringArray = PackedStringArray()
+		var can_afford_herbs := true
+		for herb_k in recipe_cost:
+			var need: int = int(recipe_cost[herb_k])
+			var have: int = int(herbs.get(herb_k, 0))
+			if have < need:
+				can_afford_herbs = false
+			cost_parts.append("%s ×%d" % [g.t("ui.herb_%s" % str(herb_k)), need])
+		var cost_text: String = g.tf("ui.alchemy_cost_fmt", g.t("ui.list_separator").join(cost_parts))
+		var cost_col: Color = Color("6ee7b7") if can_afford_herbs else Color("fca5a5")
+		var cost_lbl := g._label(cost_text, 10, cost_col, HORIZONTAL_ALIGNMENT_LEFT, true)
+		cost_lbl.name = "PillCostLabel_%s" % r_id
+		info_box.add_child(cost_lbl)
 		r_row.add_child(info_box)
 
+		var craft_bg: Color = Color("2d261e") if can_afford_herbs else Color("1a1b1f")
 		var craft_btn := g._button(g.t("ui.craft_pill_btn"), func():
 			if SpiritSave.craft_pill(g.profile, r_id):
 				g._toast(g.tf("ui.pill_crafted_fmt", r_name), g.GOLD)
 				show_camp()
 			else:
 				g._toast(g.t("ui.pill_insufficient_herbs"), Color("f87171"))
-		, Color("2d261e"), Vector2(88, 44))
+		, craft_bg, Vector2(88, 44))
 		craft_btn.name = "CraftPillBtn_" + r_id
 		craft_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		if not can_afford_herbs:
+			craft_btn.add_theme_color_override("font_color", Color("a8b5bd"))
 		r_row.add_child(craft_btn)
 
 		recipes_box.add_child(r_row)
@@ -1783,6 +1804,9 @@ func _astral_roots_section() -> Control:
 	var sparks: int = int(g.profile.get("astral_sparks", 0))
 	head.add_child(g._label(g.tf("ui.astral_sparks_label", sparks), 10, g.GOLD))
 	vbox.add_child(head)
+	var cost_sub := g._label(g.t("ui.astral_roots_cost_sub"), 10, Color("94a3b8"), HORIZONTAL_ALIGNMENT_LEFT, true)
+	cost_sub.name = "AstralRootsCostSub"
+	vbox.add_child(cost_sub)
 
 	var roots_grid := GridContainer.new()
 	roots_grid.columns = 5
@@ -1814,14 +1838,15 @@ func _astral_roots_section() -> Control:
 		rc_box.add_child(g._label("Lv.%d" % r_lvl, 10, Color("f3e8cf"), HORIZONTAL_ALIGNMENT_CENTER))
 		var on_attune := func():
 			var cur_sparks: int = int(g.profile.get("astral_sparks", 0))
+			var cur_lvl: int = int(g.profile.get("astral_roots", {}).get(r_k, 0))
 			if cur_sparks <= 0:
 				var d_cost := 40
 				if int(g.profile.get("spirit_dust", 0)) < d_cost:
 					g._toast(g.t("ui.astral_need_cost_toast"), Color("ff8a8a"))
 					return
-				g.profile.spirit_dust = int(g.profile.get("spirit_dust", 0)) - d_cost
-			else:
-				g.profile.astral_sparks = cur_sparks - 1
+				_show_astral_dust_confirm_modal(r_k, cur_lvl, r_col)
+				return
+			g.profile.astral_sparks = cur_sparks - 1
 			if not g.profile.get("astral_roots") is Dictionary:
 				g.profile.astral_roots = {"metal":0,"wood":0,"water":0,"fire":0,"earth":0}
 			g.profile.astral_roots[r_k] = int(g.profile.astral_roots.get(r_k, 0)) + 1
@@ -1835,6 +1860,74 @@ func _astral_roots_section() -> Control:
 		roots_grid.add_child(root_card)
 
 	return panel
+
+func _show_astral_dust_confirm_modal(r_k: String, r_lvl: int, r_col: Color) -> void:
+	if g.overlay == null or g.overlay.get_node_or_null("AstralDustConfirmModal") != null:
+		return
+	var close := func():
+		var stale: Node = g.overlay.get_node_or_null("AstralDustConfirmModal")
+		if stale != null:
+			if stale.get_parent() != null: stale.get_parent().remove_child(stale)
+			stale.queue_free()
+
+	var modal := g._modal_dialog("AstralDustConfirmModal", close)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	modal.add_child(center)
+
+	var vp_w: int = int(g.get_viewport_rect().size.x)
+	var panel := PanelContainer.new()
+	panel.name = "AstralDustConfirmModalPanel"
+	panel.custom_minimum_size = Vector2(mini(330, vp_w - 24), 0)
+	panel.add_theme_stylebox_override("panel", g._panel(Color("0b171c"), 14, r_col))
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	center.add_child(panel)
+
+	var pad := MarginContainer.new()
+	for s in ["left", "right"]: pad.add_theme_constant_override("margin_%s" % s, 16)
+	for s in ["top", "bottom"]: pad.add_theme_constant_override("margin_%s" % s, 14)
+	panel.add_child(pad)
+
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 10)
+	pad.add_child(col)
+
+	var title_lbl := g._label(g.t("ui.astral_dust_confirm_title"), 15, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER, true)
+	title_lbl.name = "AstralDustConfirmTitle"
+	col.add_child(title_lbl)
+
+	var root_label: String = g.t("ui.astral_root_%s" % r_k)
+	var body_lbl := g._label(g.tf("ui.astral_dust_confirm_body_fmt", [root_label, r_lvl, r_lvl + 1]), 11, g.TEXT, HORIZONTAL_ALIGNMENT_CENTER, true)
+	body_lbl.name = "AstralDustConfirmBody"
+	col.add_child(body_lbl)
+
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 10)
+	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_child(buttons)
+
+	var cancel_btn := g._button(g.t("ui.confirm_cancel"), close, Color("1b2a30"), Vector2(110, 44))
+	cancel_btn.name = "AstralDustCancelBtn"
+	buttons.add_child(cancel_btn)
+
+	var confirm_btn := g._button(g.t("ui.astral_dust_confirm_btn"), func():
+		var d_cost := 40
+		if int(g.profile.get("spirit_dust", 0)) < d_cost:
+			close.call()
+			g._toast(g.t("ui.astral_need_cost_toast"), Color("ff8a8a"))
+			return
+		g.profile.spirit_dust = int(g.profile.get("spirit_dust", 0)) - d_cost
+		if not g.profile.get("astral_roots") is Dictionary:
+			g.profile.astral_roots = {"metal":0,"wood":0,"water":0,"fire":0,"earth":0}
+		g.profile.astral_roots[r_k] = int(g.profile.astral_roots.get(r_k, 0)) + 1
+		SpiritSave.write(g.profile)
+		close.call()
+		g._toast("✦ " + g.t("ui.astral_root_%s" % r_k) + " Lv.%d ✦" % g.profile.astral_roots[r_k], r_col)
+		show_camp()
+	, Color("2d1e46"), Vector2(132, 44))
+	confirm_btn.name = "AstralDustConfirmBtn"
+	buttons.add_child(confirm_btn)
 
 func _hero_spotlight_section() -> Control:
 	var current_class_id: String = str(g.profile.get("hero_class", "fox_spirit"))
@@ -2047,6 +2140,7 @@ func _request_hero_switch(hero: Dictionary) -> void:
 		g.profile.deck = target_deck.duplicate()
 		for cid in target_deck:
 			g.profile.collection[cid] = maxi(int(g.profile.collection.get(cid, 0)), target_deck.count(cid))
+			g._mark_discovered("cards", str(cid))
 		if not (g.profile.get("deck_presets") is Dictionary):
 			g.profile.deck_presets = {}
 		g.profile.deck_presets[str(int(g.profile.get("active_deck_preset", 1)))] = g.profile.deck.duplicate()
@@ -3720,6 +3814,7 @@ func _restore_season_pass() -> void:
 		show_season_pass()
 
 func show_season_pass() -> void:
+	g.current_screen_name = "season_pass"
 	g._clear(); g._play_music(false)
 	g._back_action = show_quests
 	var page := g._create_page(8)
@@ -4005,7 +4100,14 @@ func _show_draft_pick_phase() -> void:
 
 	# Current Deck summary at bottom
 	var current_deck: Array = draft.get("deck", [])
-	content_col.add_child(g._label(g.tf("ui.draft_deck_progress_fmt", [current_deck.size(), ", ".join(current_deck)]), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	content_col.add_child(g._label(g.tf("ui.draft_deck_progress_fmt", [current_deck.size(), _localized_deck_summary(current_deck)]), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+
+func _localized_deck_summary(card_ids: Array) -> String:
+	var names: PackedStringArray = PackedStringArray()
+	for cid in card_ids:
+		var s_cid: String = str(cid)
+		names.append(g._card_name(g.content.card(s_cid), s_cid))
+	return g.t("ui.list_separator").join(names)
 
 func _pick_draft_card(card_id: String) -> void:
 	var draft: Dictionary = g.profile.draft_arena
@@ -4049,7 +4151,7 @@ func _show_draft_battle_ready() -> void:
 	col.add_child(g._label(g.t("ui.draft_deck_label"), 12, g.TEXT))
 
 	var deck: Array = draft.get("deck", [])
-	col.add_child(g._label(", ".join(deck), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	col.add_child(g._label(_localized_deck_summary(deck), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
 	var start_battle_btn := g._button(g.tf("ui.draft_next_opponent_fmt", wins + 1), _start_draft_battle, g.EMBER, Vector2(0, 44))
 	start_battle_btn.name = "DraftStartBattleBtn"
@@ -5381,12 +5483,19 @@ func _spiritual_roots_section() -> Control:
 
 	var pts: int = int(g.profile.get("spiritual_root_points", 0))
 	var title_row := HBoxContainer.new()
-	var title_lbl := g._label(g.t("ui.spiritual_roots_title"), 13, Color("38bdf8"), HORIZONTAL_ALIGNMENT_LEFT)
+	title_row.add_theme_constant_override("separation", 6)
+	var title_lbl := g._label(g.t("ui.spiritual_roots_title"), 13, Color("38bdf8"), HORIZONTAL_ALIGNMENT_LEFT, true)
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	title_row.add_child(title_lbl)
 	var pts_text: String = g.tf("ui.spiritual_root_pts_fmt", pts)
 	var pts_lbl := g._label(pts_text, 11, g.GOLD, HORIZONTAL_ALIGNMENT_RIGHT)
+	pts_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	title_row.add_child(pts_lbl)
+	var info_btn := g._button("i", _show_spiritual_roots_info_modal, Color("17363e"), Vector2(44, 44))
+	info_btn.name = "SpiritualRootsInfoBtn"
+	info_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	title_row.add_child(info_btn)
 	vbox.add_child(title_row)
 	vbox.add_child(g._label(g.t("ui.spiritual_roots_sub"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
@@ -5414,6 +5523,9 @@ func _spiritual_roots_section() -> Control:
 		var short_name: String = elem.capitalize() if g.lang == "en" else elem_name.left(2)
 		var btn_bg: Color = elem_colors.get(elem, Color("1e293b")) if pts > 0 else Color("0f172a")
 		var b := g._button("%s:%d" % [short_name, val], func():
+			if int(g.profile.get("spiritual_root_points", 0)) <= 0:
+				_show_spiritual_roots_info_modal()
+				return
 			if SpiritSave.invest_spiritual_root(g.profile, elem):
 				var succ_msg: String = g.tf("ui.spiritual_root_upgraded_toast", [elem_name, val + 1])
 				g._toast(succ_msg, g.GOLD)
@@ -5434,6 +5546,70 @@ func _spiritual_roots_section() -> Control:
 		row.add_child(b)
 	vbox.add_child(row)
 	return panel
+
+func _show_spiritual_roots_info_modal() -> void:
+	if g.overlay == null or g.overlay.get_node_or_null("SpiritualRootsInfoModal") != null:
+		return
+	var close := func():
+		var stale: Node = g.overlay.get_node_or_null("SpiritualRootsInfoModal")
+		if stale != null:
+			if stale.get_parent() != null: stale.get_parent().remove_child(stale)
+			stale.queue_free()
+
+	var modal := g._modal_dialog("SpiritualRootsInfoModal", close)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	modal.add_child(center)
+
+	var vp_w: int = int(g.get_viewport_rect().size.x)
+	var panel := PanelContainer.new()
+	panel.name = "SpiritualRootsInfoModalPanel"
+	panel.custom_minimum_size = Vector2(mini(340, vp_w - 24), 0)
+	panel.add_theme_stylebox_override("panel", g._panel(Color("0b171c"), 14, Color("38bdf8")))
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	center.add_child(panel)
+
+	var pad := MarginContainer.new()
+	for s in ["left", "right"]: pad.add_theme_constant_override("margin_%s" % s, 16)
+	for s in ["top", "bottom"]: pad.add_theme_constant_override("margin_%s" % s, 14)
+	panel.add_child(pad)
+
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 8)
+	pad.add_child(col)
+
+	var title_lbl := g._label(g.t("ui.spiritual_roots_info_title"), 15, Color("38bdf8"), HORIZONTAL_ALIGNMENT_CENTER, true)
+	title_lbl.name = "SpiritualRootsInfoTitle"
+	col.add_child(title_lbl)
+
+	var roots: Dictionary = g.profile.get("spiritual_roots", {"metal": 1, "wood": 1, "water": 1, "fire": 1, "earth": 1})
+	var elem_cols := {
+		"metal": Color("e2e8f0"),
+		"wood": Color("86efac"),
+		"water": Color("7dd3fc"),
+		"fire": Color("fdba74"),
+		"earth": Color("fde047")
+	}
+	for elem in ["metal", "wood", "water", "fire", "earth"]:
+		var val: int = int(roots.get(elem, 1))
+		var elem_perk: Dictionary = g.content.SPIRITUAL_ROOT_PERKS.get(elem, {})
+		var elem_name: String = str(elem_perk.get("name_zh" if g.lang != "en" else "name_en", elem))
+		var elem_desc: String = str(elem_perk.get("desc_zh" if g.lang != "en" else "desc_en", ""))
+		var row_lbl := g._label(g.tf("ui.spiritual_roots_info_row_fmt", [elem_name, val, elem_desc]), 11, elem_cols.get(elem, g.TEXT), HORIZONTAL_ALIGNMENT_LEFT, true)
+		row_lbl.name = "SpiritualRootPerkRow_%s" % elem
+		col.add_child(row_lbl)
+
+	var earn_lbl := g._label(g.t("ui.spiritual_roots_info_earn"), 10, g.GOLD, HORIZONTAL_ALIGNMENT_LEFT, true)
+	earn_lbl.name = "SpiritualRootsEarnTip"
+	col.add_child(earn_lbl)
+
+	var btn_row := HBoxContainer.new()
+	btn_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_child(btn_row)
+	var close_btn := g._button(g.t("ui.close"), close, Color("17363e"), Vector2(120, 44))
+	close_btn.name = "SpiritualRootsInfoCloseBtn"
+	btn_row.add_child(close_btn)
 
 func _endless_pagoda_section() -> Control:
 	var panel := PanelContainer.new()
@@ -5752,7 +5928,7 @@ func _card_fusion_section() -> Control:
 
 	texts.add_child(g._label(g.t("ui.card_fusion_title"), 14, Color("67e8f9")))
 	var fused_cnt: int = g.profile.get("fused_cards", {}).size() if (g.profile.get("fused_cards") is Dictionary) else 0
-	texts.add_child(g._label(g.t("ui.card_fusion_sub") + (" (%d)" % fused_cnt), 9, g.MUTED))
+	texts.add_child(g._label(g.t("ui.card_fusion_sub") + (" (%d)" % fused_cnt), 10, g.MUTED))
 
 	var open_btn := g._button(g.t("ui.card_fusion_open"), show_card_fusion_modal, Color("0e7490"), Vector2(90, 44))
 	open_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
