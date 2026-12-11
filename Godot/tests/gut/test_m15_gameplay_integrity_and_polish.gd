@@ -467,7 +467,16 @@ func test_all_4_hero_classes_ultimates_healthbar_and_portraits():
 					found_hero_name = true
 			assert_true(found_hero_name, "[%s/%s] PlayerHealthBar displays '%s'" % [lang_code, hid, expected_name])
 
-			# 3. Cast ultimate with lethal damage transitions phase == "won" via _damage_enemy()
+			# 3. Cast ultimate: verify shadow_stalker draws 2 on a non-lethal cast, then verify lethal transition to "won"
+			if hid == "shadow_stalker":
+				g.combat.state.qi_gauge = 100
+				g.combat.state.enemies[0].max_health = maxi(100, int(g.combat.state.enemies[0].max_health))
+				g.combat.state.enemies[0].health = 100
+				var nonlethal_pre_hand: int = g.combat.state.hand.size()
+				assert_true(g.combat.cast_ultimate(0), "[%s/%s] non-lethal cast_ultimate succeeds" % [lang_code, hid])
+				assert_eq(str(g.combat.state.phase), "player", "Non-lethal shadow_stalker ultimate keeps phase == 'player'")
+				assert_eq(g.combat.state.hand.size(), mini(10, nonlethal_pre_hand + 2), "shadow_stalker ultimate draws 2 cards")
+				assert_gte(int(g.combat.state.enemies[0].get("vulnerable", 0)), 2, "shadow_stalker ultimate applies 2 vulnerable")
 			g.combat.state.qi_gauge = 100
 			g.combat.state.enemies[0].health = 10
 			var pre_hand: int = g.combat.state.hand.size()
@@ -484,7 +493,7 @@ func test_all_4_hero_classes_ultimates_healthbar_and_portraits():
 			if hid == "stone_sentinel":
 				assert_eq(int(g.combat.state.player.shield), pre_shield + 25, "stone_sentinel ultimate grants +25 shield")
 			elif hid == "shadow_stalker":
-				assert_eq(g.combat.state.hand.size(), mini(10, pre_hand + 2), "shadow_stalker ultimate draws 2 cards")
+				assert_eq(g.combat.state.hand.size(), pre_hand, "shadow_stalker lethal ultimate skips post-win draw")
 				assert_gte(int(g.combat.state.enemies[0].get("vulnerable", 0)), 2, "shadow_stalker ultimate applies 2 vulnerable")
 			elif hid == "miasma_witch":
 				assert_gte(int(g.combat.state.enemies[0].get("poison", 0)), 6, "miasma_witch ultimate applies 6 poison")
