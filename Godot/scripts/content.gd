@@ -1118,12 +1118,32 @@ func _register_dual_element_cards() -> void:
 
 var custom_cards: Dictionary = {}
 
+func clear_custom_cards() -> void:
+	custom_cards.clear()
+
+func all_cards_including_custom() -> Array:
+	var result: Array = []
+	var seen: Dictionary = {}
+	for value in cards:
+		var cid: String = str(value.get("id", ""))
+		if not cid.is_empty():
+			seen[cid] = true
+		result.append(value)
+	for cid in custom_cards:
+		var c_data: Variant = custom_cards[cid]
+		if c_data is Dictionary and not seen.has(str(cid)):
+			seen[str(cid)] = true
+			result.append(c_data)
+	return result
+
 func register_custom_card(card_data: Dictionary) -> void:
 	if card_data.has("id"):
 		if not card_data.has("exhaust"):
 			card_data["exhaust"] = false
 		if not card_data.has("effects"):
 			card_data["effects"] = []
+		if not card_data.has("rarity") or str(card_data.get("rarity", "")).is_empty():
+			card_data["rarity"] = "Rare"
 		var cid := str(card_data.id)
 		custom_cards[cid] = card_data
 		if card_data.has("nameKey") and not str(card_data.nameKey).is_empty() and raw.has("translations"):
@@ -1730,7 +1750,7 @@ const ACHIEVEMENTS = [
 	# target against the live count so a future addition fails loudly instead of quietly
 	# making "collect all" completable early.
 	{"id":"collect_all","kind":"card_collection","target":173,"tier":"platinum","nameKey":"ach.collect_all.name","descKey":"ach.collect_all.desc"},
-	{"id":"relics_all","kind":"relic_count","target":11,"tier":"platinum","nameKey":"ach.relics_all.name","descKey":"ach.relics_all.desc"},
+	{"id":"relics_all","kind":"relic_count","target":41,"tier":"platinum","nameKey":"ach.relics_all.name","descKey":"ach.relics_all.desc"},
 	{"id":"mastery5","kind":"mastery_level","target":5,"tier":"gold","nameKey":"ach.mastery5.name","descKey":"ach.mastery5.desc"},
 	{"id":"abyss10","kind":"abyss_floor","target":10,"tier":"silver","nameKey":"ach.abyss10.name","descKey":"ach.abyss10.desc"},
 	{"id":"abyss30","kind":"abyss_floor","target":30,"tier":"platinum","nameKey":"ach.abyss30.name","descKey":"ach.abyss30.desc"},
@@ -3054,22 +3074,44 @@ const UI_TEXT = {
 	"kw.heal": {"zh-Hans":"回复：恢复指定数值的生命值，不超过上限。", "en":"Heal: Restore the specified HP, up to max."},
 	"kw.draw": {"zh-Hans":"抽牌：从抽牌堆抽取指定数量的卡牌到手牌。", "en":"Draw: Draw the specified number of cards from your draw pile."},
 	"kw.burn": {"zh-Hans":"燃烧：每回合开始时对目标造成等量伤害，每回合递减1层。", "en":"Burn: Deals damage equal to stacks at turn start, decays by 1 each turn."},
-	"kw.focus": {"zh-Hans":"凝神：本次攻击额外增加等量伤害，使用后清零。", "en":"Focus: Adds to your next attack's damage, then resets to 0."},
+	"kw.focus": {"zh-Hans":"凝神：每层使下一次攻击额外增加3点伤害，攻击后清零。", "en":"+3 damage per stack on your next attack, then resets to 0."},
 	"kw.vulnerable": {"zh-Hans":"易伤：受到的伤害增加50%，每敌方回合递减1层。", "en":"Vulnerable: Take 50% more damage. Decays by 1 each enemy turn."},
 	"kw.weak": {"zh-Hans":"虚弱：造成的伤害减少25%，每敌方回合递减1层。", "en":"Weak: Deal 25% less damage. Decays by 1 each enemy turn."},
 	"kw.strength": {"zh-Hans":"力量：永久增加攻击牌的伤害，持续整场战斗。", "en":"Strength: Permanently increases attack card damage for this battle."},
-	"kw.poison": {"zh-Hans":"毒素：每回合开始对目标造成等同层数的伤害，且不会像灼烧一样自然衰减，只能被治疗或击杀清除。", "en":"Poison: Deals damage equal to its stacks at the start of each turn. Unlike Burn, it never decays on its own — only healing or a kill clears it."},
+	"kw.poison": {"zh-Hans":"毒素：每回合开始造成等同层数的伤害，不会自然衰减，仅可通过净化或击杀清除。", "en":"Deals damage equal to its stacks at the start of each turn. Unlike Burn, it never decays on its own — only cleansing or defeating the target clears it."},
 	"kw.pierce": {"zh-Hans":"贯穿：无视目标护盾，直接造成伤害。", "en":"Pierce: Ignores target's Shield, dealing damage directly to HP."},
 	"kw.cleave": {"zh-Hans":"横扫：同时命中所有存活的敌人。", "en":"Cleave: Hits all living enemies simultaneously."},
 	"kw.critical": {"zh-Hans":"暴击：造成双倍伤害。", "en":"Critical: Deals double damage."},
 	"kw.stun": {"zh-Hans":"眩晕：目标跳过下一回合的行动。", "en":"Stun: Target skips their next action."},
 	"kw.energy": {"zh-Hans":"能量：出牌所需的资源。每回合回复，随回合数递增。", "en":"Energy: Resource spent to play cards. Replenishes each turn, increasing over time."},
-	"kw.echo": {"zh-Hans":"回响：卡牌效果有50%概率触发第二次。", "en":"Echo: 50% chance to trigger the card's effect a second time."},
+	"kw.echo": {"zh-Hans":"回响：必定以50%效能再次触发该牌的效果。", "en":"Guaranteed to recast the card's effect a second time at 50% power."},
 	"kw.siphon": {"zh-Hans":"虹吸：将造成伤害的25%转化为护盾。", "en":"Siphon: Converts 25% of damage dealt into Shield."},
 	"kw.resonance": {"zh-Hans":"共鸣：根据之前打出的同元素卡牌数量增加伤害。", "en":"Resonance: Increases damage based on previously played same-element cards."},
 	"kw.boomerang": {"zh-Hans":"回旋：打出后不会进入弃牌堆，而是在下回合开始时飞回手牌。", "en":"Boomerang: Instead of going to the discard pile, returns to your hand at the start of next turn."},
 	"kw.reverb": {"zh-Hans":"余韵：打出时会在下回合开始时免费再施放一次完整效果。", "en":"Reverb: Queues a free full-power recast of this card's effect for the start of next turn."},
 	"kw.overload": {"zh-Hans":"过载：立即产生强力效果，但会削减下回合的能量上限(最低降至1点)。", "en":"Overload: An immediate burst effect that reduces next turn's energy cap (floored at 1)."},
+	"kw_label.damage": {"zh-Hans":"伤害", "en":"Damage"},
+	"kw_label.shield": {"zh-Hans":"护盾", "en":"Shield"},
+	"kw_label.heal": {"zh-Hans":"回复", "en":"Heal"},
+	"kw_label.draw": {"zh-Hans":"抽牌", "en":"Draw"},
+	"kw_label.burn": {"zh-Hans":"燃烧", "en":"Burn"},
+	"kw_label.focus": {"zh-Hans":"凝神", "en":"Focus"},
+	"kw_label.vulnerable": {"zh-Hans":"易伤", "en":"Vulnerable"},
+	"kw_label.weak": {"zh-Hans":"虚弱", "en":"Weak"},
+	"kw_label.strength": {"zh-Hans":"力量", "en":"Strength"},
+	"kw_label.pierce": {"zh-Hans":"贯穿", "en":"Pierce"},
+	"kw_label.cleave": {"zh-Hans":"横扫", "en":"Cleave"},
+	"kw_label.critical": {"zh-Hans":"暴击", "en":"Critical"},
+	"kw_label.stun": {"zh-Hans":"眩晕", "en":"Stun"},
+	"kw_label.energy": {"zh-Hans":"能量", "en":"Energy"},
+	"kw_label.echo": {"zh-Hans":"回响", "en":"Echo"},
+	"kw_label.siphon": {"zh-Hans":"虹吸", "en":"Siphon"},
+	"kw_label.resonance": {"zh-Hans":"共鸣", "en":"Resonance"},
+	"kw_label.poison": {"zh-Hans":"毒素", "en":"Poison"},
+	"kw_label.boomerang": {"zh-Hans":"回旋", "en":"Boomerang"},
+	"kw_label.reverb": {"zh-Hans":"余韵", "en":"Reverb"},
+	"kw_label.overload": {"zh-Hans":"过载", "en":"Overload"},
+	"ui.pill_disabled_practice": {"zh-Hans":"演武/残局模式不可使用丹药", "en":"Alchemy Pills are disabled in Practice & Puzzle modes"},
 	"ui.rest_title": {"zh-Hans":"灵火营地", "en":"Spirit Campfire"},
 	"ui.bonus_title": {"zh-Hans":"额外馈赠", "en":"Bonus Boon"},
 	"ui.bonus_prompt": {"zh-Hans":"你舍弃了休憩，换取了更丰厚的回报。", "en":"You forsook rest and claimed a richer prize."},
@@ -3900,7 +3942,7 @@ const UI_TEXT = {
 	"mutator.berserkers_pact.name": {"zh-Hans":"嗜血之约", "en":"Berserker's Pact"},
 	"mutator.berserkers_pact.desc": {"zh-Hans":"造成的伤害和受到的伤害都提高30%。", "en":"Damage dealt and damage taken are both +30%."},
 	"mutator.no_mercy.name": {"zh-Hans":"孤注一掷", "en":"No Mercy"},
-	"mutator.no_mercy.desc": {"zh-Hans":"本场战斗中卡牌回复效果完全失效。", "en":"Card-based healing effects do nothing this battle."},
+	"mutator.no_mercy.desc": {"zh-Hans":"本场战斗中所有生命回复效果完全失效。", "en":"All healing effects are disabled this battle."},
 	"mutator.fewer_draws.name": {"zh-Hans":"缩衣节食", "en":"Fewer Draws"},
 	"mutator.fewer_draws.desc": {"zh-Hans":"每回合抽牌数量减少1张。", "en":"Draw 1 fewer card every turn."},
 	"event.ember_lord.name": {"zh-Hans":"烬王之季", "en":"Season of the Ember Lord"},
@@ -4147,7 +4189,7 @@ const UI_TEXT = {
 	"ui.familiar_stage_3": {"zh-Hans":"九尾天狐", "en":"Nine-Tail Celestial"},
 	"ui.familiar_feed_btn": {"zh-Hans":"投喂 (+25)", "en":"Nourish (+25)"},
 	"ui.familiar_stage_perk_0": {"zh-Hans":"每日抚摸产出灵尘", "en":"Daily pets yield spirit dust"},
-	"ui.familiar_stage_perk_1": {"zh-Hans":"战役金币收益 +10%", "en":"+10% Gold from battle victories"},
+	"ui.familiar_stage_perk_1": {"zh-Hans":"战役金币收益 +10%", "en":"+10% Campaign Gold from victories"},
 	"ui.familiar_stage_perk_2": {"zh-Hans":"战斗首回合抽牌数 +1", "en":"Draw +1 extra card on Turn 1"},
 	"ui.familiar_stage_perk_3": {"zh-Hans":"开局赋予10点天狐护障", "en":"Gain 10 Fox Shield at battle start"},
 	"ui.astral_roots_title": {"zh-Hans":"先天灵根星盘", "en":"Innate Astral Roots"},
@@ -4856,7 +4898,7 @@ const HEXAGRAMS = [
 	{
 		"id": "hex_kan", "symbol": "☵", "name_zh": "坎为水", "name_en": "The Abysmal Water",
 		"desc_zh": "水流不滞。每回合首次打出水或冰属性卡牌时，额外抽 1 张牌。",
-		"desc_en": "Living water. Draw 1 extra card when first playing a Frost card each turn."
+		"desc_en": "Living water. Draw 1 extra card when first playing a Water or Frost card each turn."
 	},
 	{
 		"id": "hex_li", "symbol": "☲", "name_zh": "离为火", "name_en": "The Clinging Fire",

@@ -538,6 +538,16 @@ func run() -> void:
 
 	var collect_all_ach: Dictionary = SpiritContent.ACHIEVEMENTS.filter(func(a): return a.id == "collect_all")[0]
 	check(int(collect_all_ach.target) == content.cards.size() - curse_cards.size(), "collect_all achievement target (%d) tracks the live non-Curse card count (%d), not a stale literal" % [int(collect_all_ach.target), content.cards.size() - curse_cards.size()])
+	var relics_all_ach: Dictionary = SpiritContent.ACHIEVEMENTS.filter(func(a): return a.id == "relics_all")[0]
+	check(int(relics_all_ach.target) == SpiritContent.RELICS.size(), "relics_all achievement target (%d) tracks live SpiritContent.RELICS.size() (%d)" % [int(relics_all_ach.target), SpiritContent.RELICS.size()])
+	var missing_kw_labels := 0
+	for kw_k in SpiritGame.KEYWORD_KEYS:
+		var lbl_key := "kw_label." + str(kw_k)
+		var zh_lbl := content.ui(lbl_key, "zh-Hans")
+		var en_lbl := content.ui(lbl_key, "en")
+		if zh_lbl == lbl_key or zh_lbl.is_empty() or en_lbl == lbl_key or en_lbl.is_empty():
+			missing_kw_labels += 1
+	check(missing_kw_labels == 0, "all %d SpiritGame.KEYWORD_KEYS have bilingual kw_label.* entries in UI_TEXT" % SpiritGame.KEYWORD_KEYS.size())
 
 	var invalid_encs := 0
 	for enc in content.encounters:
@@ -956,7 +966,7 @@ func run() -> void:
 	check(int(mirror_world_run.state.player.max_health) == 100 and int(mirror_world_run.state.player.health) == 100, "mirror_hp gives the player the boss's 100 max HP")
 	check(int(mirror_world_run.state.enemies[0].max_health) == 60 and int(mirror_world_run.state.enemies[0].health) == 60, "mirror_hp gives the boss the player's original 60 max HP")
 
-	# No Mercy: card-based heal effects do nothing, without touching other heal sources.
+	# No Mercy: all player healing effects are disabled (cards, relics, pills, boons, roots, etc.).
 	var no_mercy_run := SpiritCombat.new(content)
 	no_mercy_run.create(313, encounter(100, 0), content.raw.startingDeck, 60, {}, [], {}, {"no_heal": true})
 	no_mercy_run.state.player.health = 40

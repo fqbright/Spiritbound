@@ -249,6 +249,9 @@ func create(seed: int, encounter: Dictionary, deck: Array, player_health: int, u
 	state.player.strength += int(hero_bonuses.get("strength_start", 0))
 	state.player.focus += int(hero_bonuses.get("focus_start", 0))
 	state.energy += int(hero_bonuses.get("energy_turn1", 0))
+	var energy_cap: int = int(modifier.get("energy_cap", 0))
+	if energy_cap > 0:
+		state.energy = mini(state.energy, energy_cap)
 	for enemy in state.enemies:
 		if int(hero_bonuses.get("burn_start", 0)) > 0: _apply_enemy_burn(enemy, int(hero_bonuses.burn_start))
 		if int(hero_bonuses.get("vulnerable_start", 0)) > 0: enemy.vulnerable += int(hero_bonuses.vulnerable_start)
@@ -289,6 +292,8 @@ func create(seed: int, encounter: Dictionary, deck: Array, player_health: int, u
 		open_draw += 1
 	if state.get("pagoda_soul_pacts", []).has("taishang_detachment"):
 		open_draw = maxi(1, open_draw - 1)
+	# Opening-hand contract: base opening hand stays 5 cards on Turn 1 even when draw_penalty
+	# is active; draw_penalty reduces Turn 2+ per-turn draw in end_turn() (floored at 1).
 	_draw(open_draw)
 	if _has_relic("mysticScroll") and state.hand.size() < 10:
 		for i in range(state.draw.size() - 1, -1, -1):
@@ -304,6 +309,21 @@ func create(seed: int, encounter: Dictionary, deck: Array, player_health: int, u
 	if _has_relic("cursedTome"): _damage_player(2)
 	_plan_intents()
 	return state
+
+func _heal_player(amount: int, allow_overheal_shield: bool = false) -> int:
+	if amount <= 0 or state == null or state.is_empty(): return 0
+	if bool(state.get("modifier", {}).get("no_heal", false)): return 0
+	var before: int = int(state.player.health)
+	var max_hp: int = int(state.player.max_health)
+	if allow_overheal_shield and before + amount > max_hp:
+		var overheal: int = (before + amount) - max_hp
+		state.player.health = max_hp
+		state.player.shield += overheal
+		if state.has("stats"):
+			state.stats.shield_gained = int(state.stats.get("shield_gained", 0)) + overheal
+		return max_hp - before
+	state.player.health = mini(max_hp, before + amount)
+	return int(state.player.health) - before
 
 func _canonical_element(raw_el: String) -> String:
 	var el := raw_el.to_lower().strip_edges()
@@ -379,7 +399,7 @@ func use_alchemy_pill(pill_id: String) -> bool:
 			state.stats.shield_gained = int(state.stats.get("shield_gained", 0)) + gain_s
 	if eff.has("heal"):
 		var gain_h: int = int(round(float(eff.heal) * mult))
-		state.player.health = mini(state.player.max_health, state.player.health + gain_h)
+		_heal_player(gain_h)
 	if bool(eff.get("cleanse", false)):
 		state.player.burn = 0
 		state.player.poison = 0
@@ -609,8 +629,8 @@ func _discard_played_instance(hand_index: int, instance: Dictionary, card: Dicti
 	elif is_exhaust:
 		state.exhaust.append(instance)
 		if allow_boons and state.get("destiny_boons", []).has("pure_mind"):
-			state.player.health = mini(state.player.max_health, state.player.health + 2)
-			emit_signal("event", "destiny_boon_proc", {"id": "pure_mind", "heal": 2})
+			var pm_healed: int = _heal_player(2)
+			emit_signal("event", "destiny_boon_proc", {"id": "pure_mind", "heal": pm_healed})
 	else:
 		state.discard.append(instance)
 
@@ -670,10 +690,10 @@ func play(hand_index: int, target_index := -1) -> bool:
 	if card_affix == "affix_guard":
 		state.player.shield += 4
 	if card_affix == "affix_echo":
-		state.draw.append({"uid": randi(), "card_id": card.id})
+		state.draw.append({"uid": rng.randi(), "card_id": card.id})
 	if str(state.get("active_hexagram", "")) == "hex_kan" and not bool(state.get("hex_kan_triggered_this_turn", false)):
 		var c_elem: String = str(card.get("element", ""))
-		if c_elem in ["Frost", "Water", "ice"]:
+		if c_elem.to_lower() in ["water", "frost", "ice"]:
 			state.hex_kan_triggered_this_turn = true
 			_draw(1)
 			if state.phase != "player":
@@ -703,15 +723,15 @@ func play(hand_index: int, target_index := -1) -> bool:
 	if cur_season == "season_spring_rain":
 		var card_el: String = str(card.get("element", "")).to_lower()
 		if card_el in ["water", "poison", "wood"]:
-			state.player.health = mini(state.player.max_health, state.player.health + 2)
-			emit_signal("event", "season_proc", {"type": "spring_rain", "heal": 2})
+			var sr_healed: int = _heal_player(2)
+			emit_signal("event", "season_proc", {"type": "spring_rain", "heal": sr_healed})
 	elif cur_season == "season_autumn_wind" and state.cards_played_this_turn == 4:
 		state.energy = mini(10, state.energy + 1)
 		emit_signal("event", "season_proc", {"type": "autumn_wind", "energy": 1})
 	state.current_card_id = card.id
 	var inscribed_rune: String = str(state.get("card_inscriptions", {}).get(card.id, ""))
 	if inscribed_rune == "rune_vampire" and harmful:
-		state.player.health = mini(state.player.max_health, state.player.health + 2)
+		_heal_player(2)
 		emit_signal("event", "rune_inscribed_proc", {"card": card.id, "rune": "rune_vampire"})
 	elif inscribed_rune == "rune_surging" and state.cards_played_this_turn == 1:
 		state.energy += 1
@@ -722,7 +742,7 @@ func play(hand_index: int, target_index := -1) -> bool:
 	var roots_dict: Dictionary = state.get("spiritual_roots", {})
 	var wood_root: int = int(roots_dict.get("wood", 1))
 	if wood_root > 1 and str(card.get("element", "")).to_lower() in ["poison", "wood"]:
-		state.player.health = mini(state.player.max_health, state.player.health + (wood_root - 1))
+		_heal_player(wood_root - 1)
 	if not state.has("played_cards_tally"): state.played_cards_tally = {}
 	state.played_cards_tally[card.id] = int(state.played_cards_tally.get(card.id, 0)) + 1
 	if _is_defense_card(card):
@@ -752,8 +772,8 @@ func play(hand_index: int, target_index := -1) -> bool:
 	if cur_weather == "rain":
 		var card_el: String = str(card.get("element", "")).to_lower()
 		if card_el in ["water", "frost", "wood", "poison"]:
-			state.player.health = mini(state.player.max_health, state.player.health + 2)
-			emit_signal("event", "weather_synergy_proc", {"type": "rain", "heal": 2})
+			var rain_healed: int = _heal_player(2)
+			emit_signal("event", "weather_synergy_proc", {"type": "rain", "heal": rain_healed})
 	elif cur_weather == "thunderstorm" and harmful:
 		var card_el: String = str(card.get("element", "")).to_lower()
 		if card_el in ["thunder", "lightning", "storm", "metal"]:
@@ -880,8 +900,11 @@ func play(hand_index: int, target_index := -1) -> bool:
 			var resonance_bonus: int = 3 if state.get("destiny_boons", []).has("five_elements_transcendence") else 0
 			var is_cycle_step := false
 
+			var prev_el_low := prev_element.to_lower()
+			var cur_el_low := element.to_lower()
+
 			# 1. Classical pairs (Backward compatibility & legacy synergies)
-			if (prev_element == "fire" and element in ["spirit", "gale"]) or (prev_element in ["spirit", "gale"] and element == "fire"):
+			if (prev_el_low == "fire" and cur_el_low in ["spirit", "gale"]) or (prev_el_low in ["spirit", "gale"] and cur_el_low == "fire"):
 				for enemy_idx in state.enemies.size():
 					if enemy_idx != target_index and state.enemies[enemy_idx].health > 0:
 						_damage_enemy(enemy_idx, 3 + resonance_bonus, false)
@@ -889,13 +912,13 @@ func play(hand_index: int, target_index := -1) -> bool:
 							emit_signal("event", "resonance", {"type": "combustion", "amount": 3 + resonance_bonus})
 							return _emit_card_played(card.id, rune, target_index, dealt)
 				emit_signal("event", "resonance", {"type": "combustion", "amount": 3 + resonance_bonus})
-			elif (prev_element == "water" and element in ["stone", "poison"]) or (prev_element in ["stone", "poison"] and element == "water"):
+			elif (prev_el_low == "water" and cur_el_low in ["stone", "poison"]) or (prev_el_low in ["stone", "poison"] and cur_el_low == "water"):
 				if target_index >= 0 and state.enemies[target_index].health > 0:
 					var stripped: int = mini(5 + resonance_bonus, int(state.enemies[target_index].shield))
 					state.enemies[target_index].shield = maxi(0, int(state.enemies[target_index].shield) - stripped)
 					state.enemies[target_index].vulnerable = int(state.enemies[target_index].get("vulnerable", 0)) + 1
 					emit_signal("event", "resonance", {"type": "sunder", "target": target_index})
-			elif (prev_element == "stone" and element in ["spirit", "stone"]) or (prev_element == "spirit" and element == "stone"):
+			elif (prev_el_low == "stone" and cur_el_low in ["spirit", "stone"]) or (prev_el_low == "spirit" and cur_el_low == "stone"):
 				state.player.shield += 4 + resonance_bonus
 				if state.has("stats"): state.stats.shield_gained = int(state.stats.get("shield_gained", 0)) + 4 + resonance_bonus
 				emit_signal("event", "resonance", {"type": "fortify", "amount": 4 + resonance_bonus})
@@ -930,9 +953,9 @@ func play(hand_index: int, target_index := -1) -> bool:
 			elif prev_norm == "metal" and cur_norm == "water":
 				is_cycle_step = true
 				var heal_amt: int = 5 + resonance_bonus
-				state.player.health = mini(state.player.max_health, state.player.health + heal_amt)
+				var mw_healed: int = _heal_player(heal_amt)
 				state.energy = mini(10, state.energy + 1)
-				emit_signal("event", "elemental_cycle_proc", {"type": "metal_water", "from": prev_norm, "to": cur_norm, "heal": heal_amt})
+				emit_signal("event", "elemental_cycle_proc", {"type": "metal_water", "from": prev_norm, "to": cur_norm, "heal": mw_healed})
 			elif prev_norm == "water" and cur_norm == "wood":
 				is_cycle_step = true
 				if target_index >= 0 and target_index < state.enemies.size() and state.enemies[target_index].health > 0:
@@ -1271,21 +1294,14 @@ func end_turn() -> void:
 				_damage_enemy(vi, v_dmg, true, true)
 				if state.phase != "player": return
 	if _has_resonance("res_blood_seed"):
-		var target_hp: int = state.player.health + 4
-		if target_hp > state.player.max_health:
-			var overheal: int = target_hp - state.player.max_health
-			state.player.health = state.player.max_health
-			state.player.shield += overheal
-			if state.has("stats"): state.stats.shield_gained = int(state.stats.get("shield_gained", 0)) + overheal
-		else:
-			state.player.health = target_hp
+		_heal_player(4, true)
 	elif _has_relic("ancientSeed"):
-		state.player.health = mini(state.player.max_health, state.player.health + 2)
+		_heal_player(2)
 	var mastery_heal: int = int(state.get("hero_bonuses", {}).get("heal_per_turn", 0))
-	if mastery_heal > 0: state.player.health = mini(state.player.max_health, state.player.health + mastery_heal)
+	if mastery_heal > 0: _heal_player(mastery_heal)
 	var inscr_heal: int = int(state.inscr_bonuses.get("heal", 0))
 	if inscr_heal > 0 and state.player.health > 0:
-		state.player.health = mini(state.player.max_health, state.player.health + inscr_heal)
+		_heal_player(inscr_heal)
 	if _has_relic("thunderSeal") and state.turn % 3 == 0:
 		state.energy += 2 + (2 if _has_resonance("res_sun_moon") else 0)
 	if state.get("pagoda_soul_pacts", []).has("taishang_detachment"):
@@ -1416,8 +1432,7 @@ func _resolve_effects(card: Dictionary, target_index: int, bonus: int, scale: fl
 					var tc_shield: int = [0, 2, 4, 6][clampi(_equip_tier("tideCharm"), 0, 3)]
 					if tc_shield > 0: state.player.shield += tc_shield
 			"heal":
-				if not state.get("modifier", {}).get("no_heal", false):
-					state.player.health = mini(state.player.max_health,state.player.health + amount)
+				_heal_player(amount)
 			"draw": _draw(amount)
 			"energy": state.energy += amount
 			"status":
@@ -1479,10 +1494,11 @@ func _damage_enemy(index: int, amount: int, pierce: bool, is_dot: bool = false, 
 	enemy.health = maxi(0, int(enemy.health) - dealt)
 	if state.get("pagoda_soul_pacts", []).has("asura_blood_pact") and dealt > 0:
 		var leech: int = maxi(1, int(round(float(dealt) * 0.20)))
-		state.player.health = mini(state.player.max_health, state.player.health + leech)
-		emit_signal("event", "pact_leech", {"amount": leech})
+		var leeched: int = _heal_player(leech)
+		if leeched > 0:
+			emit_signal("event", "pact_leech", {"amount": leeched})
 	if _has_resonance("res_abyssal_drain") and int(enemy.get("poison", 0)) > 0:
-		state.player.health = mini(state.player.max_health, state.player.health + 1)
+		_heal_player(1)
 	emit_signal("event", "damage_dealt", {
 		"enemy": index,
 		"damage": dealt,
@@ -1542,13 +1558,14 @@ func _damage_enemy(index: int, amount: int, pierce: bool, is_dot: bool = false, 
 		emit_signal("event","thorns",{"enemy":index,"amount":t_amt})
 		if state.phase != "player": return dealt
 	if enemy.health <= 0:
-		if str(enemy.get("mutation", "")) == "mut_resurrection" and not bool(enemy.get("mutation_revived", false)):
+		var has_res_mut: bool = (str(enemy.get("mutation", "")) == "mut_resurrection" or (enemy.get("affixes") is Array and enemy.affixes.has("mut_resurrection")))
+		if has_res_mut and not bool(enemy.get("mutation_revived", false)):
 			enemy["mutation_revived"] = true
 			enemy.health = maxi(1, int(enemy.max_health * 0.3))
 			emit_signal("event","revive",{"enemy":index,"amount":enemy.health})
 			return dealt
 		if str(state.get("current_playing_affix", "")) == "affix_leech":
-			state.player.health = mini(state.player.max_health, state.player.health + 4)
+			_heal_player(4)
 		# Authored Undying (Chapter 30): unconditional, unlike the player-facing revive_chance
 		# roll below — the whole point of the mechanic is that the player *knows* it will come
 		# back, so a dice roll here would make the fight's most memorable beat a coin flip.
@@ -1569,15 +1586,15 @@ func _damage_enemy(index: int, amount: int, pierce: bool, is_dot: bool = false, 
 			var sp_max_heals: int = [3, 3, 4, 4][clampi(_equip_tier("soulPendant"), 0, 3)]
 			var sp_heal_amt: int = [2, 3, 4, 6][clampi(_equip_tier("soulPendant"), 0, 3)]
 			if state.soul_heals < sp_max_heals:
-				state.player.health = mini(state.player.max_health, state.player.health + sp_heal_amt)
-				state.soul_heals += 1
+				if _heal_player(sp_heal_amt) > 0:
+					state.soul_heals += 1
 		if state.equipment.has("stormBow"):
 			var sb_draw: int = [1, 1, 1, 2][clampi(_equip_tier("stormBow"), 0, 3)]
 			var sb_shield: int = [0, 2, 4, 5][clampi(_equip_tier("stormBow"), 0, 3)]
 			_draw(sb_draw)
 			if state.phase != "player": return dealt
 			if sb_shield > 0: state.player.shield += sb_shield
-		if _has_relic("bloodJade"): state.player.health = mini(state.player.max_health, state.player.health + 3)
+		if _has_relic("bloodJade"): _heal_player(3)
 		if _has_relic("bloodChalice"):
 			for h_inst in state.hand:
 				var h_c: Dictionary = content.card(str(h_inst.get("card_id", "")))
@@ -1590,7 +1607,7 @@ func _damage_enemy(index: int, amount: int, pierce: bool, is_dot: bool = false, 
 			state.pact_cleansed_turns = int(state.get("pact_cleansed_turns", 0)) + 1
 			_draw(1)
 			if state.phase != "player": return dealt
-		if state.get("boons", []).has("boon_blood_lust"): state.player.health = mini(state.player.max_health, state.player.health + 8)
+		if state.get("boons", []).has("boon_blood_lust"): _heal_player(8)
 		if state.phase == "player" and _living_count() == 0: state.phase = "won"
 	else: emit_signal("event","hit",{"enemy":index,"amount":dealt})
 	return dealt
@@ -1952,12 +1969,21 @@ func preview_card_damage_breakdown(card: Dictionary, target_index: int) -> Dicti
 	var has_chaos_prism: bool = _has_relic("chaosPrism")
 	var has_hex_zhen: bool = str(state.get("active_hexagram", "")) == "hex_zhen" and int(state.get("turn", 1)) <= 2
 	var metal_root: int = int(state.get("spiritual_roots", {}).get("metal", 1))
+	var water_root: int = int(state.get("spiritual_roots", {}).get("water", 1))
+	var cid: String = str(card.get("id", ""))
+	var rune: String = str(state.get("runes", {}).get(cid, ""))
+	var card_affix: String = str(state.get("card_affixes", {}).get(cid, ""))
+	var inscribed_rune: String = str(state.get("card_inscriptions", {}).get(cid, ""))
 	var sim := {
 		"hp": int(enemy.get("health", 0)),
 		"shield": int(enemy.get("shield", 0)),
 		"vuln": int(enemy.get("vulnerable", 0)),
 		"hits": int(enemy.get("hits", 0)),
 		"burn": int(enemy.get("burn", 0)),
+		"poison": int(enemy.get("poison", 0)),
+		"player_shield": int(state.player.get("shield", 0)),
+		"tide_used": bool(state.get("tide_used", false)),
+		"dealt": 0,
 		"hp_lost": 0,
 		"blocked": 0,
 	}
@@ -1990,14 +2016,27 @@ func preview_card_damage_breakdown(card: Dictionary, target_index: int) -> Dicti
 		return dealt
 
 	# Pre-effect triggers in exact play() order (before _resolve_effects)
+	if card_affix == "affix_guard":
+		sim.player_shield = int(sim.player_shield) + 4
 	var next_cards_played: int = int(state.get("cards_played_this_turn", 0)) + 1
 	if state.get("destiny_boons", []).has("avatar_of_thunder") and next_cards_played == 3 and _smart_target() == target_index:
 		sim_hit.call(5, true)
+	if inscribed_rune == "rune_iron_wall":
+		sim.player_shield = int(sim.player_shield) + 4
+	var burn_immune: bool = _is_burn_immune(enemy)
+	if _is_card_awakened(cid):
+		if cid in ["defend", "ward"]:
+			sim.player_shield = int(sim.player_shield) + 3
+		elif cid in ["samadhiFire", "samadhi_fire"] and not burn_immune:
+			sim.burn = int(sim.burn) + 3
 
 	var cur_weather: String = str(state.get("weather_affix", ""))
 	var card_el: String = str(card.get("element", "")).to_lower()
 	if cur_weather == "thunderstorm" and card_el in ["thunder", "lightning", "storm", "metal"]:
 		sim_hit.call(3, true)
+	if str(card.get("kind", "")) == "Tactic" and state.equipment.has("moonStaff") and not bool(state.get("moon_used", false)):
+		var ms_shield: int = [0, 2, 4, 7][clampi(_equip_tier("moonStaff"), 0, 3)]
+		sim.player_shield = int(sim.player_shield) + ms_shield
 
 	if _has_relic("stormOrb") and int(state.get("storm_orb_counter", 0)) + 1 >= 4 and int(sim.hp) > 0:
 		sim.vuln = int(sim.vuln) + 1
@@ -2007,8 +2046,6 @@ func preview_card_damage_breakdown(card: Dictionary, target_index: int) -> Dicti
 		sim_hit.call(8, true)
 
 	# Deterministic bonuses & multipliers
-	var cid: String = str(card.get("id", ""))
-	var rune: String = str(state.get("runes", {}).get(cid, ""))
 	var bonus: int = int(state.get("upgrades", {}).get(cid, 0))
 	bonus += int(state.player.get("strength", 0))
 	if int(state.get("astral_metal_bonus", 0)) > 0:
@@ -2018,7 +2055,6 @@ func preview_card_damage_breakdown(card: Dictionary, target_index: int) -> Dicti
 	if int(state.player.get("focus", 0)) > 0:
 		bonus += 3 * int(state.player.focus)
 	var is_first_atk: bool = not bool(state.get("first_attack", false))
-	var burn_immune: bool = _is_burn_immune(enemy)
 	if is_first_atk:
 		if state.equipment.has("emberBlade"):
 			bonus += [3, 5, 7, 10][clampi(_equip_tier("emberBlade"), 0, 3)]
@@ -2050,11 +2086,10 @@ func preview_card_damage_breakdown(card: Dictionary, target_index: int) -> Dicti
 		dmg_mult *= 1.5
 	if int(state.get("turn", 1)) == 1 and _has_relic("celestialBell"):
 		dmg_mult *= 1.25
-	var target_mult: float = dmg_mult
-	if int(enemy.get("poison", 0)) > 0 and _has_relic("serpentFang"):
-		target_mult *= 1.35
-	if _has_bestiary_mastery(enemy):
-		target_mult *= 1.05
+	var has_serpent_fang: bool = _has_relic("serpentFang")
+	var has_bestiary_mastery: bool = _has_bestiary_mastery(enemy)
+	var has_nether_venom: bool = state.get("destiny_boons", []).has("nether_venom")
+	var has_frost_needle: bool = _has_relic("frostNeedle")
 
 	var has_set_flame: bool = state.get("rune_sets", []).has("set_flame")
 	var is_awakened_strike: bool = cid == "strike" and _is_card_awakened("strike")
@@ -2064,6 +2099,10 @@ func preview_card_damage_breakdown(card: Dictionary, target_index: int) -> Dicti
 	var max_hp_val: int = int(enemy.get("max_health", 1))
 	var card_upgrade: int = int(state.get("upgrades", {}).get(cid, 0))
 	var has_flame_boon: bool = state.get("boons", []).has("boon_flame_affinity")
+	var has_earth_embrace: bool = state.get("destiny_boons", []).has("earth_embrace")
+	var has_heavy_anchor: bool = _has_relic("heavyAnchor")
+	var has_tide_charm: bool = state.equipment.has("tideCharm")
+	var tide_charm_bonus: int = [0, 2, 4, 6][clampi(_equip_tier("tideCharm"), 0, 3)] if has_tide_charm else 0
 	var astral_fire: int = int(state.get("astral_fire_burn", 0))
 
 	var sim_pass := func(scale: float) -> void:
@@ -2078,25 +2117,143 @@ func preview_card_damage_breakdown(card: Dictionary, target_index: int) -> Dicti
 				var execute: float = 1.5 if rune == "execute" and int(sim.hp) <= max_hp_val * 0.25 else 1.0
 				var critical: int = 2 if is_crit_card else 1
 				var flame_bonus: int = 3 if has_set_flame and int(sim.burn) > 0 else 0
-				var hit_raw: int = maxi(1, int(round(amount * execute * critical * target_mult))) + flame_bonus
+				var hit_mult: float = dmg_mult
+				if int(sim.poison) > 0 and has_serpent_fang:
+					hit_mult *= 1.35
+				if has_bestiary_mastery:
+					hit_mult *= 1.05
+				var hit_raw: int = maxi(1, int(round(amount * execute * critical * hit_mult))) + flame_bonus
 				var hit: int = sim_hit.call(hit_raw, pierce)
+				sim.dealt = int(sim.dealt) + hit
 				if hit > 0 and has_chaos_prism and int(sim.hp) > 0:
 					sim.vuln = int(sim.vuln) + 1
+			elif op == "shield":
+				var shield_gain: int = maxi(1, int(round((int(effect.get("amount", 0)) + card_upgrade + surge_bonus) * scale)))
+				if has_earth_embrace:
+					shield_gain += 2
+				if water_root > 1:
+					shield_gain += (water_root - 1)
+				sim.player_shield = int(sim.player_shield) + shield_gain
+				if has_heavy_anchor and shield_gain >= 15 and _smart_target() == target_index:
+					sim_hit.call(6, false)
+				if has_tide_charm and not bool(sim.tide_used):
+					sim.tide_used = true
+					if tide_charm_bonus > 0:
+						sim.player_shield = int(sim.player_shield) + tide_charm_bonus
 			elif op == "status" and str(effect.get("target", "")) == "opponent":
 				var st_amt: int = maxi(1, int(round((int(effect.get("amount", 0)) + card_upgrade + surge_bonus) * scale)))
 				var st_name: String = str(effect.get("status", ""))
+				var applied: int = 0
 				if st_name == "vulnerable":
 					sim.vuln = int(sim.vuln) + st_amt
+					applied = st_amt
+				elif st_name == "poison":
+					var p_amt: int = st_amt + (1 if has_nether_venom else 0)
+					sim.poison = int(sim.poison) + p_amt
+					applied = p_amt
 				elif st_name == "burn" and not burn_immune:
 					var b_amt: int = st_amt + (2 if has_flame_boon else 0) + maxi(0, astral_fire)
 					sim.burn = int(sim.burn) + b_amt
+					applied = b_amt
+				elif st_name != "burn":
+					applied = st_amt
+				if applied > 0 and has_frost_needle:
+					sim.shield = maxi(0, int(sim.shield) - 2)
 
-	# Hit passes: Main (1.0), Echo (0.5), Shadow Clone (1.0)
+	# Hit passes: Main (1.0), Echo (0.5), rune post-effects
 	sim_pass.call(1.0)
 	if rune == "echo" and int(sim.hp) > 0:
 		sim_pass.call(0.5)
+	if rune == "siphon" and int(sim.dealt) > 0:
+		sim.player_shield = int(sim.player_shield) + maxi(1, int(int(sim.dealt) * 0.25))
 	if rune == "burning" and not burn_immune and int(sim.hp) > 0:
 		sim.burn = int(sim.burn) + 2
+	if rune == "guardian":
+		sim.player_shield = int(sim.player_shield) + 4
+
+	# Classical resonance & Five Elements Cycle (exact play() order before special)
+	var element: String = str(card.get("element", ""))
+	if not element.is_empty():
+		var prev_element: String = str(state.get("last_element", ""))
+		if not prev_element.is_empty():
+			var prev_el_low: String = prev_element.to_lower()
+			var cur_el_low: String = element.to_lower()
+			var prev_norm: String = _canonical_element(prev_element)
+			var cur_norm: String = _canonical_element(element)
+			var resonance_bonus: int = 3 if state.get("destiny_boons", []).has("five_elements_transcendence") else 0
+			var is_cycle_step := false
+			if (prev_el_low == "water" and cur_el_low in ["stone", "poison"]) or (prev_el_low in ["stone", "poison"] and cur_el_low == "water"):
+				if int(sim.hp) > 0:
+					var stripped: int = mini(5 + resonance_bonus, int(sim.shield))
+					sim.shield = maxi(0, int(sim.shield) - stripped)
+					sim.vuln = int(sim.vuln) + 1
+			elif (prev_el_low == "stone" and cur_el_low in ["spirit", "stone"]) or (prev_el_low == "spirit" and cur_el_low == "stone"):
+				sim.player_shield = int(sim.player_shield) + 4 + resonance_bonus
+
+			if prev_norm == "wood" and cur_norm == "fire":
+				is_cycle_step = true
+				if not burn_immune and int(sim.hp) > 0:
+					sim.burn = int(sim.burn) + 4 + resonance_bonus
+			elif prev_norm == "fire" and cur_norm == "earth":
+				is_cycle_step = true
+				sim.player_shield = int(sim.player_shield) + 6 + resonance_bonus
+			elif prev_norm == "earth" and cur_norm == "metal":
+				is_cycle_step = true
+				if int(sim.hp) > 0:
+					sim_hit.call(5 + resonance_bonus, true)
+					if int(sim.hp) > 0:
+						sim.vuln = int(sim.vuln) + 1
+			elif prev_norm == "metal" and cur_norm == "water":
+				is_cycle_step = true
+			elif prev_norm == "water" and cur_norm == "wood":
+				is_cycle_step = true
+				# Water -> Wood applies Poison (not direct damage) in play(), which boosts subsequent hits (e.g. shadow_clone) with serpentFang
+				if int(sim.hp) > 0:
+					sim.poison = int(sim.poison) + 4 + resonance_bonus
+
+			if is_cycle_step and int(sim.hp) > 0:
+				var hist: Array = state.get("five_elements_cycle_history", []).duplicate()
+				hist.append(cur_norm)
+				if hist.has("wood") and hist.has("fire") and hist.has("earth") and hist.has("metal") and hist.has("water"):
+					sim_hit.call(25 + resonance_bonus * 2, true)
+
+	# Special-driven damage & status effects (exact play() order before shadow_clone)
+	if int(sim.hp) > 0:
+		if sp == "samadhi_burst":
+			if int(sim.burn) > 0 and not burn_immune:
+				sim_hit.call(int(sim.burn) * 2, true)
+				if int(sim.hp) > 0:
+					sim.burn = int(sim.burn) * 2
+		elif sp == "shield_slam":
+			var slam_dmg: int = maxi(1, int(sim.player_shield))
+			if _is_card_awakened("shieldSlam") or _is_card_awakened("shield_slam"):
+				slam_dmg = int(round(slam_dmg * 1.5))
+			sim_hit.call(slam_dmg, true)
+		elif sp == "thousand_blades":
+			var hand_bonus: int = maxi(0, state.hand.size() - 1) * 4
+			sim_hit.call(hand_bonus, false)
+		elif sp == "catalyst_poison":
+			if int(sim.poison) > 0:
+				sim.poison = int(sim.poison) * 2
+		elif sp == "dual_vaporize":
+			if int(sim.burn) > 0:
+				sim_hit.call(8, true)
+		elif sp == "dual_toxic_vine":
+			sim.poison = int(sim.poison) + 4
+		elif sp == "dual_magma_molten":
+			if int(sim.player_shield) > 0:
+				sim_hit.call(6, false)
+		elif sp == "dual_frost_tempest":
+			sim.vuln = int(sim.vuln) + 2
+		elif sp == "dual_dark_miasma":
+			sim.poison = int(sim.poison) + 5
+			sim.vuln = int(sim.vuln) + 2
+		elif sp == "dual_thunder_earth":
+			var stolen: int = mini(10, int(sim.shield))
+			if stolen > 0:
+				sim.shield = int(sim.shield) - stolen
+				sim.player_shield = int(sim.player_shield) + stolen
+
 	if bool(state.get("shadow_clone_active", false)) and sp != "shadow_clone" and int(sim.hp) > 0:
 		sim_pass.call(1.0)
 

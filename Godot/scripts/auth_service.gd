@@ -80,9 +80,7 @@ static func _replace_profile_with_remote(game: SpiritGame, remote_save: Dictiona
 	SpiritSave._migrate(base_profile)
 	game.profile = base_profile
 	game.lang = str(game.profile.get("language", prev_lang))
-	if game.profile.get("fused_cards") is Dictionary:
-		for fc_id in game.profile.fused_cards:
-			game.content.register_custom_card(game.profile.fused_cards[fc_id])
+	game._sync_custom_cards_from_profile()
 
 static func _finish_conflict_resolution(
 	game: SpiritGame,
@@ -112,9 +110,7 @@ static func _finish_conflict_resolution(
 			game.profile.account = SpiritSave.new_account()
 		game.profile.account.cloud_synced_at = maxi(now_c, SpiritSave._safe_int(game.profile.get("updated_at", 0), 0))
 		SpiritSave.write(game.profile, true)
-		if game.profile.get("fused_cards") is Dictionary:
-			for fc_id in game.profile.fused_cards:
-				game.content.register_custom_card(game.profile.fused_cards[fc_id])
+		game._sync_custom_cards_from_profile()
 		await _maybe_flush_sync_queue(game)
 		if not is_instance_valid(game):
 			return
@@ -123,11 +119,8 @@ static func _finish_conflict_resolution(
 		return
 
 	# "merge" or "local": ensure updated_at is stamped, link metadata, upload, then record cloud_synced_at
-	if choice == "merge" and game.profile.get("fused_cards") is Dictionary:
-		for fc_id in game.profile.fused_cards:
-			var fc_raw: Variant = game.profile.fused_cards[fc_id]
-			if fc_raw is Dictionary:
-				game.content.register_custom_card(fc_raw)
+	if choice == "merge":
+		game._sync_custom_cards_from_profile()
 	_ensure_account_linked(game, provider, uid, email, display_name, is_sign_in)
 	SpiritSave.write(game.profile, false)
 	var up_res: Dictionary = await SupabaseClient.upload_player_save(game.profile, game)
@@ -212,6 +205,7 @@ static func _apply_sync_result(
 		var prev_lang: String = game.lang
 		game.profile = SpiritSave.defaults(game.content)
 		game.profile.language = prev_lang
+		game._sync_custom_cards_from_profile()
 		var eff_reset_provider: String = provider if (provider in ["apple", "google", "supabase", "email", "device"]) else "supabase"
 		SpiritSave.link_account(game.profile, eff_reset_provider, uid, email, display_name, true)
 		SpiritSave.write(game.profile, false)
@@ -855,6 +849,7 @@ static func delete_account(game: SpiritGame, on_done: Callable = Callable()) -> 
 		PurchaseService.clear_receipts()
 		game.profile = SpiritSave.defaults(game.content)
 		game.profile.language = game.lang
+		game._sync_custom_cards_from_profile()
 		SpiritSave.reset()
 		SpiritSave.write(game.profile, true)
 		_delete_account_in_flight = false
@@ -875,6 +870,7 @@ static func delete_account(game: SpiritGame, on_done: Callable = Callable()) -> 
 	PurchaseService.clear_receipts()
 	game.profile = SpiritSave.defaults(game.content)
 	game.profile.language = game.lang
+	game._sync_custom_cards_from_profile()
 	SpiritSave.reset()
 	SpiritSave.write(game.profile, true)
 	game._toast(game.t("ui.account_delete_success_toast"), game.GOLD)

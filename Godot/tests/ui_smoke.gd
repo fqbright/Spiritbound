@@ -1914,21 +1914,24 @@ func _run() -> void:
 	for child in big_face.get_children():
 		if child is HBoxContainer:
 			for btn in child.get_children():
-				if btn is Button and btn.custom_minimum_size.y == 22:
+				if btn is Button and btn.custom_minimum_size.y >= 44.0:
 					found_keyword_pill = true
 					break
-	check(found_keyword_pill, "keyword tooltip pills exist in enlarged card face")
+	check(found_keyword_pill, "keyword tooltip pills (>=44pt HIG) exist in enlarged card face")
 	big_face.queue_free()
 
 	section("== Phase 7 keyword pills: boomerang/reverb/overload ==")
-	for entry in [["emberBoomerang", "Boomerang"], ["windReverb", "Reverb"], ["fireOverload", "Overload"]]:
+	for entry in [["emberBoomerang", "boomerang"], ["windReverb", "reverb"], ["fireOverload", "overload"]]:
 		var kw_card_id: String = str(entry[0])
-		var kw_pill_text: String = str(entry[1])
+		var kw_key: String = str(entry[1])
+		var kw_pill_text: String = game.t("kw_label." + kw_key)
 		var kw_card: Dictionary = game.content.card(kw_card_id)
 		var kw_face: Panel = game._big_card_face(kw_card, "")
 		game.root.add_child(kw_face)
 		var kw_btn := _find_button_containing(kw_face, kw_pill_text)
-		check(kw_btn != null, "%s shows a %s keyword pill in the enlarged card face" % [kw_card_id, kw_pill_text])
+		check(kw_btn != null, "%s shows a localized %s keyword pill in the enlarged card face" % [kw_card_id, kw_pill_text])
+		if kw_btn != null:
+			check(kw_btn.custom_minimum_size.y >= 44.0, "%s keyword pill meets >=44pt HIG height" % kw_card_id)
 		kw_face.queue_free()
 
 	# ── Phase 2 feature tests ──
@@ -4608,6 +4611,7 @@ func _run() -> void:
 	await _milestone_024_checks(game)
 	await _milestone_025_checks(game)
 	await _milestone_026_checks(game)
+	await _milestone_028_checks(game)
 	await _ui_readability_checks(game)
 
 	_restore_save()
@@ -6609,6 +6613,49 @@ func _milestone_026_checks(game: Control) -> void:
 
 	game.lang = saved_lang
 	game.profile = saved_prof
+
+func _milestone_028_checks(game: Control) -> void:
+	section("== Milestone #028: Loadout Walk, Pill Gating & Fused Deck Visibility ==")
+	var saved_lang: String = game.lang
+	var saved_prof: Dictionary = game.profile.duplicate(true)
+
+	game.profile = SpiritSave.defaults(game.content)
+	game.profile.tutorial_seen = true
+	game.profile.tutorials_seen = {"shop_overview": true, "deck_synergies": true, "card_exchange": true, "rune_resonance": true}
+	game.profile.unlocked = 25
+	game.profile.equipment_owned = ["emberBlade"]
+	game.profile.equipment_slots = {"weapon": "emberBlade"}
+	game.profile.rune_inventory = {"echo": 2, "swift": 1}
+
+	for l_code in ["zh-Hans", "en"]:
+		game.lang = l_code
+		game.profile.language = l_code
+		game.loadout_tab = "equipment"
+		game.show_loadout()
+		await process_frame
+		check(_find_label_text(game.root, game.t("ui.loadout_cur_equip")), "M28 [%s]: Loadout equipment tab renders" % l_code)
+		var tab_runes: Button = game.root.find_child("TabBtn_runes", true, false) as Button
+		check(tab_runes != null, "M28 [%s]: Loadout TabBtn_runes exists" % l_code)
+		if tab_runes != null:
+			tap_button(tab_runes, "TabBtn_runes")
+			await process_frame
+		check(game.loadout_tab == "runes", "M28 [%s]: tapping TabBtn_runes switches to runes tab" % l_code)
+		check(_find_label_text(game.root, game.t("ui.loadout_runes_bag")), "M28 [%s]: Loadout runes tab renders" % l_code)
+
+	# Verify Alchemy Pills disabled in Sandbox Practice
+	game.profile.alchemy_pills = {"qi_pill": 2, "iron_shield_pill": 1, "nine_turn_pill": 1}
+	game.begin_sandbox_battle(0)
+	await process_frame
+	var s_pill_btn: Button = game.root.find_child("CombatPillBtn", true, false) as Button
+	var s_quick_btn: Button = game.root.find_child("CombatQuickPouchBtn", true, false) as Button
+	check(s_pill_btn != null and s_pill_btn.disabled, "M28: CombatPillBtn disabled in Sandbox Practice")
+	check(s_quick_btn != null and s_quick_btn.disabled, "M28: CombatQuickPouchBtn disabled in Sandbox Practice")
+	game._leave_battle()
+	await process_frame
+
+	game.lang = saved_lang
+	game.profile = saved_prof
+	game._sync_custom_cards_from_profile()
 
 func _find_all_texture_rects(node: Node) -> Array:
 	var out: Array = []

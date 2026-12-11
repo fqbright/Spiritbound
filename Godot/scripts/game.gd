@@ -123,6 +123,13 @@ var _current_map_biome_idx: int = -1
 var battle_music: AudioStreamPlayer
 var battle_tension_music: AudioStreamPlayer
 var battle_music_streams: Array[AudioStream] = []
+const MUSIC_HEADROOM_DB := -8.0
+const MUSIC_SILENT_DB := -80.0
+const MUSIC_CROSSFADE_SEC := 0.55
+var _boss_phase_music_active: bool = false
+var _low_hp_tension_active: bool = false
+var _music_fade_tween: Tween = null
+var _tension_tween: Tween = null
 var sfx_muted := false
 var _shutting_down := false
 var _sfx_pool: Array[AudioStreamPlayer] = []
@@ -519,6 +526,14 @@ func _init() -> void:
 	_shop_deck_screen = ShopDeckScreen.new(self)
 	_camp_screen = CampScreen.new(self)
 
+func _sync_custom_cards_from_profile() -> void:
+	content.clear_custom_cards()
+	if profile != null and profile.get("fused_cards") is Dictionary:
+		for fc_id in profile.fused_cards:
+			var fc_raw: Variant = profile.fused_cards[fc_id]
+			if fc_raw is Dictionary:
+				content.register_custom_card(fc_raw)
+
 func _ready() -> void:
 	set_process_input(true)
 	# Crash-adjacent logging (Docs/LAUNCH_READINESS.md Section 3): records the session-start
@@ -532,9 +547,7 @@ func _ready() -> void:
 	# because nothing ever registered it with PurchaseService.
 	PurchaseService.bootstrap_provider()
 	profile = SpiritSave.load_profile(content)
-	if profile.get("fused_cards") is Dictionary:
-		for fc_id in profile.fused_cards:
-			content.register_custom_card(profile.fused_cards[fc_id])
+	_sync_custom_cards_from_profile()
 	_track_return_days()
 	lang = str(profile.get("language", "zh-Hans"))
 	battle_speed = clampf(float(profile.get("battle_speed", 1.0)), 1.0, 4.0)
@@ -1794,10 +1807,30 @@ func _create_scrollable_page(separation := 6) -> VBoxContainer:
 	return page
 
 
+func _music_base_db() -> float:
+	var mus_vol: float = float(profile.get("music_volume", 1.0)) if profile != null else 1.0
+	if muted or mus_vol <= 0.001:
+		return MUSIC_SILENT_DB
+	return MUSIC_HEADROOM_DB + linear_to_db(clampf(mus_vol, 0.001, 1.0))
+
+func _effective_battle_music_db() -> float:
+	var base_db: float = _music_base_db()
+	if base_db <= -79.0:
+		return MUSIC_SILENT_DB
+	return base_db - (2.5 if _low_hp_tension_active else 0.0)
+
+func _kill_music_tweens() -> void:
+	if _music_fade_tween != null and _music_fade_tween.is_valid():
+		_music_fade_tween.kill()
+	_music_fade_tween = null
+	if _tension_tween != null and _tension_tween.is_valid():
+		_tension_tween.kill()
+	_tension_tween = null
+
 func _build_audio() -> void:
-	map_music = AudioStreamPlayer.new(); map_music.volume_db = -10; add_child(map_music)
-	battle_music = AudioStreamPlayer.new(); battle_music.volume_db = -10; add_child(battle_music)
-	battle_tension_music = AudioStreamPlayer.new(); battle_tension_music.volume_db = -80; add_child(battle_tension_music)
+	map_music = AudioStreamPlayer.new(); map_music.volume_db = MUSIC_HEADROOM_DB; add_child(map_music)
+	battle_music = AudioStreamPlayer.new(); battle_music.volume_db = MUSIC_HEADROOM_DB; add_child(battle_music)
+	battle_tension_music = AudioStreamPlayer.new(); battle_tension_music.volume_db = MUSIC_SILENT_DB; add_child(battle_tension_music)
 	map_music_streams = [
 		load("res://assets/audio/map_biome_0.wav"),
 		load("res://assets/audio/map_biome_1.wav"),
@@ -1820,15 +1853,27 @@ func _build_audio() -> void:
 		load("res://assets/audio/battle_stage_3.wav"),
 		load("res://assets/audio/battle_stage_4.wav"),
 	]
-	if battle_music_streams.size() > 0:
-		battle_tension_music.stream = battle_music_streams[0]
-	map_music.finished.connect(func(): if not muted and not _shutting_down and is_inside_tree(): map_music.play())
-	battle_music.finished.connect(func(): if not muted and not _shutting_down and is_inside_tree(): battle_music.play())
-	battle_tension_music.finished.connect(func(): if not muted and not _shutting_down and is_inside_tree() and battle_tension_music.volume_db > -40: battle_tension_music.play())
+	if ResourceLoader.exists("res://assets/audio/battle_tension_drums.wav"):
+		battle_tension_music.stream = load("res://assets/audio/battle_tension_drums.wav")
+	map_music.finished.connect(func():
+		if not muted and float(profile.get("music_volume", 1.0)) > 0.001 and not _shutting_down and is_inside_tree():
+			map_music.play()
+	)
+	battle_music.finished.connect(func():
+		if not muted and float(profile.get("music_volume", 1.0)) > 0.001 and not _shutting_down and is_inside_tree():
+			battle_music.play()
+	)
+	battle_tension_music.finished.connect(func():
+		if not muted and float(profile.get("music_volume", 1.0)) > 0.001 and not _shutting_down and is_inside_tree() and (_low_hp_tension_active or _boss_phase_music_active) and battle_tension_music.volume_db > -40.0:
+			battle_tension_music.play()
+	)
 	_build_sfx()
 
 func _stop_and_clear_audio() -> void:
 	_shutting_down = true
+	_kill_music_tweens()
+	_boss_phase_music_active = false
+	_low_hp_tension_active = false
 	for player in [map_music, battle_music, battle_tension_music]:
 		if player != null and is_instance_valid(player):
 			player.stop()
@@ -1882,7 +1927,9 @@ func _build_sfx() -> void:
 		"shield_gain", "heal", "buff", "resonance_combustion",
 		"resonance_sunder", "resonance_fortify", "enemy_hit",
 		"enemy_defeat", "boss_phase2", "battle_victory",
-		"battle_defeat", "coin", "chest_open"
+		"battle_defeat", "coin", "chest_open",
+		"button", "tab_switch", "error", "card_upgrade",
+		"equip", "turn_start", "ultimate"
 	]
 	for sfx_name in sfx_files:
 		var path := "res://assets/audio/sfx/sfx_%s.wav" % sfx_name
@@ -1891,6 +1938,8 @@ func _build_sfx() -> void:
 
 func play_sfx(sfx_name: String, pitch_range: float = 0.06, volume_db: float = 0.0) -> void:
 	if _shutting_down or muted or sfx_muted: return
+	var sfx_vol: float = float(profile.get("sfx_volume", 1.0)) if profile != null else 1.0
+	if sfx_vol <= 0.001: return
 	var stream: AudioStream = _sfx_cache.get(sfx_name, null)
 	if stream == null:
 		var path := "res://assets/audio/sfx/sfx_%s.wav" % sfx_name
@@ -1907,8 +1956,7 @@ func play_sfx(sfx_name: String, pitch_range: float = 0.06, volume_db: float = 0.
 		return
 	player.stop()
 	player.stream = stream
-	var sfx_vol: float = float(profile.get("sfx_volume", 1.0))
-	var vol_offset: float = 0.0 if sfx_vol >= 0.99 else linear_to_db(maxf(sfx_vol, 0.01))
+	var vol_offset: float = 0.0 if sfx_vol >= 0.99 else linear_to_db(maxf(sfx_vol, 0.001))
 	player.volume_db = volume_db + vol_offset
 	var base_scale: float = 1.0
 	if pitch_range > 0.0:
@@ -1924,69 +1972,178 @@ func play_sfx(sfx_name: String, pitch_range: float = 0.06, volume_db: float = 0.
 	player.play()
 
 func _play_music(battle := false, stage_or_chapter: int = -1) -> void:
-	if _shutting_down or muted: return
-	var mus_vol: float = float(profile.get("music_volume", 1.0))
-	var target_db: float = 0.0 if mus_vol >= 0.99 else linear_to_db(maxf(mus_vol, 0.01))
-	if map_music != null: map_music.volume_db = target_db
-	if battle_music != null: battle_music.volume_db = target_db
+	if _shutting_down: return
+	var mus_vol: float = float(profile.get("music_volume", 1.0)) if profile != null else 1.0
+	if muted or mus_vol <= 0.001:
+		_kill_music_tweens()
+		for p in [map_music, battle_music, battle_tension_music]:
+			if p != null and is_instance_valid(p):
+				p.volume_db = MUSIC_SILENT_DB
+				p.stop()
+		return
+	if _music_fade_tween != null and _music_fade_tween.is_valid():
+		_music_fade_tween.kill()
+	_music_fade_tween = null
+	var target_db: float = _music_base_db()
 	if battle:
-		if battle_music != null: battle_music.pitch_scale = 1.0
-		if map_music != null: map_music.stop()
 		if battle_music_streams.is_empty(): return
 		var stage_idx: int = stage_or_chapter if stage_or_chapter >= 0 else int(profile.get("position", 0)) % 5
 		var stream_idx: int = clampi(stage_idx, 0, battle_music_streams.size() - 1)
-		if battle_music_streams.size() > stream_idx and battle_music_streams[stream_idx] != null:
-			var target_stream: AudioStream = battle_music_streams[stream_idx]
-			if battle_music != null and (battle_music.stream != target_stream or not battle_music.playing):
-				battle_music.stream = target_stream
-				battle_music.play()
-		else:
-			if battle_music != null and not battle_music.playing: battle_music.play()
+		var target_stream: AudioStream = battle_music_streams[stream_idx] if battle_music_streams.size() > stream_idx else null
+		var switching_battle_stream: bool = battle_music != null and is_instance_valid(battle_music) and target_stream != null and battle_music.stream != target_stream
+		if switching_battle_stream:
+			_boss_phase_music_active = false
+		var battle_target_db: float = _effective_battle_music_db()
+		var battle_pitch: float = 1.03 if _boss_phase_music_active else 1.0
+		if not is_inside_tree():
+			if map_music != null and is_instance_valid(map_music):
+				map_music.volume_db = MUSIC_SILENT_DB
+				map_music.stop()
+			if battle_music != null and is_instance_valid(battle_music):
+				if target_stream != null:
+					battle_music.stream = target_stream
+				battle_music.pitch_scale = battle_pitch
+				battle_music.volume_db = battle_target_db
+			return
+		var has_map_fade: bool = map_music != null and is_instance_valid(map_music) and map_music.playing
+		var has_battle: bool = battle_music != null and is_instance_valid(battle_music)
+		if has_map_fade or has_battle:
+			var tw := create_tween().set_parallel(true)
+			_music_fade_tween = tw
+			if has_map_fade:
+				tw.tween_property(map_music, "volume_db", MUSIC_SILENT_DB, MUSIC_CROSSFADE_SEC)
+				tw.finished.connect(func():
+					if map_music != null and is_instance_valid(map_music) and map_music.volume_db <= -75.0:
+						map_music.stop()
+				)
+			elif map_music != null and is_instance_valid(map_music):
+				map_music.volume_db = MUSIC_SILENT_DB
+			if has_battle:
+				battle_music.pitch_scale = battle_pitch
+				if target_stream != null and (battle_music.stream != target_stream or not battle_music.playing):
+					battle_music.stream = target_stream
+					battle_music.volume_db = -32.0
+					battle_music.play()
+				elif not battle_music.playing:
+					battle_music.volume_db = -32.0
+					battle_music.play()
+				tw.tween_property(battle_music, "volume_db", battle_target_db, MUSIC_CROSSFADE_SEC)
 	else:
-		if battle_music != null:
-			battle_music.pitch_scale = 1.0
-			battle_music.stop()
-		if battle_tension_music != null:
-			battle_tension_music.volume_db = -80.0
-			battle_tension_music.stop()
+		_boss_phase_music_active = false
+		_low_hp_tension_active = false
+		if _tension_tween != null and _tension_tween.is_valid():
+			_tension_tween.kill()
+		_tension_tween = null
 		var ch: int = stage_or_chapter if stage_or_chapter >= 0 else current_map_chapter
 		var biome_idx: int = posmod(ch, 6)
 		var target_stream: AudioStream = null
 		if map_music_streams.size() > biome_idx and map_music_streams[biome_idx] != null:
 			target_stream = map_music_streams[biome_idx]
-		elif map_music != null:
+		elif map_music != null and is_instance_valid(map_music):
 			target_stream = map_music.stream
-		
-		if map_music != null:
-			if target_stream != null and map_music.stream != target_stream:
-				map_music.stream = target_stream
+		if not is_inside_tree():
+			if battle_music != null and is_instance_valid(battle_music):
+				battle_music.pitch_scale = 1.0
+				battle_music.volume_db = MUSIC_SILENT_DB
+				battle_music.stop()
+			if battle_tension_music != null and is_instance_valid(battle_tension_music):
+				battle_tension_music.volume_db = MUSIC_SILENT_DB
+				battle_tension_music.stop()
+			if map_music != null and is_instance_valid(map_music):
+				if target_stream != null:
+					map_music.stream = target_stream
 				_current_map_biome_idx = biome_idx
-				map_music.play()
-			elif not map_music.playing:
-				if target_stream != null: map_music.stream = target_stream
-				_current_map_biome_idx = biome_idx
-				map_music.play()
+				map_music.volume_db = target_db
+			return
+		var has_battle_fade: bool = battle_music != null and is_instance_valid(battle_music) and battle_music.playing
+		var has_tension_fade: bool = battle_tension_music != null and is_instance_valid(battle_tension_music) and battle_tension_music.playing
+		var has_map: bool = map_music != null and is_instance_valid(map_music)
+		if has_battle_fade or has_tension_fade or has_map:
+			var tw := create_tween().set_parallel(true)
+			_music_fade_tween = tw
+			if battle_music != null and is_instance_valid(battle_music):
+				battle_music.pitch_scale = 1.0
+				if has_battle_fade:
+					tw.tween_property(battle_music, "volume_db", MUSIC_SILENT_DB, MUSIC_CROSSFADE_SEC)
+				else:
+					battle_music.volume_db = MUSIC_SILENT_DB
+			if battle_tension_music != null and is_instance_valid(battle_tension_music):
+				if has_tension_fade:
+					tw.tween_property(battle_tension_music, "volume_db", MUSIC_SILENT_DB, MUSIC_CROSSFADE_SEC)
+				else:
+					battle_tension_music.volume_db = MUSIC_SILENT_DB
+			if has_battle_fade or has_tension_fade:
+				tw.finished.connect(func():
+					if battle_music != null and is_instance_valid(battle_music) and battle_music.volume_db <= -75.0:
+						battle_music.stop()
+					if battle_tension_music != null and is_instance_valid(battle_tension_music) and battle_tension_music.volume_db <= -75.0:
+						battle_tension_music.stop()
+				)
+			if has_map:
+				if target_stream != null and map_music.stream != target_stream:
+					map_music.stream = target_stream
+					_current_map_biome_idx = biome_idx
+					map_music.volume_db = -32.0
+					map_music.play()
+				elif not map_music.playing:
+					if target_stream != null:
+						map_music.stream = target_stream
+					_current_map_biome_idx = biome_idx
+					map_music.volume_db = -32.0
+					map_music.play()
+				tw.tween_property(map_music, "volume_db", target_db, MUSIC_CROSSFADE_SEC)
 
 func _set_boss_phase_music(boosted: bool) -> void:
-	if battle_music != null and is_instance_valid(battle_music):
-		battle_music.pitch_scale = 1.06 if boosted else 1.0
-	if battle_tension_music != null and is_instance_valid(battle_tension_music) and boosted:
-		_set_low_hp_tension_audio(true)
+	if _boss_phase_music_active == boosted:
+		return
+	_boss_phase_music_active = boosted
+	_refresh_battle_music_dynamics()
 
 func _set_low_hp_tension_audio(enabled: bool) -> void:
-	if battle_music != null and is_instance_valid(battle_music):
-		var target_pitch: float = 0.92 if enabled else 1.0
-		var mus_vol: float = float(profile.get("music_volume", 1.0))
-		var base_db: float = 0.0 if mus_vol >= 0.99 else linear_to_db(maxf(mus_vol, 0.01))
-		var target_db: float = base_db - 3.5 if enabled else base_db
-		var tw := create_tween().set_parallel(true)
-		tw.tween_property(battle_music, "pitch_scale", target_pitch, 0.4)
-		tw.tween_property(battle_music, "volume_db", target_db, 0.4)
+	if _low_hp_tension_active == enabled:
+		return
+	_low_hp_tension_active = enabled
+	_refresh_battle_music_dynamics()
+
+func _refresh_battle_music_dynamics() -> void:
+	var target_pitch: float = 1.03 if _boss_phase_music_active else 1.0
+	var target_battle_db: float = _effective_battle_music_db()
+	var mus_vol: float = float(profile.get("music_volume", 1.0)) if profile != null else 1.0
+	var drums_on: bool = (_low_hp_tension_active or _boss_phase_music_active) and not muted and mus_vol > 0.001 and not _shutting_down
+	var base_db: float = _music_base_db()
+	var target_tension_db: float = (base_db - 1.5 if _low_hp_tension_active else base_db - 4.0) if drums_on else MUSIC_SILENT_DB
+	if _tension_tween != null and _tension_tween.is_valid():
+		_tension_tween.kill()
+	_tension_tween = null
+	if not is_inside_tree():
+		if battle_music != null and is_instance_valid(battle_music):
+			battle_music.pitch_scale = target_pitch
+			battle_music.volume_db = target_battle_db
 		if battle_tension_music != null and is_instance_valid(battle_tension_music):
-			var tension_db: float = base_db - 2.0 if enabled else -80.0
-			if enabled and not battle_tension_music.playing:
-				battle_tension_music.play()
-			tw.tween_property(battle_tension_music, "volume_db", tension_db, 0.5)
+			battle_tension_music.volume_db = target_tension_db
+			if not drums_on:
+				battle_tension_music.stop()
+		return
+	var has_bm: bool = battle_music != null and is_instance_valid(battle_music)
+	var has_tm: bool = battle_tension_music != null and is_instance_valid(battle_tension_music)
+	if not has_bm and not has_tm:
+		return
+	if drums_on and has_tm and not battle_tension_music.playing:
+		if battle_tension_music.volume_db < -36.0:
+			battle_tension_music.volume_db = -36.0
+		battle_tension_music.play()
+	var tw := create_tween().set_parallel(true)
+	_tension_tween = tw
+	if has_bm:
+		tw.tween_property(battle_music, "pitch_scale", target_pitch, 0.45)
+		tw.tween_property(battle_music, "volume_db", target_battle_db, 0.45)
+	if has_tm:
+		tw.tween_property(battle_tension_music, "volume_db", target_tension_db, 0.45)
+		if not drums_on:
+			tw.finished.connect(func():
+				if battle_tension_music != null and is_instance_valid(battle_tension_music) and not (_low_hp_tension_active or _boss_phase_music_active):
+					battle_tension_music.stop()
+			)
 
 func _apply_performance_settings() -> void:
 	Engine.max_fps = int(profile.get("target_fps", 60))
@@ -4095,6 +4252,7 @@ func show_cloud_conflict_modal(local_p: Dictionary, cloud_p: Dictionary, on_reso
 		handled[0] = true
 		var res := SpiritSave.merge_profiles(local_p, cloud_p)
 		profile = res
+		_sync_custom_cards_from_profile()
 		SpiritSave.write(profile, false)
 		modal.queue_free()
 		_toast(t("ui.cloud_conflict_merge"), JADE)
@@ -4113,6 +4271,7 @@ func show_cloud_conflict_modal(local_p: Dictionary, cloud_p: Dictionary, on_reso
 		if handled[0]: return
 		handled[0] = true
 		profile = local_p.duplicate(true)
+		_sync_custom_cards_from_profile()
 		SpiritSave.write(profile, false)
 		modal.queue_free()
 		if on_resolved.is_valid():
@@ -4139,6 +4298,7 @@ func show_cloud_conflict_modal(local_p: Dictionary, cloud_p: Dictionary, on_reso
 		base_p["health"] = clampi(SpiritSave._safe_int(base_p.get("health", max_hp_cap), max_hp_cap), 1, max_hp_cap)
 		profile = base_p
 		lang = str(profile.get("language", prev_lang))
+		_sync_custom_cards_from_profile()
 		SpiritSave.write(profile, true)
 		modal.queue_free()
 		if on_resolved.is_valid():
@@ -4476,36 +4636,60 @@ func _toggle_music_settings() -> void:
 	profile.music_muted = muted
 	if muted:
 		profile.music_volume = 0.0
-		if map_music != null: map_music.stop()
-		if battle_music != null: battle_music.stop()
+		_kill_music_tweens()
+		for p in [map_music, battle_music, battle_tension_music]:
+			if p != null and is_instance_valid(p):
+				p.volume_db = MUSIC_SILENT_DB
+				p.stop()
 	else:
 		profile.music_volume = 1.0
 		var in_combat := (combat != null and is_instance_valid(combat) and combat.state != null and str(combat.state.get("phase", "")) != "")
 		_play_music(in_combat)
+		if in_combat:
+			_refresh_battle_music_dynamics()
 	_write_profile_if_progressed()
 	_close_settings()
 	if is_inside_tree(): show_settings()
 
 func _change_music_volume(vol: float) -> void:
 	profile.music_volume = vol
-	if vol <= 0.0:
+	if vol <= 0.001:
 		muted = true
 		profile.music_muted = true
-		if map_music != null: map_music.stop()
-		if battle_music != null: battle_music.stop()
+		_kill_music_tweens()
+		for p in [map_music, battle_music, battle_tension_music]:
+			if p != null and is_instance_valid(p):
+				p.volume_db = MUSIC_SILENT_DB
+				p.stop()
 	else:
 		muted = false
 		profile.music_muted = false
-		var db_val: float = 0.0 if vol >= 0.99 else linear_to_db(vol)
-		if map_music != null: map_music.volume_db = db_val
-		if battle_music != null: battle_music.volume_db = db_val
+		if _music_fade_tween != null and _music_fade_tween.is_valid():
+			_music_fade_tween.kill()
+		_music_fade_tween = null
+		var base_db: float = _music_base_db()
+		var eff_battle_db: float = _effective_battle_music_db()
 		var in_combat := (combat != null and is_instance_valid(combat) and combat.state != null and str(combat.state.get("phase", "")) != "")
 		if in_combat:
-			if battle_music != null and not battle_music.playing:
-				_play_music(true)
+			if map_music != null and is_instance_valid(map_music):
+				map_music.volume_db = MUSIC_SILENT_DB
+				map_music.stop()
+			if battle_music != null and is_instance_valid(battle_music):
+				battle_music.volume_db = eff_battle_db
+				if not battle_music.playing:
+					_play_music(true)
+			_refresh_battle_music_dynamics()
 		else:
-			if map_music != null and not map_music.playing:
-				_play_music(false)
+			if battle_music != null and is_instance_valid(battle_music):
+				battle_music.volume_db = MUSIC_SILENT_DB
+				battle_music.stop()
+			if battle_tension_music != null and is_instance_valid(battle_tension_music):
+				battle_tension_music.volume_db = MUSIC_SILENT_DB
+				battle_tension_music.stop()
+			if map_music != null and is_instance_valid(map_music):
+				map_music.volume_db = base_db
+				if not map_music.playing:
+					_play_music(false)
 	_write_profile_if_progressed()
 	_close_settings()
 	if is_inside_tree(): show_settings()
@@ -4917,10 +5101,10 @@ func show_idle_harvest_modal() -> void:
 		var reached: bool = cur_secs >= int(ms.sec)
 		var tag_lbl := _label("[%s]" % ms.tag, 10, Color("ffd700") if reached else MUTED)
 		m_row.add_child(tag_lbl)
-		var desc_lbl := _label(str(ms.label), 9, Color("ffffff") if reached else Color("8899a6"))
+		var desc_lbl := _label(str(ms.label), 10, Color("ffffff") if reached else Color("8899a6"))
 		desc_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		m_row.add_child(desc_lbl)
-		var st_lbl := _label(t("ui.idle_expedition_unlocked") if reached else t("ui.idle_expedition_in_progress"), 9, JADE if reached else MUTED)
+		var st_lbl := _label(t("ui.idle_expedition_unlocked") if reached else t("ui.idle_expedition_in_progress"), 10, JADE if reached else MUTED)
 		m_row.add_child(st_lbl)
 		exp_box.add_child(m_row)
 	list.add_child(exp_panel)
