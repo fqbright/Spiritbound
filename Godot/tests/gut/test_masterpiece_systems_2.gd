@@ -608,7 +608,6 @@ func test_boss_phase_2_enrage_cutin_trigger():
 
 func test_music_tracks_integrity_and_sample_rates():
 	var tracks := [
-		"res://assets/audio/map_symphony.wav",
 		"res://assets/audio/map_biome_0.wav",
 		"res://assets/audio/map_biome_1.wav",
 		"res://assets/audio/map_biome_2.wav",
@@ -626,6 +625,11 @@ func test_music_tracks_integrity_and_sample_rates():
 		var stream = load(track) as AudioStream
 		assert_not_null(stream, "AudioStream loads successfully: %s" % track)
 		assert_gt(stream.get_length(), 20.0, "Soundtrack has full length > 20s: %s" % track)
+	var drum_path := "res://assets/audio/battle_tension_drums.wav"
+	assert_true(ResourceLoader.exists(drum_path), "Tension drum loop exists: %s" % drum_path)
+	var drum_stream = load(drum_path) as AudioStream
+	assert_not_null(drum_stream, "Tension drum AudioStream loads successfully")
+	assert_gt(drum_stream.get_length(), 3.0, "Tension drum loop has full 4s bar length")
 
 func test_map_biome_music_switching():
 	var g := SpiritGame.new()

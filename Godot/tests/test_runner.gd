@@ -1856,6 +1856,14 @@ func run() -> void:
 	check(st_pm.player.health == 40, "phoenixMail T3 revives with 40 HP")
 	check(st_pm.phase == "player", "phoenixMail revive prevents loss")
 
+	# Case E2 (M29): Phoenix Mail revive HP clamps to max_health when cursed/pact lowers max_health below pm_hp
+	var st_pm_clamp := c_reforge.create(6, content.encounters[0], content.raw.startingDeck, 10, {}, ["phoenixMail"], {}, {}, [], {}, {"phoenixMail": 3}, {})
+	st_pm_clamp.player.max_health = 10
+	st_pm_clamp.player.health = 10
+	c_reforge._damage_player(100)
+	check(st_pm_clamp.player.health == 10 and st_pm_clamp.player.health <= st_pm_clamp.player.max_health, "M29: phoenixMail T3 clamps revive HP to max_health (10 <= 10)")
+	check(st_pm_clamp.phase == "player", "M29: clamped phoenixMail revive still prevents loss")
+
 	# Case F: Save profile schema verification
 	var prof_reforge := SpiritSave.defaults(content)
 	check(prof_reforge.has("equipment_tiers") and prof_reforge.equipment_tiers is Dictionary, "profile defaults include equipment_tiers dict")

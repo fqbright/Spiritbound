@@ -54,15 +54,28 @@ def _normalize(samples: list[float], target_peak: float = 0.82) -> list[float]:
 
 
 def _write_wav(path: str, samples: list[float], target_peak: float = 0.82,
-               fade_in_ms: float = 4.0, fade_out_ms: float = 12.0) -> None:
+               fade_in_ms: float = 4.0, fade_out_ms: float = 12.0,
+               seamless_loop: bool = False) -> None:
     os.makedirs(os.path.dirname(path), exist_ok=True)
     clean = _remove_dc(samples)
-    clean = _apply_fades(clean, fade_in_ms=fade_in_ms, fade_out_ms=fade_out_ms)
-    clean = _normalize(clean, target_peak=target_peak)
-    # Final tiny edge safety so exact first & last samples sit at 0
-    if len(clean) >= 2:
-        clean[0] = 0.0
-        clean[-1] = 0.0
+    if seamless_loop:
+        blend_n = min(16, len(clean) // 4)
+        if blend_n > 0:
+            mid = 0.5 * (clean[0] + clean[-1])
+            delta_start = mid - clean[0]
+            delta_end = mid - clean[-1]
+            for i in range(blend_n):
+                w = 0.5 * (1.0 + math.cos(math.pi * i / blend_n))
+                clean[i] += delta_start * w
+                clean[len(clean) - 1 - i] += delta_end * w
+        clean = _normalize(clean, target_peak=target_peak)
+    else:
+        clean = _apply_fades(clean, fade_in_ms=fade_in_ms, fade_out_ms=fade_out_ms)
+        clean = _normalize(clean, target_peak=target_peak)
+        # Final tiny edge safety so exact first & last samples sit at 0
+        if len(clean) >= 2:
+            clean[0] = 0.0
+            clean[-1] = 0.0
     pcm = bytearray()
     for s in clean:
         pcm.extend(struct.pack("<h", int(round(_clamp(s) * 32767.0))))
@@ -400,18 +413,18 @@ def main() -> None:
     sfx_dir = os.path.join(audio_dir, "sfx")
 
     assets = [
-        (os.path.join(audio_dir, "battle_tension_drums.wav"), gen_battle_tension_drums(), 0.80, 6.0, 8.0),
-        (os.path.join(sfx_dir, "sfx_button.wav"), gen_sfx_button(), 0.78, 2.0, 10.0),
-        (os.path.join(sfx_dir, "sfx_tab_switch.wav"), gen_sfx_tab_switch(), 0.75, 3.0, 12.0),
-        (os.path.join(sfx_dir, "sfx_error.wav"), gen_sfx_error(), 0.80, 2.0, 12.0),
-        (os.path.join(sfx_dir, "sfx_card_upgrade.wav"), gen_sfx_card_upgrade(), 0.82, 3.0, 22.0),
-        (os.path.join(sfx_dir, "sfx_equip.wav"), gen_sfx_equip(), 0.80, 2.0, 16.0),
-        (os.path.join(sfx_dir, "sfx_turn_start.wav"), gen_sfx_turn_start(), 0.80, 3.0, 20.0),
-        (os.path.join(sfx_dir, "sfx_ultimate.wav"), gen_sfx_ultimate(), 0.84, 4.0, 35.0),
+        (os.path.join(audio_dir, "battle_tension_drums.wav"), gen_battle_tension_drums(), 0.80, 6.0, 8.0, True),
+        (os.path.join(sfx_dir, "sfx_button.wav"), gen_sfx_button(), 0.78, 2.0, 10.0, False),
+        (os.path.join(sfx_dir, "sfx_tab_switch.wav"), gen_sfx_tab_switch(), 0.75, 3.0, 12.0, False),
+        (os.path.join(sfx_dir, "sfx_error.wav"), gen_sfx_error(), 0.80, 2.0, 12.0, False),
+        (os.path.join(sfx_dir, "sfx_card_upgrade.wav"), gen_sfx_card_upgrade(), 0.82, 3.0, 22.0, False),
+        (os.path.join(sfx_dir, "sfx_equip.wav"), gen_sfx_equip(), 0.80, 2.0, 16.0, False),
+        (os.path.join(sfx_dir, "sfx_turn_start.wav"), gen_sfx_turn_start(), 0.80, 3.0, 20.0, False),
+        (os.path.join(sfx_dir, "sfx_ultimate.wav"), gen_sfx_ultimate(), 0.84, 4.0, 35.0, False),
     ]
 
-    for path, samples, peak, fi, fo in assets:
-        _write_wav(path, samples, target_peak=peak, fade_in_ms=fi, fade_out_ms=fo)
+    for path, samples, peak, fi, fo, seamless in assets:
+        _write_wav(path, samples, target_peak=peak, fade_in_ms=fi, fade_out_ms=fo, seamless_loop=seamless)
         dur_ms = len(samples) * 1000.0 / SAMPLE_RATE
         print(f"Generated {os.path.relpath(path, repo_root)} ({dur_ms:.0f} ms, {len(samples)} samples)")
 

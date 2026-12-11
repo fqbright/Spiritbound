@@ -884,14 +884,16 @@ func _run() -> void:
 	# per-level theme) rather than the old per-encounter variety-rotation index — stage 4 is
 	# chapter 0's boss (level 5, stage_lvl 4) and should show the "Crown" background.
 	check(_find_texture_rect_ending_with(game.root, "battle_stage_4.png"), "a level-5 boss battle shows the Crown-themed background")
-	check(_find_texture_rect_ending_with(game.root, "chapter_0.png") or _find_texture_rect_ending_with(game.root, "biome_0_forest.png"), "combat background aligns with the main map chapter artwork")
+	check(game.root.find_child("BattleMapBackground", true, false) == null and game.root.find_child("BattleArenaStageFloor", true, false) != null, "M29: battle uses horizon-grounded arena backdrop + BattleArenaStageFloor (no overhead map double-exposure)")
 	game.begin_battle(0)
 	await process_frame
 	check(_find_texture_rect_ending_with(game.root, "battle_stage_0.png"), "a level-1 battle shows the Trailhead-themed background")
-	check(_find_texture_rect_ending_with(game.root, "chapter_0.png") or _find_texture_rect_ending_with(game.root, "biome_0_forest.png"), "stage 0 combat background aligns with chapter 0 map")
+	var bg_ch0: TextureRect = game.root.find_child("BattleStageBackground", true, false) as TextureRect
+	check(bg_ch0 != null and bg_ch0.modulate.is_equal_approx(Color(Color.WHITE.lerp(game.CHAPTER_TINTS[0], 0.25).r, Color.WHITE.lerp(game.CHAPTER_TINTS[0], 0.25).g, Color.WHITE.lerp(game.CHAPTER_TINTS[0], 0.25).b, 0.62)), "M29: stage 0 battle backdrop applies chapter 0 atmospheric tint")
 	game.begin_battle(5)
 	await process_frame
-	check(_find_texture_rect_ending_with(game.root, "chapter_1.png") or _find_texture_rect_ending_with(game.root, "biome_1_autumn.png"), "chapter 1 combat background aligns with chapter 1 map artwork")
+	var bg_ch1: TextureRect = game.root.find_child("BattleStageBackground", true, false) as TextureRect
+	check(bg_ch1 != null and bg_ch1.modulate.is_equal_approx(Color(Color.WHITE.lerp(game.CHAPTER_TINTS[1], 0.25).r, Color.WHITE.lerp(game.CHAPTER_TINTS[1], 0.25).g, Color.WHITE.lerp(game.CHAPTER_TINTS[1], 0.25).b, 0.62)), "M29: chapter 1 battle backdrop applies chapter 1 atmospheric tint")
 	game.begin_battle(0)
 	await process_frame
 
@@ -1829,19 +1831,20 @@ func _run() -> void:
 	check(ResourceLoader.exists("res://assets/map_pin_rune.png") and load("res://assets/map_pin_rune.png") is Texture2D, "map pin rune texture exists and loads")
 
 	var audio_tracks := [
-		"res://assets/audio/map_symphony.wav",
+		"res://assets/audio/map_biome_0.wav",
 		"res://assets/audio/battle_stage_0.wav",
 		"res://assets/audio/battle_stage_1.wav",
 		"res://assets/audio/battle_stage_2.wav",
 		"res://assets/audio/battle_stage_3.wav",
-		"res://assets/audio/battle_stage_4.wav"
+		"res://assets/audio/battle_stage_4.wav",
+		"res://assets/audio/battle_tension_drums.wav"
 	]
 	var all_audio_exist := true
 	for aud in audio_tracks:
 		if not ResourceLoader.exists(aud) or not (load(aud) is AudioStream):
 			all_audio_exist = false
 			fail("Audio track missing or invalid: %s" % aud)
-	check(all_audio_exist, "all 6 symphonic music audio files exist and load as AudioStream")
+	check(all_audio_exist, "all 7 symphonic & tension music audio files exist and load as AudioStream")
 
 	section("== quest notification dot and loadout ==")
 	game.show_map()

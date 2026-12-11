@@ -15,6 +15,7 @@ func _init(game: SpiritGame) -> void:
 
 func show_reward() -> void:
 	g._clear(); g._play_music(false)
+	g._add_screen_atmosphere(Color("dab56e"), "lantern-marsh-v1.jpg", 0.17)
 	# Idempotent fallback settlement (primary settlement runs in _record_battle_result on win)
 	g._settle_battle_card_mastery(true)
 	var page := g._create_page(10)
@@ -696,6 +697,7 @@ func _grant_stage_rewards() -> void:
 
 func show_reward_details() -> void:
 	g._clear(); g._play_music(false)
+	g._add_screen_atmosphere(Color("dab56e"), "lantern-marsh-v1.jpg", 0.16)
 	_reward_details_gen = g.screen_generation
 	_reward_details_claimed = false
 	var page := g._create_page(8)
@@ -1184,6 +1186,7 @@ func _finish_reward() -> void:
 
 func show_event(index: int, kind: String) -> void:
 	g._clear(); g._play_music(false)
+	g._add_screen_atmosphere(Color("83e4c1"), "spirit-world-map-v1.jpg", 0.16)
 	if g.pending_rewards is Dictionary and str(g.pending_rewards.get("mode", "campaign")) != "campaign":
 		g.pending_rewards = {}
 	g._back_action = g.show_map
@@ -1570,6 +1573,7 @@ func _auto_handle_stage_event(index: int, kind: String) -> void:
 # to show.
 func show_battle_log() -> void:
 	g._clear(); g._play_music(false)
+	g._add_screen_atmosphere(Color("83e4c1"), "lantern-marsh-v1.jpg", 0.14)
 	var page := g._create_page(8)
 	page.add_child(g._header(g.t("ui.battle_log_title"), "", show_reward_details))
 
@@ -1761,6 +1765,7 @@ func _show_battle_chronicle_modal() -> void:
 
 func show_run_recap() -> void:
 	g._clear(); g._play_music(false)
+	g._add_screen_atmosphere(Color("dab56e"), "lantern-marsh-v1.jpg", 0.15)
 	var page := g._create_page(10)
 	page.add_child(g._header(g.t("ui.run_recap_title"), "", show_reward_details))
 

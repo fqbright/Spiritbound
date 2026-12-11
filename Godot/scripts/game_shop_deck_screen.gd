@@ -17,6 +17,7 @@ static func _starter_transmutation_replacement(card_id: String) -> String:
 
 func show_deck_purge(return_callback: Callable, cost := 0, on_done := Callable()) -> void:
 	g._clear(); g._play_music(false)
+	g._add_screen_atmosphere(Color("e87979"), "lantern-marsh-v1.jpg", 0.15)
 	g._back_action = return_callback
 	var page := g._create_page(12)
 
@@ -266,6 +267,7 @@ func _has_upgradable_deck_card() -> bool:
 
 func show_deck_upgrade(return_callback: Callable, on_done := Callable(), before_apply := Callable()) -> void:
 	g._clear(); g._play_music(false)
+	g._add_screen_atmosphere(Color("dab56e"), "lantern-marsh-v1.jpg", 0.16)
 	g._back_action = return_callback
 	var page := g._create_page(12)
 
@@ -591,7 +593,7 @@ func _buy_consumable(item: Dictionary, price_gold: int, price_jade: int, display
 func show_shop() -> void:
 	g._clear(); g._play_music(false)
 	g._back_action = g.show_map
-	var backdrop := g._background("lantern-marsh-v1.jpg", .18); g.root.add_child(backdrop); g.root.move_child(backdrop, 0)
+	g._add_screen_atmosphere(Color("dab56e"), "lantern-marsh-v1.jpg", 0.18)
 	var page := g._create_page(8)
 	page.add_child(g._header(g.t("ui.shop_title"), g.t("ui.shop_sub"), g.show_map))
 	page.add_child(_tab_bar([["curated", g.t("ui.shop_tab_curated")], ["exchange", g.t("ui.shop_tab_exchange")]], g.shop_tab, func(id): g.shop_tab = id; show_shop()))
@@ -1906,6 +1908,7 @@ func _render_archetype_synergy_compass(parent: Control) -> Control:
 
 func show_deck() -> void:
 	g._clear(); g._play_music(false)
+	g._add_screen_atmosphere(Color("83e4c1"), "lantern-marsh-v1.jpg", 0.15)
 	g._back_action = _exit_deck
 	var page := g._create_page(6)
 
@@ -1985,9 +1988,11 @@ func show_deck() -> void:
 				SpiritSave.write(g.profile)
 				g._toast("%s" % btn_label, g.GOLD)
 				show_deck()
-			var p_btn := g._button(btn_label, on_slot_select, g.EMBER if is_active else Color("1c282e"), Vector2(0, 44))
+			var p_btn := g._button(btn_label, on_slot_select, Color("164b46") if is_active else Color("15242a"), Vector2(0, 44))
 			p_btn.name = "PresetBtn_%d" % slot_idx
 			p_btn.add_theme_font_size_override("font_size", 11)
+			if is_active:
+				p_btn.add_theme_color_override("font_color", Color("fff5dc"))
 			p_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			p_btn.clip_text = true
 			p_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -1996,8 +2001,11 @@ func show_deck() -> void:
 				if sb is StyleBoxFlat:
 					(sb as StyleBoxFlat).content_margin_left = 5
 					(sb as StyleBoxFlat).content_margin_right = 5
+					if is_active and st_name != "disabled":
+						(sb as StyleBoxFlat).border_color = g.GOLD
+						(sb as StyleBoxFlat).set_border_width_all(2)
 			preset_row.add_child(p_btn)
-		var rename_btn := g._button(g.t("ui.account_rename"), func(): _rename_preset_modal(active_slot), Color("17363e"), Vector2(68, 44))
+		var rename_btn := g._button(g.t("ui.account_rename"), func(): _rename_preset_modal(active_slot), Color("152f37"), Vector2(68, 44))
 		rename_btn.name = "PresetRenameBtn"
 		rename_btn.add_theme_font_size_override("font_size", 11)
 		for st_name in ["normal", "hover", "pressed", "disabled"]:
@@ -2016,19 +2024,19 @@ func show_deck() -> void:
 		action_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		action_row.add_theme_constant_override("h_separation", 8)
 		action_row.add_theme_constant_override("v_separation", 6)
-		var share_btn := g._button(g.t("ui.deck_share_btn"), _export_deck_code, g.GOLD, Vector2(0, 44))
+		var share_btn := g._button(g.t("ui.deck_share_btn"), _export_deck_code, Color("152f37"), Vector2(0, 44))
 		share_btn.name = "DeckExportBtn"
 		share_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		action_row.add_child(share_btn)
-		var import_btn := g._button(g.t("ui.deck_import_btn"), _show_import_deck_dialog, g.JADE, Vector2(0, 44))
+		var import_btn := g._button(g.t("ui.deck_import_btn"), _show_import_deck_dialog, Color("152f37"), Vector2(0, 44))
 		import_btn.name = "DeckImportBtn"
 		import_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		action_row.add_child(import_btn)
-		var lens_btn := g._button(g.t("ui.deck_lens_btn"), _show_deck_lens_modal, Color("3b274c"), Vector2(0, 44))
+		var lens_btn := g._button(g.t("ui.deck_lens_btn"), _show_deck_lens_modal, Color("152f37"), Vector2(0, 44))
 		lens_btn.name = "BuildLensBtn"
 		lens_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		action_row.add_child(lens_btn)
-		var purge_altar_btn := g._button(g.t("ui.purge_title"), func(): show_deck_purge(show_deck, 50), Color("4a1d2e"), Vector2(0, 44))
+		var purge_altar_btn := g._button(g.t("ui.purge_title"), func(): show_deck_purge(show_deck, 50), Color("3d1b20"), Vector2(0, 44))
 		purge_altar_btn.name = "DeckPurgeAltarBtn"
 		purge_altar_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		action_row.add_child(purge_altar_btn)
@@ -2038,7 +2046,7 @@ func show_deck() -> void:
 		var inscribe_bar := HBoxContainer.new()
 		inscribe_bar.name = "DeckInscribeBar"
 		inscribe_bar.add_theme_constant_override("separation", 8)
-		var inscribe_btn := g._button("", func(): _show_card_inscribe_modal(), Color("1d2c38"), Vector2(0, 44))
+		var inscribe_btn := g._button("", func(): _show_card_inscribe_modal(), Color("152f37"), Vector2(0, 44))
 		inscribe_btn.name = "DeckInscribeBtn"
 		inscribe_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var insc_center := CenterContainer.new()
@@ -2052,7 +2060,7 @@ func show_deck() -> void:
 		var insc_icon := g._inline_icon("res://assets/icons/hud_dust.png", 16.0)
 		insc_icon.name = "DeckInscribeIcon"
 		insc_row.add_child(insc_icon)
-		var insc_lbl := g._label(g.t("ui.card_inscribe_title"), 12, g._ink_for(Color("1d2c38")), HORIZONTAL_ALIGNMENT_CENTER)
+		var insc_lbl := g._label(g.t("ui.card_inscribe_title"), 12, g._ink_for(Color("152f37")), HORIZONTAL_ALIGNMENT_CENTER)
 		insc_lbl.name = "DeckInscribeLabel"
 		insc_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		insc_row.add_child(insc_lbl)
@@ -2094,14 +2102,19 @@ func show_deck() -> void:
 			var k_id: String = item[0]
 			var k_name: String = item[1]
 			var active: bool = g.deck_filter_kind == k_id
-			var chip := g._button(k_name, func(): g.deck_filter_kind = k_id; show_deck(), g.EMBER if active else Color("172a30"), Vector2(0, 44))
+			var chip := g._button(k_name, func(): g.deck_filter_kind = k_id; show_deck(), Color("164b46") if active else Color("13242a"), Vector2(0, 44))
 			chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			chip.add_theme_font_size_override("font_size", 11)
+			if active:
+				chip.add_theme_color_override("font_color", Color("fff5dc"))
 			for st_name in ["normal", "hover", "pressed", "disabled"]:
 				var sb: StyleBox = chip.get_theme_stylebox(st_name)
 				if sb is StyleBoxFlat:
 					(sb as StyleBoxFlat).content_margin_left = 4
 					(sb as StyleBoxFlat).content_margin_right = 4
+					if active and st_name != "disabled":
+						(sb as StyleBoxFlat).border_color = g.GOLD
+						(sb as StyleBoxFlat).set_border_width_all(2)
 			kind_chips.add_child(chip)
 		drawer.add_child(kind_chips)
 
@@ -2126,15 +2139,20 @@ func show_deck() -> void:
 			var e_id: String = item[0]
 			var e_name: String = item[1]
 			var active: bool = g.deck_filter_element == e_id
-			var chip := g._button(e_name, func(): g.deck_filter_element = e_id; show_deck(), g.JADE if active else Color("112226"), Vector2(0, 44))
+			var chip := g._button(e_name, func(): g.deck_filter_element = e_id; show_deck(), Color("164b46") if active else Color("112226"), Vector2(0, 44))
 			chip.name = "DeckElemChip_%s" % e_id
 			chip.add_theme_font_size_override("font_size", 11)
+			if active:
+				chip.add_theme_color_override("font_color", Color("fff5dc"))
 			chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			for st_name in ["normal", "hover", "pressed", "disabled"]:
 				var sb: StyleBox = chip.get_theme_stylebox(st_name)
 				if sb is StyleBoxFlat:
 					(sb as StyleBoxFlat).content_margin_left = 4
 					(sb as StyleBoxFlat).content_margin_right = 4
+					if active and st_name != "disabled":
+						(sb as StyleBoxFlat).border_color = g.GOLD
+						(sb as StyleBoxFlat).set_border_width_all(2)
 			elem_chips.add_child(chip)
 		drawer.add_child(elem_chips)
 
@@ -2445,7 +2463,7 @@ func _deck_card_tile(card: Dictionary, owned: int) -> Control:
 	if is_foil:
 		border_color = Color("ffd700")
 	var tile := Panel.new()
-	tile.custom_minimum_size = Vector2(176, 268)
+	tile.custom_minimum_size = Vector2(176, 284)
 	tile.size = tile.custom_minimum_size
 	tile.add_theme_stylebox_override("panel", g._panel(Color("11242a"), 12, border_color))
 	tile.clip_contents = true
@@ -2492,18 +2510,19 @@ func _deck_card_tile(card: Dictionary, owned: int) -> Control:
 	rarity_row.size = Vector2(76, 16)
 	tile.add_child(rarity_row)
 
-	# 4. Carved-out space in the lower-middle portion for card info
+	# 4. Carved-out space in the lower portion for card info (leaves 136px of clear portrait showcase above)
 	var art_vignette := ColorRect.new()
 	art_vignette.name = "ArtBottomVignette"
-	art_vignette.position = Vector2(0, 110)
-	art_vignette.size = Vector2(tile.custom_minimum_size.x, tile.custom_minimum_size.y - 110)
+	art_vignette.position = Vector2(0, 136)
+	art_vignette.size = Vector2(tile.custom_minimum_size.x, tile.custom_minimum_size.y - 136)
 	art_vignette.color = Color(0.02, 0.05, 0.07, 0.52)
 	art_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tile.add_child(art_vignette)
 
 	var info_box := PanelContainer.new()
-	info_box.position = Vector2(6, 108)
-	info_box.custom_minimum_size = Vector2(164, 152)
+	info_box.name = "CardInfoBox"
+	info_box.position = Vector2(6, 136)
+	info_box.custom_minimum_size = Vector2(164, 142)
 	info_box.size = info_box.custom_minimum_size
 	var box_style := StyleBoxFlat.new()
 	box_style.bg_color = Color(0.04, 0.08, 0.11, 0.78)
@@ -3203,10 +3222,14 @@ func _tab_bar(tabs: Array, active: String, on_pick: Callable) -> Control:
 			while font_sz > 9 and g.font_cjk.get_string_size(label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_sz).x > approx_tab_w - 6.0:
 				font_sz -= 1
 		btn.add_theme_font_size_override("font_size", font_sz)
-		btn.add_theme_color_override("font_color", Color("10242b") if is_active else g.MUTED)
-		btn.add_theme_color_override("font_hover_color", Color("10242b") if is_active else g.TEXT)
-		var active_style := g._panel(g.JADE, rad)
+		btn.add_theme_color_override("font_color", Color("fff5dc") if is_active else g.MUTED)
+		btn.add_theme_color_override("font_hover_color", Color("fff5dc") if is_active else g.TEXT)
+		var active_style := g._panel(Color("164b46"), rad, g.GOLD)
+		active_style.set_border_width_all(2)
 		active_style.content_margin_left = 2; active_style.content_margin_right = 2
+		var active_pressed := g._panel(Color("164b46").darkened(0.1), rad, g.GOLD)
+		active_pressed.set_border_width_all(2)
+		active_pressed.content_margin_left = 2; active_pressed.content_margin_right = 2
 		var inactive_hover := g._panel(Color(1, 1, 1, 0.06), rad)
 		inactive_hover.content_margin_left = 2; inactive_hover.content_margin_right = 2
 		var inactive_normal := StyleBoxEmpty.new()
@@ -3215,19 +3238,20 @@ func _tab_bar(tabs: Array, active: String, on_pick: Callable) -> Control:
 		inactive_pressed.content_margin_left = 2; inactive_pressed.content_margin_right = 2
 		btn.add_theme_stylebox_override("normal", active_style if is_active else inactive_normal)
 		btn.add_theme_stylebox_override("hover", active_style if is_active else inactive_hover)
-		btn.add_theme_stylebox_override("pressed", g._panel(g.JADE.darkened(0.1), rad) if is_active else inactive_pressed)
+		btn.add_theme_stylebox_override("pressed", active_pressed if is_active else inactive_pressed)
 		btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 		btn.add_theme_stylebox_override("disabled", inactive_normal)
 		g._bind_touch_guard(btn, func():
 			if not is_active:
 				g.play_sfx("tab_switch", 0.04, -3.0)
 			on_pick.call(id)
-		)
+		, 14.0, "")
 		container.add_child(btn)
 	return bar
 
 func show_loadout() -> void:
 	g._clear(); g._play_music(false)
+	g._add_screen_atmosphere(Color("83e4c1"), "lantern-marsh-v1.jpg", 0.15)
 	g._back_action = g.show_map
 	var page := g._create_page(6)
 	page.add_child(g._header(g.t("ui.loadout_title"), g.t("ui.loadout_sub"), g.show_map))

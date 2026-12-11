@@ -16,6 +16,7 @@ func _init(game: SpiritGame) -> void:
 func show_compendium() -> void:
 	g.current_screen_name = "compendium"
 	g._clear(); g._play_music(false)
+	g._add_screen_atmosphere(Color("7fd9c8"), "lantern-marsh-v1.jpg", 0.15)
 	g._back_action = show_camp
 	var page := g._create_page(6)
 	page.add_child(g._header(g.t("ui.compendium_title"), g.t("ui.compendium_sub"), show_camp))
@@ -742,8 +743,30 @@ func _build_compendium_codex(list: VBoxContainer) -> void:
 	cb_row.add_theme_constant_override("separation", 8)
 	cb_pad.add_child(cb_row)
 
-	var c_badge: Control = g._icon_badge("✦" if not top_card.is_empty() else "—", g._card_color(top_card) if not top_card.is_empty() else Color("3c5057"), 36, 16)
-	cb_row.add_child(c_badge)
+	if not top_card.is_empty():
+		var fav_art_panel := Panel.new()
+		fav_art_panel.name = "CodexFavCardArt"
+		fav_art_panel.custom_minimum_size = Vector2(36, 44)
+		fav_art_panel.size = Vector2(36, 44)
+		fav_art_panel.clip_contents = true
+		fav_art_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var fav_rarity: String = str(top_card.get("rarity", "Common"))
+		var fav_border: Color = g.GOLD if fav_rarity == "Rare" else (Color("67e8f9") if fav_rarity == "Uncommon" else g._card_color(top_card))
+		var fav_style := g._panel(Color("0b181e"), 6, fav_border)
+		fav_style.set_border_width_all(2)
+		fav_art_panel.add_theme_stylebox_override("panel", fav_style)
+		var fav_tex := TextureRect.new()
+		fav_tex.name = "CodexFavCardTexture"
+		fav_tex.texture = g._get_card_texture(top_cid)
+		fav_tex.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		fav_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		fav_tex.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		fav_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		fav_art_panel.add_child(fav_tex)
+		cb_row.add_child(fav_art_panel)
+	else:
+		var c_badge: Control = g._icon_badge("—", Color("3c5057"), 36, 16)
+		cb_row.add_child(c_badge)
 
 	var c_txts := VBoxContainer.new()
 	c_txts.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -989,6 +1012,7 @@ func _account_panel() -> Control:
 func show_quests() -> void:
 	g.current_screen_name = "quests"
 	g._clear(); g._play_music(false)
+	g._add_screen_atmosphere(Color("dab56e"), "lantern-marsh-v1.jpg", 0.14)
 	g._back_action = g.show_map
 	var page := g._create_page(8)
 	page.add_child(g._header(g.t("ui.quests_title"), g.t("ui.quests_sub"), g.show_map))
@@ -1275,6 +1299,7 @@ func show_camp() -> void:
 		return
 	g.current_screen_name = "camp"
 	g._clear(); g._play_music(false)
+	g._add_screen_atmosphere(Color("83e4c1"), "lantern-marsh-v1.jpg", 0.16)
 	g._back_action = g.show_map
 	var page := g._create_page(6)
 	page.add_child(g._header(g.t("ui.camp_title"), g.t("ui.camp_sub"), g.show_map))
@@ -1331,6 +1356,7 @@ func show_camp() -> void:
 func show_challenges() -> void:
 	g.current_screen_name = "challenges"
 	g._clear(); g._play_music(false)
+	g._add_screen_atmosphere(Color("ff9a4c"), "spirit-world-map-v1.jpg", 0.16)
 	g._back_action = g.show_map
 	var page := g._create_page(6)
 	page.add_child(g._header(g.t("ui.challenges_title"), g.t("ui.challenges_sub"), g.show_map))
@@ -2006,6 +2032,58 @@ func _hero_spotlight_section() -> Control:
 	stage_holder.clip_contents = true
 	stage_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage_box.add_child(stage_holder)
+
+	var spotlight_realm_idx: int = clampi(int(g.profile.get("cultivation_realm", 0)), 0, 4)
+	var spotlight_realm_colors: Array[Color] = [
+		Color("6ee7b7"), Color("5eead4"), Color("38bdf8"), Color("dab56e"), Color("fbbf24")
+	]
+	var spotlight_halo_col: Color = spotlight_realm_colors[spotlight_realm_idx]
+
+	var backdrop_halo := TextureRect.new()
+	backdrop_halo.name = "HeroSpotlightBackdropHalo"
+	backdrop_halo.texture = g._get_radial_glow_texture(
+		"hero_spotlight_halo_%d" % spotlight_realm_idx,
+		Color(spotlight_halo_col.r, spotlight_halo_col.g, spotlight_halo_col.b, 0.34),
+		Color(spotlight_halo_col.r, spotlight_halo_col.g, spotlight_halo_col.b, 0.12),
+		Color(spotlight_halo_col.r, spotlight_halo_col.g, spotlight_halo_col.b, 0.0),
+		64
+	)
+	backdrop_halo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	backdrop_halo.stretch_mode = TextureRect.STRETCH_SCALE
+	backdrop_halo.position = Vector2(2, 14)
+	backdrop_halo.size = Vector2(88, 88)
+	backdrop_halo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage_holder.add_child(backdrop_halo)
+
+	var contact_shadow := TextureRect.new()
+	contact_shadow.name = "HeroSpotlightContactShadow"
+	contact_shadow.texture = g._get_radial_glow_texture(
+		"unit_contact_shadow",
+		Color(0.01, 0.03, 0.05, 0.72),
+		Color(0.01, 0.03, 0.05, 0.34),
+		Color(0.01, 0.03, 0.05, 0.0),
+		64
+	)
+	contact_shadow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	contact_shadow.stretch_mode = TextureRect.STRETCH_SCALE
+	contact_shadow.position = Vector2(14, 104)
+	contact_shadow.size = Vector2(64, 16)
+	contact_shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage_holder.add_child(contact_shadow)
+
+	var pedestal_ring := Panel.new()
+	pedestal_ring.name = "HeroSpotlightPedestalRing"
+	pedestal_ring.position = Vector2(10, 100)
+	pedestal_ring.size = Vector2(72, 18)
+	pedestal_ring.custom_minimum_size = Vector2(72, 18)
+	pedestal_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ped_ring_style := g._panel(
+		Color(spotlight_halo_col.r, spotlight_halo_col.g, spotlight_halo_col.b, 0.14),
+		9,
+		Color(spotlight_halo_col.r, spotlight_halo_col.g, spotlight_halo_col.b, 0.72)
+	)
+	pedestal_ring.add_theme_stylebox_override("panel", ped_ring_style)
+	stage_holder.add_child(pedestal_ring)
 
 	var portrait_holder := Control.new()
 	portrait_holder.name = "HeroPortraitHolder"
@@ -3585,6 +3663,7 @@ func begin_weekly_challenge() -> void:
 
 func show_abyss_boon_draft() -> void:
 	g._clear()
+	g._add_screen_atmosphere(Color("a78bfa"), "lantern-marsh-v1.jpg", 0.16)
 	var page := g._create_page(12)
 	page.add_child(g._header(g.t("ui.boon_draft_title"), g.t("ui.boon_draft_sub"), g.show_reward_details))
 
@@ -3841,6 +3920,7 @@ func _restore_season_pass() -> void:
 func show_season_pass() -> void:
 	g.current_screen_name = "season_pass"
 	g._clear(); g._play_music(false)
+	g._add_screen_atmosphere(Color("dab56e"), "lantern-marsh-v1.jpg", 0.15)
 	g._back_action = show_quests
 	var page := g._create_page(8)
 	page.add_child(g._header(g.t("ui.season_pass_title"), g.t("ui.season_pass_sub"), show_quests))
@@ -4034,6 +4114,7 @@ func _draft_arena_section() -> Control:
 
 func show_spirit_draft() -> void:
 	g._clear(); g._play_music(false)
+	g._add_screen_atmosphere(Color("7fd9c8"), "spirit-world-map-v1.jpg", 0.15)
 	g._back_action = show_challenges
 
 	var draft: Dictionary = g.profile.get("draft_arena", {})
@@ -4153,6 +4234,7 @@ func _pick_draft_card(card_id: String) -> void:
 
 func _show_draft_battle_ready() -> void:
 	g._clear(); g._play_music(false)
+	g._add_screen_atmosphere(Color("7fd9c8"), "spirit-world-map-v1.jpg", 0.15)
 	g._back_action = show_challenges
 
 	var draft: Dictionary = g.profile.draft_arena
@@ -6335,9 +6417,9 @@ func _get_celestial_info() -> Dictionary:
 	# Pin to Noon when test_day_override is active so visual snapshots and CI pixel-diff never flake across UTC hours
 	var hour: int = 12 if g.test_day_override >= 0 else int(Time.get_datetime_dict_from_system().get("hour", 12))
 	if hour >= 5 and hour < 11:
-		return {"name": g.t("ui.celestial_dawn"), "color": Color("f59e0b"), "bg": Color("241708"), "icon_path": "res://assets/icons/starShard.png"}
+		return {"name": g.t("ui.celestial_dawn"), "color": Color("f59e0b"), "bg": Color("241708"), "icon_path": "res://assets/icons/star.png"}
 	elif hour >= 11 and hour < 17:
-		return {"name": g.t("ui.celestial_noon"), "color": Color("38bdf8"), "bg": Color("0b2333"), "icon_path": "res://assets/icons/starShard.png"}
+		return {"name": g.t("ui.celestial_noon"), "color": Color("facc15"), "bg": Color("1f2618"), "icon_path": "res://assets/icons/star.png"}
 	elif hour >= 17 and hour < 21:
 		return {"name": g.t("ui.celestial_dusk"), "color": Color("f43f5e"), "bg": Color("2e0d17"), "icon_path": "res://assets/icons/campfire.png"}
 	else:

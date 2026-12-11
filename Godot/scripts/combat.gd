@@ -1847,7 +1847,7 @@ func _damage_player(amount: int, pierce := false, is_retaliation := false) -> in
 func _resolve_player_lethal() -> bool:
 	if state.equipment.has("phoenixMail") and not bool(state.get("phoenix_used", false)):
 		var pm_hp: int = [15, 22, 30, 40][clampi(_equip_tier("phoenixMail"), 0, 3)]
-		state.player.health = pm_hp
+		state.player.health = mini(state.player.max_health, pm_hp)
 		state.phoenix_used = true
 		emit_signal("event","equipment",{"id":"phoenixMail"})
 		return false
