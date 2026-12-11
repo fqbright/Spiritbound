@@ -140,9 +140,10 @@ var _sfx_pool_index: int = 0
 var _sfx_cache: Dictionary = {}
 const SFX_POOL_SIZE := 8
 static func _load_game_font() -> Font:
-	return SpiritContent.load_game_font()
+	return SpiritContent.load_body_font()
 
-var font_cjk: Font = _load_game_font()
+var font_cjk: Font = SpiritContent.load_body_font()
+var font_display: Font = SpiritContent.load_display_font()
 
 var _char_atlas_tex: Texture2D = null
 var _card_atlas_1: Texture2D = null
@@ -201,7 +202,9 @@ const EMBER = Color("ff9a4c")
 const GOLD = Color("dab56e")
 const TEXT = Color("f7f3e8")
 const MUTED = Color("bdd0d0")
-const BATTLE_BACKGROUNDS = ["battle_stage_0.png","battle_stage_1.png","battle_stage_2.png","battle_stage_3.png","battle_stage_4.png"]
+const BTN_ACTIVE_JADE = Color("164b46")
+const BTN_PRIMARY_LACQUER = Color("85420d")
+const BATTLE_BACKGROUNDS = ["lantern-marsh-v1.jpg","battle_stage_1.png","battle_stage_2.png","battle_stage_3.png","battle_stage_3.png"]
 
 # The map is full-bleed: it spans the whole 390pt screen rather than sitting inside the
 # page margins every other screen uses.
@@ -963,20 +966,40 @@ func show_title_screen() -> void:
 	_clear()
 	_play_music(false)
 
-	var backdrop := _background("spirit-world-map-v1.jpg", 0.40)
-	root.add_child(backdrop)
-	root.move_child(backdrop, 0)
+	_add_screen_atmosphere(GOLD, "lantern-marsh-v1.jpg", 0.36)
 
 	var page := _create_scrollable_page(6)
 	page.alignment = BoxContainer.ALIGNMENT_CENTER
 
-	# Fox spirit crest
+	# Fox spirit crest grounded with soft radial jade halo
+	var crest_wrap := Control.new()
+	crest_wrap.name = "TitleCrestWrap"
+	crest_wrap.custom_minimum_size = Vector2(72, 52)
+	crest_wrap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	crest_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var crest_halo := TextureRect.new()
+	crest_halo.name = "TitleCrestHalo"
+	crest_halo.texture = _get_radial_glow_texture(
+		"crest_jade_halo",
+		Color(0.37, 0.85, 0.72, 0.42),
+		Color(0.20, 0.58, 0.50, 0.16),
+		Color(0.08, 0.25, 0.24, 0.0),
+		64
+	)
+	crest_halo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	crest_halo.stretch_mode = TextureRect.STRETCH_SCALE
+	crest_halo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	crest_halo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	crest_wrap.add_child(crest_halo)
 	var crest := TextureRect.new()
 	crest.texture = _get_character_texture("fox")
-	crest.custom_minimum_size = Vector2(0, 44)
+	crest.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	crest.offset_top = 4; crest.offset_bottom = -4
 	crest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	crest.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	page.add_child(crest)
+	crest.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	crest_wrap.add_child(crest)
+	page.add_child(crest_wrap)
 
 	# Logo with subtle breathing animation
 	var logo := TextureRect.new()
@@ -1059,16 +1082,21 @@ func show_title_screen() -> void:
 
 	page.add_child(acc_card)
 
-	# Main Start Button (Prominent Golden-Ember glow)
+	# Main Start Button (Burnished Amber-Gold Lacquer CTA)
 	var start_btn := _button(t("ui.auth_start_adventure"), func():
 		if not SpiritSave.has_account_name(profile):
 			_create_account(acc_name)
 		else:
 			show_map()
-	, EMBER, Vector2(0, 48))
+	, BTN_PRIMARY_LACQUER, Vector2(0, 48))
 	start_btn.name = "TitleStartBtn"
+	for st_name in ["normal", "hover", "pressed"]:
+		var sb: StyleBox = start_btn.get_theme_stylebox(st_name)
+		if sb is StyleBoxFlat:
+			(sb as StyleBoxFlat).border_color = GOLD
+			(sb as StyleBoxFlat).set_border_width_all(2)
 	var s_tw := start_btn.create_tween().set_loops()
-	s_tw.tween_property(start_btn, "modulate", Color(1.15, 1.15, 1.05, 1.0), 1.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	s_tw.tween_property(start_btn, "modulate", Color(1.06, 1.06, 1.03, 1.0), 1.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	s_tw.tween_property(start_btn, "modulate", Color(1.0, 1.0, 1.0, 1.0), 1.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	start_btn.tree_exited.connect(s_tw.kill)
 	page.add_child(start_btn)
@@ -1081,15 +1109,18 @@ func show_title_screen() -> void:
 	var auth_label: String = (t("ui.auth_switch_account") if is_linked else t("ui.auth_cloud_account"))
 	var auth_btn := _button(auth_label, func():
 		show_auth_modal(func(): show_map())
-	, Color("1a4049") if not is_linked else JADE, Vector2(0, 44))
+	, BTN_ACTIVE_JADE if is_linked else Color("1a4049"), Vector2(0, 44))
 	auth_btn.name = "TitleAuthBtn"
 	auth_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if font_cjk: auth_btn.add_theme_font_override("font", font_cjk)
 	auth_btn.add_theme_font_size_override("font_size", 12)
-	for st in ["normal", "hover", "pressed"]:
-		var s := _button_style(Color("1a4049") if not is_linked else JADE, 8, GOLD if st == "pressed" else Color("2a4e58"), st)
-		s.content_margin_left = 6; s.content_margin_right = 6
-		auth_btn.add_theme_stylebox_override(st, s)
+	if is_linked:
+		_style_active_toggle_button(auth_btn, true, Color("1a4049"), 6)
+	else:
+		for st in ["normal", "hover", "pressed"]:
+			var s := _button_style(Color("1a4049"), 8, GOLD if st == "pressed" else Color("2a4e58"), st)
+			s.content_margin_left = 6; s.content_margin_right = 6
+			auth_btn.add_theme_stylebox_override(st, s)
 	auth_row.add_child(auth_btn)
 	page.add_child(auth_row)
 
@@ -1151,6 +1182,7 @@ func show_title_screen() -> void:
 	page.add_child(ver_lbl)
 
 func show_account_setup(from_rename: bool = false) -> void:
+	current_screen_name = "account_setup"
 	_close_settings()
 	# Instrumented here rather than at the call sites: this function IS the screen, and the three
 	# places that route into it (`_ready`'s no-account-name branch, the email-auth return, and the
@@ -1162,16 +1194,38 @@ func show_account_setup(from_rename: bool = false) -> void:
 		"has_account": SpiritSave.has_account_name(profile),
 	}, self)
 	_clear(); _play_music(false)
-	var backdrop := _background("spirit-world-map-v1.jpg", .34); root.add_child(backdrop); root.move_child(backdrop, 0)
+	_add_screen_atmosphere(GOLD, "lantern-marsh-v1.jpg", 0.36)
 	var page := _create_scrollable_page(8)
 	page.alignment = BoxContainer.ALIGNMENT_CENTER
 
+	var crest_wrap := Control.new()
+	crest_wrap.name = "AccountCrestWrap"
+	crest_wrap.custom_minimum_size = Vector2(96, 80)
+	crest_wrap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	crest_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var crest_halo := TextureRect.new()
+	crest_halo.name = "AccountCrestHalo"
+	crest_halo.texture = _get_radial_glow_texture(
+		"crest_jade_halo",
+		Color(0.37, 0.85, 0.72, 0.42),
+		Color(0.20, 0.58, 0.50, 0.16),
+		Color(0.08, 0.25, 0.24, 0.0),
+		64
+	)
+	crest_halo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	crest_halo.stretch_mode = TextureRect.STRETCH_SCALE
+	crest_halo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	crest_halo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	crest_wrap.add_child(crest_halo)
 	var crest := TextureRect.new()
 	crest.texture = _get_character_texture("fox")
-	crest.custom_minimum_size = Vector2(0, 72)
+	crest.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	crest.offset_top = 4; crest.offset_bottom = -4
 	crest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	crest.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	page.add_child(crest)
+	crest.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	crest_wrap.add_child(crest)
+	page.add_child(crest_wrap)
 
 	var setup_logo := TextureRect.new()
 	setup_logo.name = "TitleScreenLogo"
@@ -1181,7 +1235,7 @@ func show_account_setup(from_rename: bool = false) -> void:
 	setup_logo.custom_minimum_size = Vector2(240, 62)
 	setup_logo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	page.add_child(setup_logo)
-	page.add_child(_label(t("ui.account_welcome"), 14, JADE, HORIZONTAL_ALIGNMENT_CENTER))
+	page.add_child(_display_label(t("ui.account_welcome"), 14, JADE, HORIZONTAL_ALIGNMENT_CENTER))
 	page.add_child(_label(t("ui.account_prompt"), 11, MUTED, HORIZONTAL_ALIGNMENT_CENTER))
 
 	var field := LineEdit.new()
@@ -1200,7 +1254,12 @@ func show_account_setup(from_rename: bool = false) -> void:
 	var start_btn := _button(t("ui.account_start"), func():
 		_create_account(field.text)
 		_track_account_setup_completed("typed")
-	, EMBER, Vector2(0, 44))
+	, BTN_PRIMARY_LACQUER, Vector2(0, 44))
+	for st_name in ["normal", "hover", "pressed"]:
+		var sb: StyleBox = start_btn.get_theme_stylebox(st_name)
+		if sb is StyleBoxFlat:
+			(sb as StyleBoxFlat).border_color = GOLD
+			(sb as StyleBoxFlat).set_border_width_all(2)
 	field.text_submitted.connect(func(_t: String) -> void: start_btn.pressed.emit())
 	page.add_child(start_btn)
 
@@ -1955,6 +2014,12 @@ func _build_sfx() -> void:
 		if ResourceLoader.exists(path):
 			_sfx_cache[sfx_name] = load(path)
 
+func _is_in_active_combat() -> bool:
+	if combat == null or not is_instance_valid(combat) or combat.state == null:
+		return false
+	var phase: String = str(combat.state.get("phase", ""))
+	return phase == "player" or phase == "enemy"
+
 func play_sfx(sfx_name: String, pitch_range: float = 0.06, volume_db: float = 0.0) -> void:
 	if _shutting_down or sfx_muted: return
 	var sfx_vol: float = float(profile.get("sfx_volume", 1.0)) if profile != null else 1.0
@@ -1981,9 +2046,9 @@ func play_sfx(sfx_name: String, pitch_range: float = 0.06, volume_db: float = 0.
 	if pitch_range > 0.0:
 		base_scale = randf_range(1.0 - pitch_range, 1.0 + pitch_range)
 	var combo_mult: float = 1.0
-	if combat != null and combat.state != null:
+	if _is_in_active_combat() and (sfx_name == "card_play" or sfx_name.begins_with("attack_")):
 		var combo_cnt: int = int(combat.state.get("turn_combo_count", 0))
-		if combo_cnt > 0 and (sfx_name.begins_with("card_") or sfx_name.begins_with("attack_")):
+		if combo_cnt > 0:
 			const PENTATONIC_SCALE: Array[float] = [1.0, 1.125, 1.25, 1.5, 1.667, 2.0]
 			var note_idx: int = clampi(combo_cnt - 1, 0, PENTATONIC_SCALE.size() - 1)
 			combo_mult = PENTATONIC_SCALE[note_idx]
@@ -2223,6 +2288,29 @@ func _label(text: String, size := 14, color := TEXT, align := HORIZONTAL_ALIGNME
 	if autowrap: value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	else: value.autowrap_mode = TextServer.AUTOWRAP_OFF
 	return value
+
+func _display_label(text: String, size := 16, color := TEXT, align := HORIZONTAL_ALIGNMENT_LEFT, autowrap := false) -> Label:
+	var value := _label(text, size, color, align, autowrap)
+	if font_display: value.add_theme_font_override("font", font_display)
+	return value
+
+func _style_active_toggle_button(btn: Button, active: bool, inactive_bg: Color = Color("1c333a"), margin_x: int = 10) -> void:
+	if btn == null:
+		return
+	var fill: Color = BTN_ACTIVE_JADE if active else inactive_bg
+	var border: Color = GOLD if active else Color("2a4d55")
+	var ink: Color = Color("fff5dc") if active else TEXT
+	btn.add_theme_color_override("font_color", ink)
+	btn.add_theme_color_override("font_hover_color", ink)
+	btn.add_theme_color_override("font_pressed_color", ink)
+	for st_name in ["normal", "hover", "pressed", "disabled"]:
+		var sb: StyleBoxFlat = _button_style(fill, 10, border if st_name != "disabled" else Color("3a4a50"), st_name)
+		if active and st_name != "disabled":
+			sb.border_color = GOLD
+			sb.set_border_width_all(2)
+		sb.content_margin_left = margin_x
+		sb.content_margin_right = margin_x
+		btn.add_theme_stylebox_override(st_name, sb)
 
 func _button_style(color: Color, radius: int = 10, border: Color = Color.TRANSPARENT, state: String = "normal") -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -2675,7 +2763,7 @@ func _apply_locked_button_content(btn: Button, text: String, font_size: int = 11
 	var chosen_fs: int = font_size
 	var scale_f: float = float(profile.get("text_scale", 1.0))
 	if max_text_width > 0.0 and font_cjk != null:
-		while chosen_fs > 9 and font_cjk.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(round(chosen_fs * scale_f))).x > max_text_width:
+		while chosen_fs > 10 and font_cjk.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, int(round(chosen_fs * scale_f))).x > max_text_width:
 			chosen_fs -= 1
 	var lbl := _label(text, chosen_fs, text_color, HORIZONTAL_ALIGNMENT_CENTER)
 	lbl.name = "LockedContentLabel"
@@ -2848,7 +2936,7 @@ func _header(title: String, subtitle: String, back := Callable(), currencies: Ar
 	copy.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if title != "SPIRITBOUND":
 		if title != "":
-			copy.add_child(_label(title, 16, TEXT, HORIZONTAL_ALIGNMENT_CENTER))
+			copy.add_child(_display_label(title, 16, TEXT, HORIZONTAL_ALIGNMENT_CENTER))
 		if subtitle != "":
 			copy.add_child(_label(subtitle, 10, JADE, HORIZONTAL_ALIGNMENT_CENTER, true))
 	top_row.add_child(copy)
@@ -3419,7 +3507,7 @@ func _treasury_row(icon_name: String, title_str: String, balance: int, color: Co
 	var sp := Control.new(); sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL; tr.add_child(sp)
 	tr.add_child(_label("%d" % balance, 13, color))
 	v.add_child(tr)
-	v.add_child(_label(desc_str, 10, MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	v.add_child(_label(desc_str, 11, MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	return panel
 
 func show_treasury_inspector() -> void:
@@ -3852,38 +3940,34 @@ func show_settings() -> void:
 	# Music row
 	var music_row := HBoxContainer.new()
 	music_row.add_theme_constant_override("separation", 6)
-	var music_btn := _button(t("ui.settings_audio_on") if not muted else t("ui.settings_audio_off"), func(): _toggle_music_settings(), JADE if not muted else Color("2c333a"), Vector2(80, 44))
+	var music_btn := _button(t("ui.settings_audio_on") if not muted else t("ui.settings_audio_off"), func(): _toggle_music_settings(), BTN_ACTIVE_JADE if not muted else Color("2c333a"), Vector2(80, 44))
 	music_btn.name = "MusicToggleBtn"
+	_style_active_toggle_button(music_btn, not muted, Color("2c333a"), 8)
 	music_row.add_child(music_btn)
 	var cur_m_vol: float = float(profile.get("music_volume", 1.0)) if not muted else 0.0
 	for m_opt in [1.0, 0.7, 0.4]:
 		var m_active := not muted and is_equal_approx(cur_m_vol, m_opt)
-		var v_btn := _button("%d%%" % int(m_opt * 100), func(): _change_music_volume(m_opt), JADE if m_active else Color("1c333a"), Vector2(44, 44))
+		var v_btn := _button("%d%%" % int(m_opt * 100), func(): _change_music_volume(m_opt), BTN_ACTIVE_JADE if m_active else Color("1c333a"), Vector2(44, 44))
 		v_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		for st_name in ["normal", "hover", "pressed", "disabled"]:
-			var sb: StyleBox = v_btn.get_theme_stylebox(st_name)
-			if sb is StyleBoxFlat:
-				(sb as StyleBoxFlat).content_margin_left = 4
-				(sb as StyleBoxFlat).content_margin_right = 4
+		_style_active_toggle_button(v_btn, m_active, Color("1c333a"), 4)
 		music_row.add_child(v_btn)
 	audio_box.add_child(music_row)
 
 	# SFX row
 	var sfx_row := HBoxContainer.new()
 	sfx_row.add_theme_constant_override("separation", 6)
-	var sfx_btn := _button(t("ui.settings_sfx_on") if not sfx_muted else t("ui.settings_sfx_off"), func(): _toggle_sfx_settings(), JADE if not sfx_muted else Color("2c333a"), Vector2(80, 44))
+	var sfx_btn := _button(t("ui.settings_sfx_on") if not sfx_muted else t("ui.settings_sfx_off"), Callable(), BTN_ACTIVE_JADE if not sfx_muted else Color("2c333a"), Vector2(80, 44))
 	sfx_btn.name = "SfxToggleBtn"
+	_style_active_toggle_button(sfx_btn, not sfx_muted, Color("2c333a"), 8)
+	_bind_touch_guard(sfx_btn, func(): _toggle_sfx_settings(), 14.0, "")
 	sfx_row.add_child(sfx_btn)
 	var cur_s_vol: float = float(profile.get("sfx_volume", 1.0)) if not sfx_muted else 0.0
 	for s_opt in [1.0, 0.7, 0.4]:
 		var s_active := not sfx_muted and is_equal_approx(cur_s_vol, s_opt)
-		var v_btn := _button("%d%%" % int(s_opt * 100), func(): _change_sfx_volume(s_opt), JADE if s_active else Color("1c333a"), Vector2(44, 44))
+		var v_btn := _button("%d%%" % int(s_opt * 100), Callable(), BTN_ACTIVE_JADE if s_active else Color("1c333a"), Vector2(44, 44))
+		_bind_touch_guard(v_btn, func(): _change_sfx_volume(s_opt), 14.0, "")
 		v_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		for st_name in ["normal", "hover", "pressed", "disabled"]:
-			var sb: StyleBox = v_btn.get_theme_stylebox(st_name)
-			if sb is StyleBoxFlat:
-				(sb as StyleBoxFlat).content_margin_left = 4
-				(sb as StyleBoxFlat).content_margin_right = 4
+		_style_active_toggle_button(v_btn, s_active, Color("1c333a"), 4)
 		sfx_row.add_child(v_btn)
 	audio_box.add_child(sfx_row)
 	list.add_child(audio_box)
@@ -3895,10 +3979,12 @@ func show_settings() -> void:
 	var lang_row := HBoxContainer.new()
 	lang_row.add_theme_constant_override("separation", 8)
 	var is_zh: bool = lang == "zh-Hans"
-	var zh_btn := _button("简体中文", func(): _change_language("zh-Hans"), JADE if is_zh else Color("1c333a"), Vector2(0, 44))
+	var zh_btn := _button("简体中文", func(): _change_language("zh-Hans"), BTN_ACTIVE_JADE if is_zh else Color("1c333a"), Vector2(0, 44))
 	zh_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var en_btn := _button("English", func(): _change_language("en"), JADE if not is_zh else Color("1c333a"), Vector2(0, 44))
+	_style_active_toggle_button(zh_btn, is_zh, Color("1c333a"), 8)
+	var en_btn := _button("English", func(): _change_language("en"), BTN_ACTIVE_JADE if not is_zh else Color("1c333a"), Vector2(0, 44))
 	en_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_active_toggle_button(en_btn, not is_zh, Color("1c333a"), 8)
 	lang_row.add_child(zh_btn)
 	lang_row.add_child(en_btn)
 	lang_box.add_child(lang_row)
@@ -3920,9 +4006,10 @@ func show_settings() -> void:
 		var open_auth_btn := _button(t("ui.auth_modal_title"), func():
 			_close_settings()
 			show_auth_modal(func(): show_settings())
-		, JADE, Vector2(0, 44))
+		, BTN_ACTIVE_JADE, Vector2(0, 44))
 		open_auth_btn.name = "OpenAuthModalBtn"
 		open_auth_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_style_active_toggle_button(open_auth_btn, true, Color("1c333a"), 10)
 		account_box.add_child(open_auth_btn)
 
 		account_box.add_child(_oauth_button("apple", func():
@@ -4062,13 +4149,9 @@ func show_settings() -> void:
 	speed_row.add_theme_constant_override("separation", 8)
 	for sp in [1.0, 1.5, 2.0, 3.0, 4.0]:
 		var is_active := is_equal_approx(battle_speed, sp)
-		var sp_btn := _button("%.1fx" % sp, func(): _change_battle_speed(sp), Color("d95d37") if is_active else Color("1c333a"), Vector2(44, 44))
+		var sp_btn := _button("%.1fx" % sp, func(): _change_battle_speed(sp), BTN_ACTIVE_JADE if is_active else Color("1c333a"), Vector2(44, 44))
 		sp_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		for st_name in ["normal", "hover", "pressed", "disabled"]:
-			var sb: StyleBox = sp_btn.get_theme_stylebox(st_name)
-			if sb is StyleBoxFlat:
-				(sb as StyleBoxFlat).content_margin_left = 4
-				(sb as StyleBoxFlat).content_margin_right = 4
+		_style_active_toggle_button(sp_btn, is_active, Color("1c333a"), 4)
 		speed_row.add_child(sp_btn)
 	speed_box.add_child(speed_row)
 	list.add_child(speed_box)
@@ -4079,8 +4162,9 @@ func show_settings() -> void:
 	haptic_box.add_child(_label(t("ui.settings_haptics"), 12, TEXT))
 	haptic_box.add_child(_label(t("ui.settings_haptics_desc"), 10, MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	var haptic_active: bool = bool(profile.get("haptics_enabled", true))
-	var haptic_btn := _button(t("ui.settings_on") if haptic_active else t("ui.settings_off"), func(): _toggle_haptics(), JADE if haptic_active else Color("1c333a"), Vector2(0, 44))
+	var haptic_btn := _button(t("ui.settings_on") if haptic_active else t("ui.settings_off"), func(): _toggle_haptics(), BTN_ACTIVE_JADE if haptic_active else Color("1c333a"), Vector2(0, 44))
 	haptic_btn.name = "HapticsToggleBtn"
+	_style_active_toggle_button(haptic_btn, haptic_active, Color("1c333a"), 10)
 	haptic_box.add_child(haptic_btn)
 	list.add_child(haptic_box)
 
@@ -4090,8 +4174,9 @@ func show_settings() -> void:
 	motion_box.add_child(_label(t("ui.settings_reduce_motion"), 12, TEXT))
 	motion_box.add_child(_label(t("ui.settings_reduce_motion_desc"), 10, MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	var motion_active: bool = bool(profile.get("reduce_motion", false))
-	var motion_btn := _button(t("ui.settings_on") if motion_active else t("ui.settings_off"), func(): _toggle_reduce_motion(), EMBER if motion_active else Color("1c333a"), Vector2(0, 44))
+	var motion_btn := _button(t("ui.settings_on") if motion_active else t("ui.settings_off"), func(): _toggle_reduce_motion(), BTN_ACTIVE_JADE if motion_active else Color("1c333a"), Vector2(0, 44))
 	motion_btn.name = "ReduceMotionToggleBtn"
+	_style_active_toggle_button(motion_btn, motion_active, Color("1c333a"), 10)
 	motion_box.add_child(motion_btn)
 	list.add_child(motion_box)
 
@@ -4106,8 +4191,9 @@ func show_settings() -> void:
 		_write_profile_if_progressed()
 		_close_settings()
 		show_settings()
-	, Color("818cf8") if fast_combat_active else Color("1c333a"), Vector2(0, 44))
+	, BTN_ACTIVE_JADE if fast_combat_active else Color("1c333a"), Vector2(0, 44))
 	fast_combat_btn.name = "FastCombatToggleBtn"
+	_style_active_toggle_button(fast_combat_btn, fast_combat_active, Color("1c333a"), 10)
 	fast_combat_box.add_child(fast_combat_btn)
 	list.add_child(fast_combat_box)
 
@@ -4120,16 +4206,12 @@ func show_settings() -> void:
 	var current_text_scale: float = float(profile.get("text_scale", 1.0))
 	for ts in TEXT_SCALE_OPTIONS:
 		var is_ts_active := is_equal_approx(current_text_scale, ts)
-		var ts_btn := _button(_text_scale_label(ts), func(): _change_text_scale(ts), JADE if is_ts_active else Color("1c333a"), Vector2(44, 44))
+		var ts_btn := _button(_text_scale_label(ts), func(): _change_text_scale(ts), BTN_ACTIVE_JADE if is_ts_active else Color("1c333a"), Vector2(44, 44))
 		# Node names can't contain "." (Godot silently rewrites it to "_" anyway) — spelled out
 		# explicitly here rather than relying on that silent rewrite.
 		ts_btn.name = "TextScaleBtn_%s" % String.num(ts, 2).replace(".", "_")
 		ts_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		for st_name in ["normal", "hover", "pressed", "disabled"]:
-			var sb: StyleBox = ts_btn.get_theme_stylebox(st_name)
-			if sb is StyleBoxFlat:
-				(sb as StyleBoxFlat).content_margin_left = 4
-				(sb as StyleBoxFlat).content_margin_right = 4
+		_style_active_toggle_button(ts_btn, is_ts_active, Color("1c333a"), 4)
 		text_size_row.add_child(ts_btn)
 	text_size_box.add_child(text_size_row)
 	list.add_child(text_size_box)
@@ -4151,14 +4233,10 @@ func show_settings() -> void:
 			_write_profile_if_progressed()
 			_close_settings()
 			show_settings()
-		, JADE if is_oh_active else Color("1c333a"), Vector2(44, 44))
+		, BTN_ACTIVE_JADE if is_oh_active else Color("1c333a"), Vector2(44, 44))
 		oh_btn.name = "OneHandedBtn_%s" % oh_val
 		oh_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		for st_name in ["normal", "hover", "pressed", "disabled"]:
-			var sb: StyleBox = oh_btn.get_theme_stylebox(st_name)
-			if sb is StyleBoxFlat:
-				(sb as StyleBoxFlat).content_margin_left = 4
-				(sb as StyleBoxFlat).content_margin_right = 4
+		_style_active_toggle_button(oh_btn, is_oh_active, Color("1c333a"), 4)
 		one_handed_row.add_child(oh_btn)
 	one_handed_box.add_child(one_handed_row)
 	list.add_child(one_handed_box)
@@ -4185,15 +4263,11 @@ func show_settings() -> void:
 			_apply_performance_settings()
 			_close_settings()
 			show_settings()
-		, JADE if is_fps_active else Color("1c333a"), Vector2(44, 44))
+		, BTN_ACTIVE_JADE if is_fps_active else Color("1c333a"), Vector2(44, 44))
 		fps_btn.name = "FpsBtn_%d" % fps_val
 		fps_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		fps_btn.add_theme_font_size_override("font_size", 10)
-		for st_name in ["normal", "hover", "pressed", "disabled"]:
-			var sb: StyleBox = fps_btn.get_theme_stylebox(st_name)
-			if sb is StyleBoxFlat:
-				(sb as StyleBoxFlat).content_margin_left = 4
-				(sb as StyleBoxFlat).content_margin_right = 4
+		_style_active_toggle_button(fps_btn, is_fps_active, Color("1c333a"), 4)
 		fps_row.add_child(fps_btn)
 	fps_box.add_child(fps_row)
 
@@ -4205,9 +4279,10 @@ func show_settings() -> void:
 		_apply_performance_settings()
 		_close_settings()
 		show_settings()
-	, JADE if eco_active else Color("1c333a"), Vector2(0, 44))
+	, BTN_ACTIVE_JADE if eco_active else Color("1c333a"), Vector2(0, 44))
 	eco_btn.name = "EcoModeBtn"
 	eco_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_active_toggle_button(eco_btn, eco_active, Color("1c333a"), 10)
 	fps_box.add_child(eco_btn)
 	list.add_child(fps_box)
 
@@ -4216,7 +4291,7 @@ func show_settings() -> void:
 	intro_box.add_theme_constant_override("separation", 6)
 	intro_box.add_child(_label(t("ui.settings_replay_intro"), 12, TEXT))
 	var replay_intro_btn := _button(t("ui.settings_replay_intro"), func():
-		var in_combat := (combat != null and is_instance_valid(combat) and combat.state != null and str(combat.state.get("phase", "")) != "")
+		var in_combat := _is_in_active_combat()
 		var resume_stage: int = _current_battle_stage_idx if in_combat else -1
 		_close_settings()
 		play_intro_cutscene(func():
@@ -4462,7 +4537,7 @@ func play_intro_cutscene(on_done: Callable = Callable()) -> IntroCutscene:
 	cutscene.setup(lang, func():
 		if on_done.is_valid():
 			on_done.call()
-	, _safe_top(), font_cjk, muted, mus_vol)
+	, _safe_top(), font_cjk, muted, mus_vol, func(): play_sfx("button", 0.05, -7.0))
 	add_child(cutscene)
 	return cutscene
 
@@ -4525,12 +4600,14 @@ func show_auth_modal(on_success: Callable = Callable()) -> void:
 	# Tab switch row
 	var tab_row := HBoxContainer.new()
 	tab_row.add_theme_constant_override("separation", 8)
-	var tab_login := _button(t("ui.auth_email_tab"), Callable(), JADE, Vector2(0, 44))
+	var tab_login := _button(t("ui.auth_email_tab"), Callable(), BTN_ACTIVE_JADE, Vector2(0, 44))
 	tab_login.name = "AuthTabLogin"
 	tab_login.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_active_toggle_button(tab_login, true, Color("17363e"), 8)
 	var tab_signup := _button(t("ui.auth_signup_tab"), Callable(), Color("17363e"), Vector2(0, 44))
 	tab_signup.name = "AuthTabSignup"
 	tab_signup.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_style_active_toggle_button(tab_signup, false, Color("17363e"), 8)
 	tab_row.add_child(tab_login)
 	tab_row.add_child(tab_signup)
 	vbox.add_child(tab_row)
@@ -4580,8 +4657,13 @@ func show_auth_modal(on_success: Callable = Callable()) -> void:
 	vbox.add_child(hint_lbl)
 
 	# Submit button
-	var submit_btn := _button(t("ui.auth_btn_login"), Callable(), EMBER, Vector2(0, 46))
+	var submit_btn := _button(t("ui.auth_btn_login"), Callable(), BTN_PRIMARY_LACQUER, Vector2(0, 46))
 	submit_btn.name = "AuthSubmitBtn"
+	for st_name in ["normal", "hover", "pressed"]:
+		var sb: StyleBox = submit_btn.get_theme_stylebox(st_name)
+		if sb is StyleBoxFlat:
+			(sb as StyleBoxFlat).border_color = GOLD
+			(sb as StyleBoxFlat).set_border_width_all(2)
 	email_input.text_submitted.connect(func(_t: String) -> void: pass_input.grab_focus())
 	pass_input.text_submitted.connect(func(_t: String) -> void:
 		if is_signup_mode["value"]:
@@ -4595,15 +4677,15 @@ func show_auth_modal(on_success: Callable = Callable()) -> void:
 	var update_mode = func(signup: bool):
 		is_signup_mode["value"] = signup
 		name_input.visible = signup
-		tab_login.add_theme_stylebox_override("normal", _panel(JADE if not signup else Color("17363e"), 8))
-		tab_signup.add_theme_stylebox_override("normal", _panel(JADE if signup else Color("17363e"), 8))
+		_style_active_toggle_button(tab_login, not signup, Color("17363e"), 8)
+		_style_active_toggle_button(tab_signup, signup, Color("17363e"), 8)
 		submit_btn.text = t("ui.auth_btn_signup") if signup else t("ui.auth_btn_login")
 		hint_lbl.text = ""
 
-	tab_login.pressed.connect(func(): update_mode.call(false))
-	tab_signup.pressed.connect(func(): update_mode.call(true))
+	_bind_touch_guard(tab_login, func(): update_mode.call(false), 14.0, "tab_switch")
+	_bind_touch_guard(tab_signup, func(): update_mode.call(true), 14.0, "tab_switch")
 
-	submit_btn.pressed.connect(func():
+	_bind_touch_guard(submit_btn, func():
 		var email_val := email_input.text.strip_edges()
 		var pass_val := pass_input.text
 		if email_val.is_empty() or not email_val.contains("@") or pass_val.length() < 6:
@@ -4643,8 +4725,9 @@ func show_auth_modal(on_success: Callable = Callable()) -> void:
 			else:
 				hint_lbl.text = res_code
 		)
-	, JADE, Vector2(0, 44))
+	, BTN_ACTIVE_JADE, Vector2(0, 44))
 	device_auth_btn.name = "AuthDeviceBtn"
+	_style_active_toggle_button(device_auth_btn, true, Color("17363e"), 10)
 	vbox.add_child(device_auth_btn)
 
 	# Quick OAuth divider
@@ -4780,7 +4863,7 @@ func _toggle_music_settings() -> void:
 				p.stop()
 	else:
 		profile.music_volume = 1.0
-		var in_combat := (combat != null and is_instance_valid(combat) and combat.state != null and str(combat.state.get("phase", "")) != "")
+		var in_combat := _is_in_active_combat()
 		_play_music(in_combat, _current_battle_stage_idx if in_combat else -1)
 		if in_combat:
 			_refresh_battle_music_dynamics()
@@ -4809,7 +4892,7 @@ func _change_music_volume(vol: float) -> void:
 		_stop_music_fade_out()
 		var base_db: float = _music_base_db()
 		var eff_battle_db: float = _effective_battle_music_db()
-		var in_combat := (combat != null and is_instance_valid(combat) and combat.state != null and str(combat.state.get("phase", "")) != "")
+		var in_combat := _is_in_active_combat()
 		if in_combat:
 			if map_music != null and is_instance_valid(map_music):
 				map_music.volume_db = MUSIC_SILENT_DB
@@ -4838,6 +4921,8 @@ func _toggle_sfx_settings() -> void:
 	sfx_muted = not sfx_muted
 	profile.sfx_muted = sfx_muted
 	profile.sfx_volume = 0.0 if sfx_muted else 1.0
+	if not sfx_muted:
+		play_sfx("button", 0.0, -4.0)
 	_write_profile_if_progressed()
 	_close_settings()
 	if is_inside_tree(): show_settings()
@@ -4850,6 +4935,8 @@ func _change_sfx_volume(vol: float) -> void:
 	else:
 		sfx_muted = false
 		profile.sfx_muted = false
+	if vol > 0.001:
+		play_sfx("button", 0.0, -4.0)
 	_write_profile_if_progressed()
 	_close_settings()
 	if is_inside_tree(): show_settings()

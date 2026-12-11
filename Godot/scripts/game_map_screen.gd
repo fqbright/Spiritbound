@@ -1999,7 +1999,7 @@ func _show_branch_picker(index: int, options: Array[String]) -> void:
 				g.spend_stamina(5)
 				g.begin_battle(index)
 
-		card.pressed.connect(select_option)
+		g._bind_touch_guard(card, select_option)
 
 func show_chapter_transition(cleared_ch: int, next_ch: int, on_complete := Callable()) -> void:
 	g._clear(); g._play_music(false, next_ch)
@@ -2058,7 +2058,7 @@ func show_chapter_transition(cleared_ch: int, next_ch: int, on_complete := Calla
 	title_box.add_child(cleared_lbl)
 
 	var next_ch_name: String = g.content.chapter_name(safe_next_ch, g.lang)
-	var ink = InkTransitionScript.new(safe_next_ch + 1, next_ch_name, g.t("ui.entering_new_realm"), g.lang, g.font_cjk)
+	var ink = InkTransitionScript.new(safe_next_ch + 1, next_ch_name, g.t("ui.entering_new_realm"), g.lang, g.font_cjk, g.font_display)
 	g.root.add_child(ink)
 	var new_ch_lbl := g._label(g.tf("ui.chapter_title", safe_next_ch + 1) + " · " + next_ch_name, 22, g.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 	title_box.add_child(new_ch_lbl)

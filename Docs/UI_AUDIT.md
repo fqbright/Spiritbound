@@ -20,7 +20,33 @@ holding a phone. Nothing here would have failed a headless test — a 26-pixel-t
 Thresholds are borrowed, not invented: 44x44 pt is Apple's HIG minimum for a hit target; 4.5:1 and
 3.0:1 are WCAG 2.1 AA for normal and large text.
 
-## Measured state (Milestone #029 — 16 screens × 2 locales = 32 audits)
+## Measured state (Milestone #030 — 16 screens × 2 locales = 32 audits)
+
+Milestone #030 resolved every verified P0/P1 runtime, audio, typography, and visual-staging craft blocker across all four pillars with zero regressions across all 32 bilingual audits and **0 `<= 9pt` nodes** across the entire game: added `SpiritGame._is_in_active_combat()` to prevent ended battles (`won`/`lost`) from re-launching battle BGM via Settings toggles/volume or leaking pentatonic combo pitch shifts into `card_upgrade`/`card_draw`/out-of-combat `card_play`, and wired complete `g.combat = null` & `current_screen_name` teardown across `_leave_battle()`, all 4 `in_sandbox` early exits in `_advance_to_reward()`, `_finish_reward()`, `show_battle()`, `show_reward()`, `show_reward_details()`, and `show_account_setup()`; replaced `RealmAura`'s circular `draw_arc()` with true perspective `_draw_ellipse_ring()` so the ground formation stays strictly inside `120×48` above the Draw/Energy HUD; replaced the tempo-clashing 120 BPM `battle_tension_drums.wav` with an 8.0s non-rhythmic atmospheric Xianxia temple sub-drone + storm wind + subtle shimmer bed (`seed=30001`), repaired loop-boundary clicks across all 12 looping WAVs via `Godot/tools/fix_audio_loops_m30.py` (max discontinuity `< 0.0015`, hardware `LOOP_FORWARD` preserved), upgraded `IntroCutscene` to 44.1 kHz stereo `map_biome_0.wav` and removed legacy `spirit-path-mobile.wav`, added single-fire Settings SFX preview chimes (zero double-SFX), and wired tactile SFX onto Intro Skip, `AuthModal`, Battle pile/status/keyword chips, Camp Leaderboard/Meridian/Fusion, Map branch cards, and Rewards chest open; split mixed-case humanist body font (`LXGWWenKai-Medium.ttf`) from `Cinzel-SemiBold.ttf` display headers (`load_body_font()` / `load_display_font()` / `_display_label()` / `InkTransition` dual fonts), eliminated all `<= 9pt` labels across Battle, Tab Bars, Locked Buttons, and Camp stat bars (lifting key body copy in Shop, Treasury, Codex, and Camp to 11pt while keeping Settings above-the-fold green), and compacted `DeckToolsDrawer` into a single-row 9-column horizontal `DeckElementScroll`; upgraded `BATTLE_BACKGROUNDS` to horizon-grounded Xianxia scenes (`lantern-marsh-v1.jpg`, `battle_stage_1..3.png`) at `0.48`/`0.44` alpha, re-layered `EnemyPedestalAura` (`z=0`) beneath crisp `EnemyContactShadow` (`z=1`, `0.82` core, raised `feet_y`), added `FamiliarChargeLabel` (`%`), replaced Camp's boxed pedestal with an organic elliptical `TextureRect` ink-wash dais beneath the contact shadow, unified Title/Account Setup with Mistwood `_add_screen_atmosphere()` + jade crest halo, and harmonized primary/active buttons to `BTN_ACTIVE_JADE` (`#164b46`) and `BTN_PRIMARY_LACQUER` (`#85420d`) with WCAG AA ivory ink.
+
+| Screen | `zh-Hans` touch<44 | `en` touch<44 | cut off / overflow | low contrast | truncated | `≤ 9pt` nodes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 01 map | 0 | 0 | 0 | 0 | 0 | 0 |
+| 02 battle | 0 | 0 | 0 | 0 | 0 | 0 |
+| 03 rewards | 0 | 0 | 0 | 0 | 0 | 0 |
+| 04 shop | 0 | 0 | 0 | 0 | 0 | 0 |
+| 05 deck | 0 | 0 | 0 | 0 | 0 | 0 |
+| 06 camp | 0 | 0 | 0 | 0 | 0 | 0 |
+| 07 treasury | 0 | 0 | 0 | 0 | 0 | 0 |
+| 08 codex | 0 | 0 | 0 | 0 | 0 | 0 |
+| 09 challenges | 0 | 0 | 0 | 0 | 0 | 0 |
+| 10 title | 0 | 0 | 0 | 0 | 0 | 0 |
+| 11 account setup | 0 | 0 | 0 | 0 | 0 | 0 |
+| 12 settings modal | 0 | 0 | 0 | 0 | 0 | 0 |
+| 13 season pass | 0 | 0 | 0 | 0 | 0 | 0 |
+| 14 deck expanded | 0 | 0 | 0 | 0 | 0 | 0 |
+| 15 loadout equipment | 0 | 0 | 0 | 0 | 0 | 0 |
+| 16 loadout runes | 0 | 0 | 0 | 0 | 0 | 0 |
+| **total (32 audits)** | **0** | **0** | **0** | **0** | **0** | **0** |
+
+Font-size distribution across all 32 audits: **0** nodes at ≤ 9pt, **813** at 10pt, **309** at 11pt, **793** at 12pt+.
+
+## Historical measured state (Milestone #029 — 16 screens × 2 locales = 32 audits)
 
 Milestone #029 elevated audio mixing, tactile UI feedback, grounded battle staging, atmospheric depth across all secondary screens, and mobile layout craft with zero regressions across all 32 bilingual audits: decoupled Music mute from SFX in `play_sfx()`, removed the dead `_play_biome_soundscape()` helper, wired global tactile `button` click SFX via `_bind_touch_guard()` (with `click_sfx=""` on `_tab_bar()` to prevent double-SFX) plus Map dock and Battle interactive HUD buttons; added dual-player A/B music crossfading (`_music_fade_out_player`, `MUSIC_CROSSFADE_SEC = 0.65`, `_music_fade_gen` stranded-loop guard) and `IntroCutscene` bus/volume/mute parity with Settings replay resume; eliminated Boss Phase 2 pitch detuning (`pitch_scale = 1.0`, `+1.0 dB` lift + `-2.5 dB` tension drums), regenerated `battle_tension_drums.wav` with cyclic seam cross-blending and enabled hardware `AudioStreamWAV.LOOP_FORWARD` (`1`, configured via Godot `ResourceImporterWAV` `edit/loop_mode=2`) across all 12 looping BGM/drum WAVs, added `Godot/default_bus_layout.tres` (`Master` with `AudioEffectLimiter`, `Music`, `SFX`), reduced capstone `card_draw` boost to `-0.5 dB`, and removed 7 dead/duplicate legacy WAVs (~26.8 MB saved); rebuilt `_build_player_stage()`, `_setup_battle_background()`, and `_enemy_view()` with a strictly non-negative `z_index` hierarchy (`PlayerContactShadow` + `PlayerGroundAura` for all 4 heroes, `PlayerSpiritOrb` 38px cleanly above `FamiliarCompanion`, `DangerWarningBadge` clearing `FamiliarCompanion`, horizon-grounded `BattleStageBackground` + `BattleArenaStageFloor` replacing the overhead `BattleMapBackground`, and enemy `EnemyContactShadow`/`EnemyPedestalAura` below `MonsterSprite` and all 8 Enemy HUD overlays at `z=4`); unified all 18 full-page secondary screens with `_add_screen_atmosphere()` (replacing Shop's stacked backdrop), grounded Camp's `HeroSpotlightPanel` with `HeroSpotlightBackdropHalo`/`HeroSpotlightContactShadow`/`HeroSpotlightPedestalRing`, switched Dawn/Noon celestial icons to `star.png` with warm gold styling on Noon, and rendered a 36×44 framed `CodexFavCardArt` card thumbnail; harmonized `_tab_bar()` and `DeckToolsDrawer` to an imperial jade (`#164b46`) + antique gold (`#dab56e`) + ivory (`#fff5dc`, 8.94:1 contrast) Xianxia palette, enlarged Deck card tiles to 176×284 (`CardInfoBox` at `y=136`, +28px clear art showcase), raised `SettingsScroll` to `620px` and prioritized Audio + Language + Account + Legal above the fold at `scroll_vertical == 0`, brightened empty Battle pile chips (`0.80` alpha) and Map locked nav contrast (`#9fb5b9`), and clamped `phoenixMail` revive HP to `max_health`.
 

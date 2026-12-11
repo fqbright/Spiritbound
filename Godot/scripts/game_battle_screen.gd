@@ -198,10 +198,10 @@ func _setup_battle_background(encounter: Dictionary, stage_lvl: int) -> void:
 	bg_root.add_child(base_rect)
 
 	# 2. Primary Horizon-Grounded Xianxia Battle Arena Backdrop
-	var stage_bg := g._background(g.BATTLE_BACKGROUNDS[bg_index], 0.62 if not is_boss else 0.54)
+	var stage_bg := g._background(g.BATTLE_BACKGROUNDS[bg_index], 0.48 if not is_boss else 0.44)
 	stage_bg.name = "BattleStageBackground"
 	var stage_modulate: Color = Color.WHITE.lerp(tint, 0.25)
-	stage_modulate.a = 0.62 if not is_boss else 0.54
+	stage_modulate.a = 0.48 if not is_boss else 0.44
 	stage_bg.modulate = stage_modulate
 	bg_root.add_child(stage_bg)
 
@@ -387,7 +387,7 @@ func _show_boss_intro_ceremony(encounter: Dictionary, b_tier: int) -> void:
 	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	banner.modulate.a = 0.0
 
-	var lbl := g._label(banner_text, 14, Color("ffd246"), HORIZONTAL_ALIGNMENT_CENTER)
+	var lbl := g._display_label(banner_text, 14, Color("ffd246"), HORIZONTAL_ALIGNMENT_CENTER)
 	lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -401,6 +401,7 @@ func _show_boss_intro_ceremony(encounter: Dictionary, b_tier: int) -> void:
 	tw.chain().tween_callback(banner.queue_free)
 
 func show_battle() -> void:
+	g.current_screen_name = "battle"
 	var encounter: Dictionary = g._current_encounter()
 	var stage_lvl: int = int(encounter.get("level", 1)) - 1
 	var b_tier: int = int(encounter.get("tier", 1))
@@ -442,7 +443,7 @@ func show_battle() -> void:
 		stage_text = "%d-%d %s" % [int(encounter.get("chapter", 1)), int(encounter.get("level", 1)), stage_text]
 	var stage_fs: int = 12
 	if g.font_cjk:
-		while stage_fs > 9 and g.font_cjk.get_string_size(stage_text, HORIZONTAL_ALIGNMENT_LEFT, -1, stage_fs).x > 134.0:
+		while stage_fs > 10 and g.font_cjk.get_string_size(stage_text, HORIZONTAL_ALIGNMENT_LEFT, -1, stage_fs).x > 134.0:
 			stage_fs -= 1
 	var stage_lbl := g._label(stage_text, stage_fs, Color("b6f7dc"))
 	stage_lbl.name = "BattleStageLabel"
@@ -748,7 +749,7 @@ func show_battle() -> void:
 		var won: bool = g.combat.state.phase == "won"
 		if not won and g.auto_battle_active:
 			g.stop_auto_battle("defeat")
-		var outcome := g._label(g.t("ui.battle_won") if won else g.t("ui.battle_lost"), 26, g.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
+		var outcome := g._display_label(g.t("ui.battle_won") if won else g.t("ui.battle_lost"), 26, g.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 		outcome.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		outcome.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		page.add_child(outcome)
@@ -1228,31 +1229,11 @@ func _enemy_view(index: int, depth_t := 0.0) -> Control:
 	# the sprite drawn inside it shrinks and dims a touch for the "further back" slots.
 	var sprite_side := clampf(u_width - 12.0, 80.0, 155.0) * lerpf(1.0, 0.84, depth_t)
 	var spr_size := Vector2(sprite_side, sprite_side)
-	var feet_y: float = 26.0 + spr_size.y * 0.90
+	var feet_y: float = 26.0 + spr_size.y * 0.84
 	var tier: int = int(enemy.get("tier", 1))
 	var element_key: String = str(enemy.get("element", ""))
 
-	# Grounded Contact Shadow (z=0)
-	var shadow_w: float = spr_size.x * 0.78
-	var shadow_h: float = clampf(spr_size.y * 0.18, 16.0, 28.0)
-	var contact_shadow := TextureRect.new()
-	contact_shadow.name = "EnemyContactShadow"
-	contact_shadow.texture = g._get_radial_glow_texture(
-		"unit_contact_shadow",
-		Color(0.01, 0.03, 0.05, 0.72),
-		Color(0.01, 0.03, 0.05, 0.34),
-		Color(0.01, 0.03, 0.05, 0.0),
-		64
-	)
-	contact_shadow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	contact_shadow.stretch_mode = TextureRect.STRETCH_SCALE
-	contact_shadow.size = Vector2(shadow_w, shadow_h)
-	contact_shadow.position = Vector2(center_x - shadow_w * 0.5, feet_y - shadow_h * 0.5)
-	contact_shadow.z_index = 0
-	contact_shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	unit.add_child(contact_shadow)
-
-	# Ground Pedestal Elemental/Tier Aura (z=1)
+	# Outer Ground Pedestal Elemental/Tier Aura (z=0, beneath contact shadow so shadow never washes out)
 	var aura_col := Color("5eead4")
 	if tier >= 4:
 		aura_col = Color("f43f5e")
@@ -1277,9 +1258,29 @@ func _enemy_view(index: int, depth_t := 0.0) -> Control:
 	ped_aura.stretch_mode = TextureRect.STRETCH_SCALE
 	ped_aura.size = Vector2(ped_w, ped_h)
 	ped_aura.position = Vector2(center_x - ped_w * 0.5, feet_y - ped_h * 0.5)
-	ped_aura.z_index = 1
+	ped_aura.z_index = 0
 	ped_aura.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	unit.add_child(ped_aura)
+
+	# Crisp Grounded Contact Shadow directly beneath feet (z=1, above pedestal aura and below sprite z=2)
+	var shadow_w: float = spr_size.x * 0.78
+	var shadow_h: float = clampf(spr_size.y * 0.18, 16.0, 28.0)
+	var contact_shadow := TextureRect.new()
+	contact_shadow.name = "EnemyContactShadow"
+	contact_shadow.texture = g._get_radial_glow_texture(
+		"enemy_contact_shadow_crisp",
+		Color(0.01, 0.03, 0.05, 0.82),
+		Color(0.01, 0.03, 0.05, 0.42),
+		Color(0.01, 0.03, 0.05, 0.0),
+		64
+	)
+	contact_shadow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	contact_shadow.stretch_mode = TextureRect.STRETCH_SCALE
+	contact_shadow.size = Vector2(shadow_w, shadow_h)
+	contact_shadow.position = Vector2(center_x - shadow_w * 0.5, feet_y - shadow_h * 0.5)
+	contact_shadow.z_index = 1
+	contact_shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	unit.add_child(contact_shadow)
 
 	var cell_w: float = float(sprite.texture.get_width()) if sprite.texture else 341.0
 	var cell_h: float = float(sprite.texture.get_height()) if sprite.texture else 341.0
@@ -1397,7 +1398,7 @@ func _enemy_view(index: int, depth_t := 0.0) -> Control:
 	intent_amt_lbl.name = "IntentAmountLabel"
 	intent_row.add_child(intent_amt_lbl)
 	if is_lethal:
-		var lethal_tag := g._label(g.t("ui.lethal_warning"), 9, Color("ff3333"), HORIZONTAL_ALIGNMENT_CENTER)
+		var lethal_tag := g._label(g.t("ui.lethal_warning"), 10, Color("ff3333"), HORIZONTAL_ALIGNMENT_CENTER)
 		lethal_tag.name = "LethalTag"
 		intent_row.add_child(lethal_tag)
 
@@ -1413,7 +1414,7 @@ func _enemy_view(index: int, depth_t := 0.0) -> Control:
 
 	var element: String = enemy.get("element", "")
 	if not element.is_empty():
-		var el_lbl := g._label(g.t("element.%s" % element), 9, Color("8de7e0") if element == "water" else Color("ff9a6d"), HORIZONTAL_ALIGNMENT_CENTER)
+		var el_lbl := g._label(g.t("element.%s" % element), 10, Color("8de7e0") if element == "water" else Color("ff9a6d"), HORIZONTAL_ALIGNMENT_CENTER)
 		el_lbl.name = "EnemyElementLabel"
 		el_lbl.position = Vector2(4, 4)
 		el_lbl.z_index = 4
@@ -1445,7 +1446,7 @@ func _enemy_view(index: int, depth_t := 0.0) -> Control:
 	var enemy_display_name: String = name_prefix + g._enemy_name(enemy)
 	var name_fs: int = 10
 	if g.font_cjk:
-		while name_fs > 9 and g.font_cjk.get_string_size(enemy_display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, name_fs).x > u_width - 14.0:
+		while name_fs > 10 and g.font_cjk.get_string_size(enemy_display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, name_fs).x > u_width - 14.0:
 			name_fs -= 1
 	var name_lbl := g._label(enemy_display_name, name_fs, name_color, HORIZONTAL_ALIGNMENT_CENTER)
 	name_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
@@ -1471,7 +1472,7 @@ func _enemy_view(index: int, depth_t := 0.0) -> Control:
 		var is_enraged: bool = bool(enemy.get("is_enraged", false))
 		var rage_color: Color = Color("ef4444") if is_enraged else Color("f97316")
 		var rage_text: String = g.t("ui.boss_rage_max") if is_enraged else g.tf("ui.boss_rage_fmt", rage_cur)
-		var rage_bar := g._stat_bar(hp_bar_w, 12.0, rage_cur, 100, rage_color, rage_text, 9)
+		var rage_bar := g._stat_bar(hp_bar_w, 14.0, rage_cur, 100, rage_color, rage_text, 10)
 		rage_bar.name = "BossRageBar"
 		rage_bar.position = Vector2(6.0, next_y)
 		rage_bar.z_index = 4
@@ -1576,6 +1577,16 @@ func _build_player_stage() -> Control:
 	fam_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	fam_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fam_btn.add_child(fam_icon)
+	var fam_charge := g._label("%d%%" % mini(100, fam_qi), 10, Color("f7f3e8"), HORIZONTAL_ALIGNMENT_CENTER)
+	fam_charge.name = "FamiliarChargeLabel"
+	fam_charge.position = Vector2(0.0, 24.0)
+	fam_charge.size = Vector2(44.0, 20.0)
+	fam_charge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	fam_charge.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
+	fam_charge.add_theme_constant_override("outline_size", 2)
+	fam_charge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fam_charge.visible = not can_fam_ult
+	fam_btn.add_child(fam_charge)
 	if can_fam_ult:
 		var fam_ready := g._label("✦", 11, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 		fam_ready.name = "FamiliarReadyBadge"
@@ -2128,7 +2139,7 @@ func _pile_chip(count: int, caption: String, number_color: Color, on_tap: Callab
 		btn.add_theme_stylebox_override("hover", empty)
 		btn.add_theme_stylebox_override("pressed", empty)
 		btn.add_theme_stylebox_override("focus", empty)
-		btn.pressed.connect(on_tap)
+		g._bind_touch_guard(btn, on_tap)
 		chip.add_child(btn)
 	return chip
 
@@ -2476,7 +2487,7 @@ func _update_player_shield_retain_indicator(shield_box: Control) -> Control:
 			badge = Label.new()
 			badge.name = "ShieldRetainBadge"
 			badge.text = "∞"
-			badge.add_theme_font_size_override("font_size", 9)
+			badge.add_theme_font_size_override("font_size", 10)
 			badge.add_theme_color_override("font_color", Color("72f0c0"))
 			badge.position = Vector2(14, -5)
 			badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2592,7 +2603,7 @@ func _tap_wrap(control: Control, on_tap: Callable) -> Button:
 	control.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.add_child(control)
 	btn.add_child(holder)
-	if on_tap.is_valid(): btn.pressed.connect(on_tap)
+	if on_tap.is_valid(): g._bind_touch_guard(btn, on_tap)
 	return btn
 
 func _close_combat_effects_modal() -> void:
@@ -3099,7 +3110,7 @@ func _big_card_face(card: Dictionary, rune_id: String) -> Panel:
 			pill.add_theme_stylebox_override("hover", pill_style)
 			pill.add_theme_stylebox_override("pressed", pill_style)
 			var kw_text: String = g.t("kw." + str(kw_key))
-			pill.pressed.connect(func(): _show_info_popup(g._label(kw_name, 18, g.JADE, HORIZONTAL_ALIGNMENT_CENTER), kw_name, kw_text, g.JADE))
+			g._bind_touch_guard(pill, func(): _show_info_popup(g._label(kw_name, 18, g.JADE, HORIZONTAL_ALIGNMENT_CENTER), kw_name, kw_text, g.JADE))
 			kw_flow.add_child(pill)
 
 	return frame
@@ -3273,7 +3284,7 @@ func _card_view(instance: Dictionary, index: int, count: int) -> HandCard:
 		f_style.border_width_left = 1; f_style.border_width_right = 1
 		f_style.border_width_top = 1; f_style.border_width_bottom = 1
 		foil_badge.add_theme_stylebox_override("panel", f_style)
-		var f_lbl := g._label(g.t("ui.foil_inscribed_tag"), 9, Color("ffd700"), HORIZONTAL_ALIGNMENT_CENTER)
+		var f_lbl := g._label(g.t("ui.foil_inscribed_tag"), 10, Color("ffd700"), HORIZONTAL_ALIGNMENT_CENTER)
 		f_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		foil_badge.add_child(f_lbl)
 		card_clip.add_child(foil_badge)
@@ -3289,7 +3300,7 @@ func _card_view(instance: Dictionary, index: int, count: int) -> HandCard:
 		b_style.border_width_top = 1; b_style.border_width_bottom = 1
 		cap_badge.add_theme_stylebox_override("panel", b_style)
 		cap_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var b_lbl := g._label(g.t("ui.card_capstone_badge"), 9, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+		var b_lbl := g._label(g.t("ui.card_capstone_badge"), 10, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 		b_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		b_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		b_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3318,7 +3329,7 @@ func _card_view(instance: Dictionary, index: int, count: int) -> HandCard:
 			if (p_n == "wood" and c_n == "fire") or (p_n == "fire" and c_n == "earth") or (p_n == "earth" and c_n == "metal") or (p_n == "metal" and c_n == "water") or (p_n == "water" and c_n == "wood"):
 				badge_txt = g.t("ui.card_resonance_badge")
 
-		var c_lbl := g._label(badge_txt, 9, Color("5ffbe2"), HORIZONTAL_ALIGNMENT_CENTER)
+		var c_lbl := g._label(badge_txt, 10, Color("5ffbe2"), HORIZONTAL_ALIGNMENT_CENTER)
 		c_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		c_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		c_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3340,7 +3351,7 @@ func _card_view(instance: Dictionary, index: int, count: int) -> HandCard:
 		m_style.border_width_top = 1; m_style.border_width_bottom = 1
 		m_badge.add_theme_stylebox_override("panel", m_style)
 		m_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var m_lbl := g._label(g.t("ui.card_mastery_badge"), 9, Color("f5d0fe"), HORIZONTAL_ALIGNMENT_CENTER)
+		var m_lbl := g._label(g.t("ui.card_mastery_badge"), 10, Color("f5d0fe"), HORIZONTAL_ALIGNMENT_CENTER)
 		m_lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		m_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		m_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3353,7 +3364,7 @@ func _card_view(instance: Dictionary, index: int, count: int) -> HandCard:
 	var art_vignette := ColorRect.new()
 	art_vignette.name = "ArtBottomVignette"
 	art_vignette.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	art_vignette.anchor_top = 0.48
+	art_vignette.anchor_top = 0.46
 	art_vignette.anchor_bottom = 1.0
 	art_vignette.color = Color(0.02, 0.05, 0.07, 0.52)
 	art_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -3364,7 +3375,7 @@ func _card_view(instance: Dictionary, index: int, count: int) -> HandCard:
 	info_box.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	info_box.anchor_left = 0.0
 	info_box.anchor_right = 1.0
-	info_box.anchor_top = 0.50
+	info_box.anchor_top = 0.48
 	info_box.anchor_bottom = 1.0
 	info_box.offset_left = 0
 	info_box.offset_right = 0
@@ -3405,7 +3416,6 @@ func _card_view(instance: Dictionary, index: int, count: int) -> HandCard:
 	var name_text: String = g.content.text(card.nameKey, g.lang) + (" +%d" % up_lvl if up_lvl > 0 else "")
 	var name_fs: int = 10
 	if use_compact_fan and g.lang == "en" and " " in name_text:
-		name_fs = 9
 		if g.font_cjk == null or g.font_cjk.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, name_fs).x > 43.0:
 			var words: PackedStringArray = name_text.split(" ", false)
 			if words.size() == 2:
@@ -3432,7 +3442,7 @@ func _card_view(instance: Dictionary, index: int, count: int) -> HandCard:
 	info_stack.add_child(name_lbl)
 
 	var kind_text: String = g._kind_element_compact_line(card) if use_compact_fan else g._kind_element_line(card)
-	var kind_lbl := g._label(kind_text, 9, g.GOLD, title_align)
+	var kind_lbl := g._label(kind_text, 10, g.GOLD, title_align)
 	kind_lbl.name = "CardKindLabel"
 	kind_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	kind_lbl.add_theme_constant_override("outline_size", 2)
@@ -3440,7 +3450,7 @@ func _card_view(instance: Dictionary, index: int, count: int) -> HandCard:
 	info_stack.add_child(kind_lbl)
 
 	var desc_text: String = g._card_compact_description(card) if use_compact_fan else g._card_description(card)
-	var desc_lbl := g._label(desc_text, 9, Color("e4ede8"), title_align, true)
+	var desc_lbl := g._label(desc_text, 10, Color("e4ede8"), title_align, true)
 	desc_lbl.name = "CardDescLabel"
 	desc_lbl.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	desc_lbl.add_theme_constant_override("outline_size", 2)
@@ -3980,9 +3990,9 @@ func _pile_card_tile(card: Dictionary) -> Control:
 	info_box.add_child(stack)
 
 	stack.add_child(g._label(g.content.text(card.nameKey, g.lang) + (" +%d" % up_lvl if up_lvl > 0 else ""), 12, g.TEXT, HORIZONTAL_ALIGNMENT_CENTER))
-	stack.add_child(g._label(g._kind_element_line(card), 9, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER))
+	stack.add_child(g._label(g._kind_element_line(card), 10, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER))
 
-	var desc := g._label(g._card_description(card), 9, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER, true)
+	var desc := g._label(g._card_description(card), 10, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER, true)
 	desc.custom_minimum_size.y = 48
 	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	stack.add_child(desc)
@@ -4338,20 +4348,24 @@ func _resolve_play(hand_index: int, before: Array, player_shield_before: int = 0
 	# 0.5. Hero Signature Action Animation (lunge charge / weapon swing / shadow dash / staff wave)
 	if not card.is_empty():
 		await _animate_player_action(card)
+		if g.battle_session != session or g.combat == null or g.combat.state == null: return
 
 	# 1. Shield Gain Animation (Spirit Aegis Crest -> Character -> Barrier Ring)
+	if g.combat == null or g.combat.state == null: return
 	var player_shield_after: int = int(g.combat.state.player.shield)
 	var shield_gained: int = player_shield_after - player_shield_before
 	if shield_gained > 0:
 		if not g.last_played_card_id.is_empty():
 			g.battle_telemetry.card_impact[g.last_played_card_id] = int(g.battle_telemetry.card_impact.get(g.last_played_card_id, 0)) + shield_gained
 		await _animate_player_shield_gain(shield_gained)
+		if g.battle_session != session or g.combat == null or g.combat.state == null: return
 
 	# 2. Heal Animation (Jade Celestial Lotus)
 	var player_health_after: int = int(g.combat.state.player.health)
 	var health_gained: int = player_health_after - player_health_before
 	if health_gained > 0:
 		await _animate_player_heal(health_gained)
+		if g.battle_session != session or g.combat == null or g.combat.state == null: return
 
 	# 3. Focus / Strength Buff Animation (Ascending Golden Qi Pillar)
 	var focus_gained: int = int(g.combat.state.player.get("focus", 0)) - player_focus_before
@@ -4359,17 +4373,21 @@ func _resolve_play(hand_index: int, before: Array, player_shield_before: int = 0
 	if focus_gained > 0:
 		var focus_text: String = "+%d %s" % [focus_gained, g.t("status.focus.name")]
 		await _animate_player_buff(focus_text)
+		if g.battle_session != session or g.combat == null or g.combat.state == null: return
 	elif strength_gained > 0:
 		var str_text: String = "+%d %s" % [strength_gained, g.t("status.strength.name")]
 		await _animate_player_buff(str_text)
+		if g.battle_session != session or g.combat == null or g.combat.state == null: return
 
 	# 4. Attack Slashes & Hits on Enemies (Curved Blade Arc / Beast Claws)
 	var card_id: String = str(card.get("id", ""))
 	for i in g.combat.state.enemies.size():
-		if i < before.size() and before[i] > g.combat.state.enemies[i].health:
+		if g.battle_session != session or g.combat == null or g.combat.state == null: return
+		if i < before.size() and i < g.combat.state.enemies.size() and before[i] > g.combat.state.enemies[i].health:
 			_spawn_card_cast_beam(Vector2(195, 620), i, card)
 			_animate_attack_slash(i, card_id)
 			await g.get_tree().create_timer(g._battle_delay(0.14)).timeout
+			if g.battle_session != session or g.combat == null or g.combat.state == null: return
 			# The condition above ran before the two awaits between it and here, and the live enemy
 			# list can shrink in the meantime: the loop bound was evaluated once on entry, so an
 			# enemy that died and was removed while this iteration was animating leaves `i` past
@@ -4381,7 +4399,9 @@ func _resolve_play(hand_index: int, before: Array, player_shield_before: int = 0
 			if i >= before.size() or i >= g.combat.state.enemies.size():
 				continue
 			await _animate_enemy_hit(i, before[i] - g.combat.state.enemies[i].health, g.combat.state.enemies[i].health <= 0)
+			if g.battle_session != session or g.combat == null or g.combat.state == null: return
 			await g.get_tree().create_timer(g._battle_delay(0.20)).timeout
+			if g.battle_session != session or g.combat == null or g.combat.state == null: return
 
 	await g.get_tree().create_timer(g._battle_delay(0.25)).timeout
 	# The battle this coroutine was resolving a card for is gone (a loss, a manual retreat, or
@@ -4389,10 +4409,10 @@ func _resolve_play(hand_index: int, before: Array, player_shield_before: int = 0
 	# wipes whatever screen is current, so calling it here would redraw this abandoned battle
 	# over the player's new location. _leave_battle()/begin_battle() already reset g.resolving
 	# themselves, so there is nothing left for this stale call to finish.
-	if g.battle_session != session: return
+	if g.battle_session != session or g.combat == null or g.combat.state == null: return
 	show_battle()
 	await _maybe_end_turn()
-	if g.battle_session != session: return
+	if g.battle_session != session or g.combat == null or g.combat.state == null: return
 	g.resolving = false
 	# Auto-Battle's real re-trigger point. show_battle()'s own internal check (its
 	# "if g.auto_battle_active: _maybe_step_auto_battle()" branch) fires from *inside* this
@@ -5070,8 +5090,8 @@ func _animate_finishing_blow(box: Control, sprite: Node2D) -> void:
 	b_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	banner.add_child(b_stack)
 
-	var b_title := g._label("✦ " + g.t("ui.finishing_blow") + " ✦", 20, Color("ffd700"), HORIZONTAL_ALIGNMENT_CENTER)
-	var b_sub := g._label(g.t("ui.finishing_sub"), 9, Color("ffb09c"), HORIZONTAL_ALIGNMENT_CENTER)
+	var b_title := g._display_label("✦ " + g.t("ui.finishing_blow") + " ✦", 20, Color("ffd700"), HORIZONTAL_ALIGNMENT_CENTER)
+	var b_sub := g._label(g.t("ui.finishing_sub"), 10, Color("ffb09c"), HORIZONTAL_ALIGNMENT_CENTER)
 	b_stack.add_child(b_title)
 	b_stack.add_child(b_sub)
 	g.overlay.add_child(banner)
@@ -5164,6 +5184,7 @@ func _advance_to_reward() -> void:
 	g.advancing_to_reward = false
 	if g.combat == null or g.combat.state.phase != "won": return
 	if g.in_sandbox:
+		g.combat = null
 		g.in_sandbox = false
 		var mod: Dictionary = g.active_modifier.duplicate()
 		g.active_modifier = {}
@@ -6203,7 +6224,7 @@ func _show_boss_intro_banner(encounter: Dictionary) -> void:
 	vbox.add_child(prefix_row)
 
 	var boss_name: String = g._enemy_name(encounter)
-	var name_lbl := g._label(boss_name, 20, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER, true)
+	var name_lbl := g._display_label(boss_name, 20, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER, true)
 	vbox.add_child(name_lbl)
 
 	var tags_row := HBoxContainer.new()
@@ -6597,6 +6618,7 @@ func _leave_battle() -> void:
 		if g.profile.get("career_stats") is Dictionary:
 			g.profile.career_stats.current_win_streak = 0
 		SpiritSave.write(g.profile)
+	g.combat = null
 	_dismiss_first_card_drag_hint()
 	_clear_danger_vignette()
 	if g.overlay != null:

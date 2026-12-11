@@ -883,17 +883,17 @@ func _run() -> void:
 	# Battle backgrounds are now keyed by within-chapter level (matching the battle music's own
 	# per-level theme) rather than the old per-encounter variety-rotation index — stage 4 is
 	# chapter 0's boss (level 5, stage_lvl 4) and should show the "Crown" background.
-	check(_find_texture_rect_ending_with(game.root, "battle_stage_4.png"), "a level-5 boss battle shows the Crown-themed background")
+	check(_find_texture_rect_ending_with(game.root, "battle_stage_3.png"), "a level-5 boss battle shows the horizon-grounded Xianxia boss background")
 	check(game.root.find_child("BattleMapBackground", true, false) == null and game.root.find_child("BattleArenaStageFloor", true, false) != null, "M29: battle uses horizon-grounded arena backdrop + BattleArenaStageFloor (no overhead map double-exposure)")
 	game.begin_battle(0)
 	await process_frame
-	check(_find_texture_rect_ending_with(game.root, "battle_stage_0.png"), "a level-1 battle shows the Trailhead-themed background")
+	check(_find_texture_rect_ending_with(game.root, "lantern-marsh-v1.jpg"), "a level-1 battle shows the horizon-grounded Mistwood background")
 	var bg_ch0: TextureRect = game.root.find_child("BattleStageBackground", true, false) as TextureRect
-	check(bg_ch0 != null and bg_ch0.modulate.is_equal_approx(Color(Color.WHITE.lerp(game.CHAPTER_TINTS[0], 0.25).r, Color.WHITE.lerp(game.CHAPTER_TINTS[0], 0.25).g, Color.WHITE.lerp(game.CHAPTER_TINTS[0], 0.25).b, 0.62)), "M29: stage 0 battle backdrop applies chapter 0 atmospheric tint")
+	check(bg_ch0 != null and bg_ch0.modulate.is_equal_approx(Color(Color.WHITE.lerp(game.CHAPTER_TINTS[0], 0.25).r, Color.WHITE.lerp(game.CHAPTER_TINTS[0], 0.25).g, Color.WHITE.lerp(game.CHAPTER_TINTS[0], 0.25).b, 0.48)), "M30: stage 0 battle backdrop applies chapter 0 atmospheric tint at 0.48 alpha")
 	game.begin_battle(5)
 	await process_frame
 	var bg_ch1: TextureRect = game.root.find_child("BattleStageBackground", true, false) as TextureRect
-	check(bg_ch1 != null and bg_ch1.modulate.is_equal_approx(Color(Color.WHITE.lerp(game.CHAPTER_TINTS[1], 0.25).r, Color.WHITE.lerp(game.CHAPTER_TINTS[1], 0.25).g, Color.WHITE.lerp(game.CHAPTER_TINTS[1], 0.25).b, 0.62)), "M29: chapter 1 battle backdrop applies chapter 1 atmospheric tint")
+	check(bg_ch1 != null and bg_ch1.modulate.is_equal_approx(Color(Color.WHITE.lerp(game.CHAPTER_TINTS[1], 0.25).r, Color.WHITE.lerp(game.CHAPTER_TINTS[1], 0.25).g, Color.WHITE.lerp(game.CHAPTER_TINTS[1], 0.25).b, 0.48)), "M30: chapter 1 battle backdrop applies chapter 1 atmospheric tint at 0.48 alpha")
 	game.begin_battle(0)
 	await process_frame
 
@@ -4448,10 +4448,12 @@ func _run() -> void:
 	check(game.root.find_child("PlayerSprite", true, false) == null, "no battle-only PlayerSprite reappears on the map from the stale coroutine's tail")
 	check(not game.resolving, "g.resolving stays false through the stale coroutine's whole remaining tail")
 
-	# 2d. Event Auto-Selection
+	# 2d. Event Auto-Selection (must target an unclaimed frontier stage, not a replay)
 	game.battle_speed = 10.0
+	var event_stage_idx: int = maxi(3, int(game.profile.unlocked))
+	game.profile.claimed_stage_events.erase(event_stage_idx)
 	game.toggle_auto_battle(true)
-	game.show_event(3, "rest")
+	game.show_event(event_stage_idx, "rest")
 	await process_frame
 	var event_auto_btn := game.root.find_child("EventAutoBattleToggle", true, false) as Button
 	check(event_auto_btn != null, "EventAutoBattleToggle present on event screen")

@@ -19,14 +19,16 @@ var _safe_top_px: int = -1
 var _font: Font = null
 var _music_muted: bool = false
 var _music_volume: float = 1.0
+var _on_skip_sfx: Callable = Callable()
 
-func setup(lang_code: String = "zh-Hans", on_done: Callable = Callable(), safe_top_px: int = -1, font: Font = null, music_muted: bool = false, music_volume: float = 1.0) -> void:
+func setup(lang_code: String = "zh-Hans", on_done: Callable = Callable(), safe_top_px: int = -1, font: Font = null, music_muted: bool = false, music_volume: float = 1.0, on_skip_sfx: Callable = Callable()) -> void:
 	_lang = lang_code
 	_callback = on_done
 	_safe_top_px = safe_top_px
 	_font = font
 	_music_muted = music_muted
 	_music_volume = music_volume
+	_on_skip_sfx = on_skip_sfx
 
 func _resolve_safe_top() -> int:
 	if _safe_top_px >= 0:
@@ -133,7 +135,11 @@ func _ready() -> void:
 	_skip_btn.add_theme_font_size_override("font_size", 12)
 	if display_font != null:
 		_skip_btn.add_theme_font_override("font", display_font)
-	_skip_btn.pressed.connect(func(): _finish_intro(true))
+	_skip_btn.pressed.connect(func():
+		if _on_skip_sfx.is_valid():
+			_on_skip_sfx.call()
+		_finish_intro(true)
+	)
 	add_child(_skip_btn)
 
 	# 5. Transition Fade Overlay
@@ -152,9 +158,7 @@ func _ready() -> void:
 	_audio_player = AudioStreamPlayer.new()
 	_audio_player.name = "IntroAudioPlayer"
 	_audio_player.bus = "Music"
-	var audio_path := "res://assets/audio/spirit-path-mobile.wav"
-	if not ResourceLoader.exists(audio_path):
-		audio_path = "res://assets/audio/map_biome_0.wav"
+	var audio_path := "res://assets/audio/map_biome_0.wav"
 	if ResourceLoader.exists(audio_path):
 		_audio_player.stream = load(audio_path)
 	add_child(_audio_player)

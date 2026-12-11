@@ -137,56 +137,68 @@ def _add_wood_clapper(buf: list[float], start_sec: float, amp: float,
 
 
 def gen_battle_tension_drums() -> list[float]:
-    """4.0s seamless 120 BPM non-melodic Xianxia war-drum + wooden clapper loop."""
-    rng = random.Random(28001)
-    duration = 4.0  # 8 beats at 120 BPM (0.5s/beat)
+    """8.0s non-rhythmic atmospheric Xianxia tension bed (zero beat grid).
+
+    Blends seamlessly at any playback offset with all 5 battle scores (109-136 BPM):
+    - Deep temple sub-drone (55 Hz fundamental + 82.5 Hz fifth harmonic) with
+      integer-cycle breathing LFOs (0.25 Hz and 0.375 Hz).
+    - Cyclic band-filtered mountain-storm wind swell.
+    - Ultra-subtle diffuse inharmonic bronze/silk shimmer partials tucked >= 18 dB
+      below the sub-rumble/wind bed.
+    """
+    rng = random.Random(30001)
+    duration = 8.0
     n = int(SAMPLE_RATE * duration)
     buf = [0.0] * n
 
-    # 8-beat heartbeat/war-drum pattern (small 10ms offset so beat 0 has clean fade headroom)
-    beat_offset = 0.010
-    drum_events = [
-        # Bar 1: heavy war-drum pulse + heartbeat double
-        (0.0, 1.00, 118.0, 52.0, 0.18),
-        (0.25, 0.55, 132.0, 62.0, 0.10),
-        (0.5, 0.72, 112.0, 54.0, 0.14),
-        (1.0, 0.92, 120.0, 50.0, 0.17),
-        (1.375, 0.48, 140.0, 66.0, 0.09),
-        (1.5, 0.78, 114.0, 54.0, 0.14),
-        (1.75, 0.50, 135.0, 64.0, 0.09),
-        # Bar 2: slightly heightened tension roll into turnaround
-        (2.0, 1.00, 118.0, 51.0, 0.18),
-        (2.25, 0.58, 134.0, 62.0, 0.10),
-        (2.5, 0.75, 112.0, 54.0, 0.14),
-        (3.0, 0.94, 122.0, 50.0, 0.17),
-        (3.25, 0.52, 138.0, 66.0, 0.09),
-        (3.5, 0.80, 116.0, 54.0, 0.13),
-        (3.75, 0.62, 144.0, 68.0, 0.09),
-    ]
-    for t_sec, amp, f0, f1, dec in drum_events:
-        _add_taiko_hit(buf, t_sec + beat_offset, amp, f0, f1, dec, rng, wrap=True)
+    # Generate cyclic white noise and pass through two-stage cyclic band-pass filter
+    noise = [rng.uniform(-1.0, 1.0) for _ in range(n)]
+    lp_fast = 0.0
+    lp_slow = 0.0
+    # Warmup from tail so filter state at i=0 matches i=n-1 seamlessly
+    warmup = min(4410, n)
+    for k in range(n - warmup, n):
+        w = noise[k]
+        lp_fast = lp_fast * 0.90 + w * 0.10
+        lp_slow = lp_slow * 0.985 + lp_fast * 0.015
 
-    # Wooden clapper / bamboo muyu off-beat ticks (non-melodic rhythmic tension)
-    clapper_events = [
-        (0.5, 0.24, 880.0),
-        (1.0, 0.18, 960.0),
-        (1.5, 0.26, 860.0),
-        (2.5, 0.24, 880.0),
-        (3.0, 0.20, 960.0),
-        (3.5, 0.28, 860.0),
-        (3.875, 0.20, 1040.0),
+    # Inharmonic temple bronze/silk shimmer frequencies quantized to exact 0.125 Hz bins
+    # so all oscillators wrap seamlessly over 8.0s with zero phase discontinuity.
+    shimmer_partials = [
+        (233.125, 0.018, 0.125, 0.0),
+        (369.875, 0.014, 0.250, 1.1),
+        (521.375, 0.010, 0.125, 2.4),
+        (719.625, 0.007, 0.250, 3.9),
     ]
-    for t_sec, amp, freq in clapper_events:
-        _add_wood_clapper(buf, t_sec + beat_offset, amp, freq, rng, wrap=True)
 
-    # Subtle non-pitched low silk-wind breath bed (filtered noise, periodic envelope)
-    lp = 0.0
     for i in range(n):
         t = i / SAMPLE_RATE
-        white = rng.uniform(-1.0, 1.0)
-        lp = lp * 0.96 + white * 0.04
-        pulse = 0.55 + 0.45 * math.sin(TWO_PI * (t / duration) * 2.0)
-        buf[i] += lp * 0.045 * pulse
+
+        # 1. Deep temple sub-drone (55 Hz + 82.5 Hz fifth + gentle 110 Hz warmth)
+        # Integer-cycle breathing LFOs: 0.25 Hz (2 cycles) & 0.375 Hz (3 cycles)
+        lfo_breath = 0.72 + 0.18 * math.sin(TWO_PI * 0.25 * t) + 0.10 * math.sin(TWO_PI * 0.375 * t + 0.8)
+        lfo_fifth = 0.65 + 0.35 * math.sin(TWO_PI * 0.375 * t + 2.1)
+        sub_drone = (
+            0.52 * math.sin(TWO_PI * 55.0 * t)
+            + 0.22 * math.sin(TWO_PI * 82.5 * t) * lfo_fifth
+            + 0.08 * math.sin(TWO_PI * 110.0 * t)
+        ) * lfo_breath
+
+        # 2. Band-filtered mountain-storm wind swell
+        w = noise[i]
+        lp_fast = lp_fast * 0.90 + w * 0.10
+        lp_slow = lp_slow * 0.985 + lp_fast * 0.015
+        wind_band = lp_fast - lp_slow
+        wind_swell = 0.55 + 0.30 * math.sin(TWO_PI * 0.125 * t - 0.6) + 0.15 * math.sin(TWO_PI * 0.25 * t + 1.4)
+        wind = wind_band * 1.35 * wind_swell
+
+        # 3. Diffuse bronze/silk atmospheric shimmer tucked >= 18 dB below drone/wind bed
+        shimmer = 0.0
+        for freq, amp, mod_hz, phase_off in shimmer_partials:
+            mod = 0.55 + 0.45 * math.sin(TWO_PI * mod_hz * t + phase_off)
+            shimmer += amp * mod * math.sin(TWO_PI * freq * t + phase_off * 0.5)
+
+        buf[i] = sub_drone + wind + shimmer
 
     return buf
 

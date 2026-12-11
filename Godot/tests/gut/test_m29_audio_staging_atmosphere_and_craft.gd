@@ -505,8 +505,8 @@ func test_battle_enemy_grounding_and_strict_hud_z_layering():
 		assert_not_null(burn_fx, "[Tier %d] BurnFx exists" % tier_val)
 		assert_not_null(dizzy, "[Tier %d] DizzyStars exists" % tier_val)
 
-		assert_eq(shadow.z_index, 0, "[Tier %d] EnemyContactShadow z == 0" % tier_val)
-		assert_eq(pedestal.z_index, 1, "[Tier %d] EnemyPedestalAura z == 1" % tier_val)
+		assert_eq(pedestal.z_index, 0, "[Tier %d] EnemyPedestalAura z == 0" % tier_val)
+		assert_eq(shadow.z_index, 1, "[Tier %d] EnemyContactShadow z == 1" % tier_val)
 		assert_eq(sprite.z_index, 2, "[Tier %d] MonsterSprite z == 2" % tier_val)
 		assert_eq(barrier.z_index, 3, "[Tier %d] SpiritBarrierRing z == 3" % tier_val)
 		assert_eq(burn_fx.z_index, 3, "[Tier %d] BurnFx z == 3" % tier_val)
