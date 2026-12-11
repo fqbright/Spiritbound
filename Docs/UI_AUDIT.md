@@ -20,7 +20,33 @@ holding a phone. Nothing here would have failed a headless test — a 26-pixel-t
 Thresholds are borrowed, not invented: 44x44 pt is Apple's HIG minimum for a hit target; 4.5:1 and
 3.0:1 are WCAG 2.1 AA for normal and large text.
 
-## Measured state (Milestone #027 — 14 screens × 2 locales = 28 audits)
+## Measured state (Milestone #028 — 16 screens × 2 locales = 32 audits)
+
+Milestone #028 overhauled the Xianxia music/SFX engine and closed every remaining code-solvable M027 playtest bug and unaudited-surface HIG/WCAG/localization defect: synthesized seamless 120 BPM `battle_tension_drums.wav` plus 7 tactile Xianxia SFX WAVs (`button`, `tab_switch`, `error`, `card_upgrade`, `equip`, `turn_start`, `ultimate`) via `Godot/tools/generate_audio_m28.py`; replaced the detuned Boss/Low-HP overlap in `SpiritGame` with smooth 0.55s Map ↔ Battle ↔ Biome crossfades, `-8.0 dB` BGM headroom, true `-80.0 dB` silence at 0 volume/mute, decoupled Boss Phase 2 (`1.03×` pitch + drums) and Low-HP (`-2.5 dB` duck + drums, never detuned) dynamics, unified `_update_danger_vignette()` Low-HP triggering, and single-SFX Hero & Familiar Ultimates; fixed Fused Card visibility in Deck Builder, Auto-Build inclusion, Curse exclusion, and `content.custom_cards` lifecycle synchronization (`_sync_custom_cards_from_profile()` across `_ready()`, cloud conflicts, and `SpiritAuth` account replacement/deletion); fixed `hex_kan` Water Hexagram case-insensitive matching and EN description; localized Boss Intro Banner mutation badges via `MUTATION_AFFIXES`; centralized all 18 combat player-healing sites through `_heal_player()` with `no_heal` enforcement; enforced Turn-1 `energy_cap` while preserving the 5-card `draw_penalty` opening-hand contract; brought `preview_card_damage_breakdown()` to full parity across `player_shield`, classical `sunder`/`fortify`, Five Elements Cycle, `resonance_bonus`, and special-damage cards (`samadhi_burst`, `shield_slam`, `thousand_blades`, `dual_vaporize`, `dual_magma_molten`); gated Alchemy Pills off in zero-stakes and Lethal Puzzle modes; fixed `relics_all` target (41), `mut_resurrection` `affixes` check, `SpiritSave.defaults()` schema alignment, seeded `affix_echo` RNG, `"Epic"` foil shimmer parity, and Familiar Stage 1 EN copy; localized Battle `_big_card_face()` keyword pills (`kw_label.*`, `≥44pt` HIG hit targets, `10pt` CJK font) and corrected `kw.focus`/`kw.echo`/`kw.poison` tooltips; expanded `ui_audit.gd` to 16 screens × 2 locales (32 audits) by adding `15_loadout_equipment` and `16_loadout_runes` (with WCAG AA `#9eb5bc` unowned contrast and `10pt+` uplift); and uplifted `CombatPillModal` (wrapped `10pt`) and remaining non-fan secondary-modal `9pt` labels to `10pt`.
+
+| Screen | `zh-Hans` touch<44 | `en` touch<44 | cut off / overflow | low contrast | truncated | `≤ 8pt` nodes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 01 map | 0 | 0 | 0 | 0 | 0 | 0 |
+| 02 battle | 0 | 0 | 0 | 0 | 0 | 0 |
+| 03 rewards | 0 | 0 | 0 | 0 | 0 | 0 |
+| 04 shop | 0 | 0 | 0 | 0 | 0 | 0 |
+| 05 deck | 0 | 0 | 0 | 0 | 0 | 0 |
+| 06 camp | 0 | 0 | 0 | 0 | 0 | 0 |
+| 07 treasury | 0 | 0 | 0 | 0 | 0 | 0 |
+| 08 codex | 0 | 0 | 0 | 0 | 0 | 0 |
+| 09 challenges | 0 | 0 | 0 | 0 | 0 | 0 |
+| 10 title | 0 | 0 | 0 | 0 | 0 | 0 |
+| 11 account setup | 0 | 0 | 0 | 0 | 0 | 0 |
+| 12 settings modal | 0 | 0 | 0 | 0 | 0 | 0 |
+| 13 season pass | 0 | 0 | 0 | 0 | 0 | 0 |
+| 14 deck expanded | 0 | 0 | 0 | 0 | 0 | 0 |
+| 15 loadout equipment | 0 | 0 | 0 | 0 | 0 | 0 |
+| 16 loadout runes | 0 | 0 | 0 | 0 | 0 | 0 |
+| **total (32 audits)** | **0** | **0** | **0** | **0** | **0** | **0** |
+
+Font-size distribution across all 32 audits: **0** nodes at ≤ 8pt, **22** nodes at 9pt (unchanged — only the 22 compact 5-card Battle fan card labels; 15 of 16 screens have zero 9pt nodes), **811** at 10pt, **298** at 11pt, **783** at 12pt+.
+
+## Historical measured state (Milestone #027 — 14 screens × 2 locales = 28 audits)
 
 Milestone #027 resolved all verified code-solvable P0, P1, and P2 bugs from the Milestone #026 Playtest Report: normalized fused-card `"exhaust"` inheritance and legacy custom-card registration (`register_custom_card`) with safe `bool(card.get("exhaust", false))` lookups in `combat.gd`; fixed Auto-Battle pre-battle event progression (`_auto_handle_stage_event`) to enter `g.begin_battle(index)` without double Stamina drain or stage skipping; unified `career_stats.hall_of_fame` into a single schema in `_record_battle_result()` with `boss_rush_floor` tracking, dual-renderer parity across Camp Career & Codex (plus `favorite_hero` string/dict compatibility and zero `"Chapter 0"` / `"第0章"` labels); wired `bestiary_kills` tracking (`MONSTER_ROSTER`-validated, zero-stakes/arena-excluded) with +5% Bestiary mastery damage and Familiar Stage 1 (+10% Gold) & Stage 2 (+1 Turn-1 draw) perks; unified `SpiritCombat.preview_card_damage_breakdown()` and delegated `preview_card_damage()`, `is_lethal()`, and `BattleScreen._predict_damage()` to it with exact execution-order parity; hardened Card Mastery settlement in `_settle_battle_card_mastery()` (excluding zero-stakes and Undo, preventing double-counting, and covering Demon Pagoda & Realm Tribulation), cleared `current_playing_affix` / `current_card_id` in `_emit_card_played()`, and added scrollable `CardDetailModal` + 44pt HIG `TemperAffixBtn` / `TemperAffixConfirmModal` affix tempering; fixed Camp email/Supabase provider labeling, added scrollable `ReforgeModal` with brightened contrast and 10pt uplift, excluded `"Starter"` cards from Deck Synergy stance & archetype evaluators while retaining full-deck element pills, localized heavy-hit crit popups & countdowns via `UI_TEXT`, fixed Title-Case `"Rare"` shockwave VFX, and uplifted remaining 9pt Quest/Bestiary labels to 10pt.
 

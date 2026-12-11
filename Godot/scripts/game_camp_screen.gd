@@ -139,7 +139,7 @@ func _compendium_row(badge: Control, title: String, detail: String, discovered: 
 	row.add_child(texts)
 	texts.add_child(g._label(title if discovered else (locked_label if not locked_label.is_empty() else g.t("ui.compendium_locked")), 13, g.TEXT if discovered else g.MUTED))
 	if discovered and not detail.is_empty():
-		var detail_lbl := g._label(detail, 9, g.JADE, HORIZONTAL_ALIGNMENT_LEFT, true)
+		var detail_lbl := g._label(detail, 10, g.JADE, HORIZONTAL_ALIGNMENT_LEFT, true)
 		detail_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		texts.add_child(detail_lbl)
 
@@ -1027,7 +1027,7 @@ func _seven_day_journey_section() -> Control:
 	titles.add_theme_constant_override("separation", 1)
 	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	titles.add_child(g._label(g.t("ui.seven_day_journey_title"), 14, Color("ffd700")))
-	titles.add_child(g._label(g.t("ui.seven_day_journey_sub"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	titles.add_child(g._label(g.t("ui.seven_day_journey_sub"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	hdr.add_child(titles)
 	box.add_child(hdr)
 
@@ -1069,7 +1069,7 @@ func _seven_day_journey_section() -> Control:
 		t_row.add_child(g._label(g.tf("ui.seven_day_journey_day_fmt", day_num), 10, g.GOLD))
 		var sp := Control.new(); sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL; t_row.add_child(sp)
 		var status_text: String = g.t("ui.seven_day_journey_claimed") if is_claimed else (g.t("ui.seven_day_journey_claim") if is_ready else g.t("ui.seven_day_journey_locked"))
-		t_row.add_child(g._label(status_text, 9, g.JADE if (is_claimed or is_ready) else g.MUTED))
+		t_row.add_child(g._label(status_text, 10, g.JADE if (is_claimed or is_ready) else g.MUTED))
 		inner.add_child(t_row)
 
 		var task_title: String = task.get("title_en" if g.lang == "en" else "title_zh", "")
@@ -1081,9 +1081,9 @@ func _seven_day_journey_section() -> Control:
 		if not card_id.is_empty():
 			var c_dict := g.content.card(card_id)
 			var c_name := g.content.text(c_dict.get("nameKey", ""), g.lang)
-			rew_row.add_child(g._label("★ " + c_name, 9, Color("ffd700")))
-		rew_row.add_child(g._currency_amount("gold", int(task.gold), 13, g.GOLD, 9))
-		rew_row.add_child(g._currency_amount("jade", int(task.jade), 13, Color("78e9c0"), 9))
+			rew_row.add_child(g._label("★ " + c_name, 10, Color("ffd700")))
+		rew_row.add_child(g._currency_amount("gold", int(task.gold), 13, g.GOLD, 10))
+		rew_row.add_child(g._currency_amount("jade", int(task.jade), 13, Color("78e9c0"), 10))
 		inner.add_child(rew_row)
 
 		if is_ready:
@@ -1149,7 +1149,7 @@ func _novice_journey_section() -> Control:
 	var hdr := VBoxContainer.new()
 	hdr.add_theme_constant_override("separation", 1)
 	hdr.add_child(g._label(g.t("ui.novice_journey_title"), 14, Color("ffd700")))
-	hdr.add_child(g._label(g.t("ui.novice_journey_sub"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	hdr.add_child(g._label(g.t("ui.novice_journey_sub"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	box.add_child(hdr)
 
 	# Progress bar
@@ -1191,7 +1191,7 @@ func _novice_journey_section() -> Control:
 		t_row.add_child(g._label(g.tf("ui.novice_day_fmt", day_num), 10, g.GOLD))
 		var sp := Control.new(); sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL; t_row.add_child(sp)
 		var status_text: String = g.t("ui.novice_claimed") if is_claimed else (g.t("ui.novice_completed") if is_ready else g.t("ui.novice_locked"))
-		t_row.add_child(g._label(status_text, 9, g.JADE if (is_claimed or is_ready) else g.MUTED))
+		t_row.add_child(g._label(status_text, 10, g.JADE if (is_claimed or is_ready) else g.MUTED))
 		inner.add_child(t_row)
 
 		var task_title: String = task.get("title_en" if g.lang == "en" else "title_zh", "")
@@ -1261,7 +1261,7 @@ func _login_reward_section() -> Control:
 		stack.add_child(g._label(g.tf("ui.quest_reward_fmt", int(tier.reward)), 10, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER))
 
 		if is_claimed:
-			stack.add_child(g._label(g.t("ui.quest_claimed"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
+			stack.add_child(g._label(g.t("ui.quest_claimed"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
 		else:
 			var claim_btn := g._button(g.t("ui.quest_claim"), func(): g._claim_login_reward(i), g.EMBER if is_ready else Color("1a2f36"), Vector2(0, 44))
 			claim_btn.disabled = not is_ready
@@ -4429,7 +4429,7 @@ func show_friends_modal() -> void:
 		var code_box := VBoxContainer.new()
 		code_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		code_box.add_theme_constant_override("separation", 2)
-		code_box.add_child(g._label(g.t("ui.friends_my_code_label"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT))
+		code_box.add_child(g._label(g.t("ui.friends_my_code_label"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT))
 		var code_lbl := g._label(my_code, 11, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT)
 		code_lbl.clip_text = true
 		code_box.add_child(code_lbl)
@@ -4548,7 +4548,7 @@ func show_leaderboard(default_category: String = "abyss") -> void:
 	lb_title_row.add_child(g._inline_icon("res://assets/icons/crown.png", 16.0))
 	lb_title_row.add_child(g._label(g.t("ui.leaderboard_title"), 15, g.GOLD, HORIZONTAL_ALIGNMENT_LEFT))
 	title_box.add_child(lb_title_row)
-	title_box.add_child(g._label(g.t("ui.leaderboard_sub"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	title_box.add_child(g._label(g.t("ui.leaderboard_sub"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	header_row.add_child(title_box)
 
 	var close_btn := g._button("✕", func(): _close_leaderboard_modal(), Color("223640"), Vector2(44, 44))
@@ -5188,7 +5188,7 @@ func _refresh_meridian_modal(branch: String, state: Dictionary) -> void:
 		c_bot.add_theme_constant_override("separation", 8)
 
 		var desc_text := g.content.meridian_desc(node_id, cur_rank if cur_rank > 0 else 1, g.lang)
-		var desc_lbl := g._label(desc_text, 9, g.TEXT if cur_rank > 0 else g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true)
+		var desc_lbl := g._label(desc_text, 10, g.TEXT if cur_rank > 0 else g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true)
 		desc_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		c_bot.add_child(desc_lbl)
 
@@ -5399,7 +5399,7 @@ func _show_realm_breakthrough_ceremony(realm_idx: int, preview_only: bool = fals
 				var b_info := VBoxContainer.new()
 				b_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				b_info.add_child(g._label("%s %s" % [b_icon, b_name], 11, g.GOLD))
-				b_info.add_child(g._label(b_desc, 9, Color("94a3b8"), HORIZONTAL_ALIGNMENT_LEFT, true))
+				b_info.add_child(g._label(b_desc, 10, Color("cbd5e1"), HORIZONTAL_ALIGNMENT_LEFT, true))
 				b_row.add_child(b_info)
 
 				var pick_btn := g._button(g.t("ui.breakthrough_boon_attune"), func():
@@ -5720,7 +5720,7 @@ func _show_soul_pacts_modal() -> void:
 	hdr.add_child(close_btn)
 	vbox.add_child(hdr)
 
-	vbox.add_child(g._label(g.t("ui.pact_sub"), 9, Color("c084fc"), HORIZONTAL_ALIGNMENT_LEFT, true))
+	vbox.add_child(g._label(g.t("ui.pact_sub"), 10, Color("c084fc"), HORIZONTAL_ALIGNMENT_LEFT, true))
 
 	var scroll := TouchScrollContainer.new()
 	scroll.allow_vertical = true
@@ -5762,7 +5762,7 @@ func _show_soul_pacts_modal() -> void:
 			r_top.add_child(act_tag)
 		c_vbox.add_child(r_top)
 
-		c_vbox.add_child(g._label(p_desc, 9, Color("d8b4fe"), HORIZONTAL_ALIGNMENT_LEFT, true))
+		c_vbox.add_child(g._label(p_desc, 10, Color("d8b4fe"), HORIZONTAL_ALIGNMENT_LEFT, true))
 
 		var act_btn := g._button(g.t("ui.pagoda_unbind_btn") if is_bound else g.t("ui.pagoda_bind_btn"), func():
 			if is_bound:

@@ -578,7 +578,7 @@ func _run() -> void:
 		game.profile.daily_reset_at = 1700086400
 		game.profile.weekly_reset_at = 1700600000
 		game.profile.tutorial_seen = true
-		game.profile.tutorials_seen = {"shop_overview": true, "deck_synergies": true, "card_exchange": true}
+		game.profile.tutorials_seen = {"shop_overview": true, "deck_synergies": true, "card_exchange": true, "rune_resonance": true}
 		game.lang = lang_code
 		game.profile.language = lang_code
 		game.camp_tab = "character"
@@ -665,6 +665,14 @@ func _run() -> void:
 		game.deck_tools_expanded = true
 		game.show_deck()
 		await _audit_screen(game, "14_deck_expanded", lang_code)
+
+		game.loadout_tab = "equipment"
+		game.show_loadout()
+		await _audit_screen(game, "15_loadout_equipment", lang_code)
+
+		game.loadout_tab = "runes"
+		game.show_loadout()
+		await _audit_screen(game, "16_loadout_runes", lang_code)
 
 	game.shutdown_for_exit()
 	game.queue_free()

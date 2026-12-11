@@ -1032,7 +1032,7 @@ func _build_shop_exchange(page: VBoxContainer) -> void:
 
 		var is_soulbound: bool = g.content.is_card_soulbound(card_id)
 		if is_soulbound:
-			var sb_lbl := g._label(g.t("ui.shop_soulbound"), 9, Color("7a8f94"), HORIZONTAL_ALIGNMENT_CENTER)
+			var sb_lbl := g._label(g.t("ui.shop_soulbound"), 10, Color("9eb5bc"), HORIZONTAL_ALIGNMENT_CENTER)
 			sb_lbl.custom_minimum_size = Vector2(90, 34)
 			sb_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			hbox.add_child(sb_lbl)
@@ -1251,7 +1251,7 @@ func _shop_card_tile(card: Dictionary, price: int, on_sale := false) -> Control:
 			dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			dot.add_theme_stylebox_override("panel", g._panel(g.JADE, 3))
 			dots.add_child(dot)
-		if owned > 6: owned_row.add_child(g._label("+%d" % (owned - 6), 9, g.JADE))
+		if owned > 6: owned_row.add_child(g._label("+%d" % (owned - 6), 10, g.JADE))
 	else:
 		owned_row.add_child(g._label(g.t("ui.loadout_unobtained"), 10, g.MUTED))
 
@@ -2145,10 +2145,14 @@ func show_deck() -> void:
 	# Grouped by rarity, richest first — a roster of thirty-some cards read as one undivided
 	# grid before; a section header with its own star row tells you what you're looking at.
 	var shown := 0
+	var all_deck_cards: Array = g.content.all_cards_including_custom()
 	for rarity in ["Rare", "Uncommon", "Common", "Starter"]:
 		var group: Array = []
-		for card in g.content.cards:
-			if str(card.rarity) != rarity: continue
+		for card in all_deck_cards:
+			var card_rarity: String = str(card.get("rarity", ""))
+			if card_rarity == "Curse": continue
+			var display_rarity: String = card_rarity if card_rarity in ["Rare", "Uncommon", "Common", "Starter"] else "Rare"
+			if display_rarity != rarity: continue
 			if int(g.profile.collection.get(card.id, 0)) == 0: continue
 			if g.deck_filter_kind != "all" and str(card.get("kind", "")) != g.deck_filter_kind: continue
 			if g.deck_filter_element != "all" and str(card.get("element", "")) != g.deck_filter_element: continue
@@ -3103,7 +3107,7 @@ func _card_build_score(card: Dictionary) -> float:
 
 func _compute_auto_build_deck() -> Array:
 	var pool: Array = []
-	for card in g.content.cards:
+	for card in g.content.all_cards_including_custom():
 		if str(card.get("rarity", "")) == "Curse":
 			continue
 		for i in int(g.profile.collection.get(card.id, 0)): pool.append(card)
@@ -3214,7 +3218,11 @@ func _tab_bar(tabs: Array, active: String, on_pick: Callable) -> Control:
 		btn.add_theme_stylebox_override("pressed", g._panel(g.JADE.darkened(0.1), rad) if is_active else inactive_pressed)
 		btn.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 		btn.add_theme_stylebox_override("disabled", inactive_normal)
-		g._bind_touch_guard(btn, func(): on_pick.call(id))
+		g._bind_touch_guard(btn, func():
+			if not is_active:
+				g.play_sfx("tab_switch", 0.04, -3.0)
+			on_pick.call(id)
+		)
 		container.add_child(btn)
 	return bar
 
@@ -3264,7 +3272,7 @@ func _build_equipment_tab(list: VBoxContainer) -> void:
 		badge_row.alignment = BoxContainer.ALIGNMENT_CENTER
 		stack.add_child(badge_row)
 		badge_row.add_child(g._equip_icon_badge(item, tier_col, 38) if filled else g._icon_badge("＋", Color("3c5057"), 38, 18))
-		stack.add_child(g._label(g.t("ui.slot_%s" % slot), 9, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
+		stack.add_child(g._label(g.t("ui.slot_%s" % slot), 10, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
 		var name_str: String = ("【%s】" % g.content.equip_tier_name(tier, g.lang) + g._equip_name(item)) if filled else g.t("ui.loadout_empty")
 		stack.add_child(g._label(name_str, 10, g.TEXT if filled else g.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
 		slots.add_child(card)
@@ -3310,9 +3318,9 @@ func _build_equipment_tab(list: VBoxContainer) -> void:
 		title_row.add_child(g._label(g._equip_name(item), 13, g.TEXT if owned else g.MUTED))
 		if owned:
 			title_row.add_child(g._label("【%s】" % g.content.equip_tier_name(tier, g.lang), 10, tier_col))
-		title_row.add_child(g._label("· %s" % g.t("ui.slot_%s" % item.slot), 9, g.MUTED))
+		title_row.add_child(g._label("· %s" % g.t("ui.slot_%s" % item.slot), 10, g.MUTED))
 
-		var detail := g._label(g.content.equip_detail_tiered(item, tier, g.lang), 9, g.JADE if owned else Color("445559"), HORIZONTAL_ALIGNMENT_LEFT, true)
+		var detail := g._label(g.content.equip_detail_tiered(item, tier, g.lang), 10, g.JADE if owned else Color("9eb5bc"), HORIZONTAL_ALIGNMENT_LEFT, true)
 		detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		texts.add_child(detail)
 
@@ -3325,7 +3333,7 @@ func _build_equipment_tab(list: VBoxContainer) -> void:
 						var txt: String = g.content.inscription_text(aff, g.lang)
 						if not txt.is_empty(): aff_texts.append("✦ " + txt)
 				if not aff_texts.is_empty():
-					texts.add_child(g._label(" ".join(aff_texts), 9, Color("78e9ff"), HORIZONTAL_ALIGNMENT_LEFT, true))
+					texts.add_child(g._label(" ".join(aff_texts), 10, Color("78e9ff"), HORIZONTAL_ALIGNMENT_LEFT, true))
 
 		var btn_col := HBoxContainer.new()
 		btn_col.add_theme_constant_override("separation", 6)
@@ -3343,13 +3351,13 @@ func _build_equipment_tab(list: VBoxContainer) -> void:
 			equip_btn.name = "EquipBtn_" + item.id
 			btn_col.add_child(equip_btn)
 		else:
-			var status := g._label(g.t("ui.loadout_unobtained"), 10, Color("3c5057"), HORIZONTAL_ALIGNMENT_RIGHT)
+			var status := g._label(g.t("ui.loadout_unobtained"), 10, Color("9eb5bc"), HORIZONTAL_ALIGNMENT_RIGHT)
 			status.custom_minimum_size.x = 48
 			btn_col.add_child(status)
 
 func _build_rune_tab(list: VBoxContainer) -> void:
 	list.add_child(g._label(g.t("ui.loadout_runes_bag"), 13, g.JADE))
-	list.add_child(g._label(g.t("ui.rune_none_selected"), 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	list.add_child(g._label(g.t("ui.rune_none_selected"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
 	var bag := GridContainer.new()
 	bag.columns = 5
@@ -3382,8 +3390,8 @@ func _build_rune_tab(list: VBoxContainer) -> void:
 		rune_badge_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		rune_badge_holder.add_child(rune_badge)
 		stack.add_child(rune_badge_holder)
-		stack.add_child(g._label(g._rune_name(rune), 9, g.TEXT if available > 0 else g.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
-		stack.add_child(g._label("×%d" % maxi(0, available), 9, g.GOLD if available > 0 else g.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
+		stack.add_child(g._label(g._rune_name(rune), 10, g.TEXT if available > 0 else g.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
+		stack.add_child(g._label("×%d" % maxi(0, available), 10, g.GOLD if available > 0 else g.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
 
 	if not g.selected_rune.is_empty():
 		var chosen := g.content.rune(g.selected_rune)
@@ -3396,7 +3404,7 @@ func _build_rune_tab(list: VBoxContainer) -> void:
 		var is_active: bool = active_sets.has(rune_set.id)
 		var set_color: Color = Color(rune_set.color)
 		var row := Panel.new()
-		row.custom_minimum_size.y = 58
+		row.custom_minimum_size.y = 66
 		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_theme_stylebox_override("panel", g._panel(Color("173a2e") if is_active else Color("101f24"), 12, set_color if is_active else Color("28393e")))
 		list.add_child(row)
@@ -3416,8 +3424,8 @@ func _build_rune_tab(list: VBoxContainer) -> void:
 		set_head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		set_stack.add_child(set_head)
 		set_head.add_child(g._label(g.t("set.%s.name" % str(rune_set.id).trim_prefix("set_")), 12, set_color if is_active else g.TEXT))
-		set_head.add_child(g._label(g.t("ui.rune_resonance_active") if is_active else g.t("ui.rune_resonance_inactive"), 9, g.JADE if is_active else g.MUTED))
-		set_stack.add_child(g._label(g.t("set.%s.desc" % str(rune_set.id).trim_prefix("set_")), 9, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER, true))
+		set_head.add_child(g._label(g.t("ui.rune_resonance_active") if is_active else g.t("ui.rune_resonance_inactive"), 10, g.JADE if is_active else g.MUTED))
+		set_stack.add_child(g._label(g.t("set.%s.desc" % str(rune_set.id).trim_prefix("set_")), 10, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER, true))
 
 	list.add_child(g._label(g.t("ui.loadout_deck_runes"), 13, g.JADE))
 	for id in g._unique(g.profile.deck):

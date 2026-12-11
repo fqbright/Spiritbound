@@ -76,6 +76,13 @@ func is_special_battle_mode() -> bool:
 func _is_zero_stakes_battle() -> bool:
 	return g.in_sandbox and not bool(g.active_modifier.get("is_tribulation", false)) and not bool(g.active_modifier.get("is_pagoda", false))
 
+func _pills_allowed_in_current_battle() -> bool:
+	if _is_zero_stakes_battle():
+		return false
+	if g.active_modifier is Dictionary and bool(g.active_modifier.get("is_puzzle", false)):
+		return false
+	return true
+
 func _battle_return_destination() -> String:
 	if g.in_sandbox and bool(g.active_modifier.get("is_tribulation", false)):
 		return "camp"
@@ -85,6 +92,10 @@ func _battle_return_destination() -> String:
 
 func prepare_battle_session(active_mode: String = "") -> void:
 	_reset_hitstop()
+	if g.has_method("_set_low_hp_tension_audio"):
+		g._set_low_hp_tension_audio(false)
+	if g.has_method("_set_boss_phase_music"):
+		g._set_boss_phase_music(false)
 	# New battle invalidates any previous one's in-flight coroutines (_resolve_play,
 	# _advance_to_reward, _animate_finishing_blow, _enemy_turn) before they can act on stale state.
 	g.battle_session += 1
@@ -885,7 +896,7 @@ func _apply_card_foil(node: CanvasItem, rarity: String, upgraded: bool, is_capst
 	var is_foil_reforge: bool = false
 	if not card_id.is_empty() and g.profile and g.profile.get("foil_cards") is Array:
 		is_foil_reforge = g.profile.foil_cards.has(card_id)
-	if rarity == "Rare" or upgraded or is_capstone or is_foil_reforge:
+	if rarity in ["Rare", "Epic"] or upgraded or is_capstone or is_foil_reforge:
 		var s := _get_card_foil_shader()
 		if s:
 			var mat := ShaderMaterial.new()
@@ -1457,6 +1468,7 @@ func _build_player_stage() -> Control:
 		if can_fam_ult:
 			var res: Dictionary = g.combat.activate_familiar_ultimate()
 			if res.get("ok", false):
+				g.play_sfx("ultimate", 0.03, 1.0)
 				g._toast(g.t("ui.familiar_ultimate_ready"), g.GOLD)
 				g._haptic("heavy")
 				g.show_battle()
@@ -1484,18 +1496,21 @@ func _build_player_stage() -> Control:
 	stage.add_child(pouch_holder)
 
 	var pill_used: bool = bool(g.combat.state.get("pill_used_this_combat", false)) if g.combat else false
+	var pills_allowed: bool = _pills_allowed_in_current_battle()
+	var pill_locked: bool = pill_used or not pills_allowed
 	# Slot 1: Primary Pill or Quick Open
 	var pill_btn := Button.new()
 	pill_btn.name = "CombatPillBtn"
 	pill_btn.text = ""
-	pill_btn.tooltip_text = g.t("ui.pill_quick_use")
+	pill_btn.tooltip_text = g.t("ui.pill_quick_use") if pills_allowed else g.t("ui.pill_disabled_practice")
 	pill_btn.custom_minimum_size = Vector2(44.0, 44.0)
 	pill_btn.size = pill_btn.custom_minimum_size
-	var p_style := g._panel(Color("1e3a2f") if not pill_used else Color("141a18"), 22, Color("34d399") if not pill_used else Color("243e34"))
+	var p_style := g._panel(Color("1e3a2f") if not pill_locked else Color("141a18"), 22, Color("34d399") if not pill_locked else Color("243e34"))
 	pill_btn.add_theme_stylebox_override("normal", p_style)
 	pill_btn.add_theme_stylebox_override("hover", p_style)
 	pill_btn.add_theme_stylebox_override("pressed", p_style)
-	pill_btn.disabled = pill_used or available_pill_types.is_empty()
+	pill_btn.add_theme_stylebox_override("disabled", p_style)
+	pill_btn.disabled = pill_locked or available_pill_types.is_empty()
 	pill_btn.pressed.connect(_show_combat_pill_modal)
 	var pill_icon := TextureRect.new()
 	pill_icon.name = "PillPouchIcon"
@@ -1505,7 +1520,7 @@ func _build_player_stage() -> Control:
 	pill_icon.offset_right = -6.0; pill_icon.offset_bottom = -6.0
 	pill_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	pill_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	pill_icon.modulate = Color(0.5, 0.5, 0.5, 0.55) if pill_used else Color.WHITE
+	pill_icon.modulate = Color(0.5, 0.5, 0.5, 0.55) if pill_locked else Color.WHITE
 	pill_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pill_btn.add_child(pill_icon)
 	if pill_used:
@@ -1552,24 +1567,25 @@ func _build_player_stage() -> Control:
 		var quick_btn := Button.new()
 		quick_btn.name = "CombatQuickPouchBtn"
 		quick_btn.text = ""
-		quick_btn.set_meta("locked", pill_used)
+		quick_btn.set_meta("locked", pill_locked)
 		var quick_name: String = str(quick_recipe.get("name_en" if g.lang == "en" else "name_zh", quick_pk))
-		quick_btn.tooltip_text = g.tf("ui.pill_quick_tooltip_fmt", [quick_name, quick_cnt])
+		quick_btn.tooltip_text = g.tf("ui.pill_quick_tooltip_fmt", [quick_name, quick_cnt]) if pills_allowed else g.t("ui.pill_disabled_practice")
 		quick_btn.custom_minimum_size = Vector2(44.0, 44.0)
 		quick_btn.size = quick_btn.custom_minimum_size
 		if g.font_cjk: quick_btn.add_theme_font_override("font", g.font_cjk)
 		quick_btn.add_theme_font_size_override("font_size", 10)
 		quick_btn.add_theme_color_override("font_color", g.TEXT)
-		var q_style := g._panel(Color("132d2a"), 22, Color("5eead4") if not pill_used else Color("1e3b37"))
+		var q_style := g._panel(Color("132d2a"), 22, Color("5eead4") if not pill_locked else Color("1e3b37"))
 		q_style.content_margin_left = 2; q_style.content_margin_right = 2
 		quick_btn.add_theme_stylebox_override("normal", q_style)
 		quick_btn.add_theme_stylebox_override("hover", q_style)
 		quick_btn.add_theme_stylebox_override("pressed", q_style)
-		quick_btn.disabled = pill_used
+		quick_btn.add_theme_stylebox_override("disabled", q_style)
+		quick_btn.disabled = pill_locked
 		var q_center := CenterContainer.new()
 		q_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		q_center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		if not pill_used:
+		if not pill_locked:
 			var q_box := VBoxContainer.new()
 			q_box.alignment = BoxContainer.ALIGNMENT_CENTER
 			q_box.add_theme_constant_override("separation", 0)
@@ -1588,7 +1604,7 @@ func _build_player_stage() -> Control:
 			q_center.add_child(g._lock_icon(15.0, Color("8aa2a6")))
 		quick_btn.add_child(q_center)
 		quick_btn.pressed.connect(func():
-			if not pill_used and not g.resolving and g.combat != null and g.combat.state.phase == "player":
+			if _pills_allowed_in_current_battle() and not pill_used and not g.resolving and g.combat != null and g.combat.state.phase == "player":
 				_show_combat_quick_pill_confirm_modal(quick_pk)
 		)
 		pouch_holder.add_child(quick_btn)
@@ -1762,11 +1778,6 @@ func _build_player_stage() -> Control:
 	hp_bar.name = "PlayerHealthBar"
 	hp_bar.position = Vector2(14.0, 107.0)
 	stage.add_child(hp_bar)
-
-	var max_hp_val: int = maxi(1, max_hp)
-	var hp_pct: float = float(g.combat.state.player.health) / float(max_hp_val)
-	if g.has_method("_set_low_hp_tension_audio"):
-		g._set_low_hp_tension_audio(hp_pct <= 0.25)
 
 	var incoming: int = g.combat.total_incoming_damage()
 	var effective_hp: int = int(g.combat.state.player.health) + int(g.combat.state.player.shield)
@@ -2831,7 +2842,7 @@ func _big_card_face(card: Dictionary, rune_id: String) -> Panel:
 	var info_box := PanelContainer.new()
 	info_box.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	info_box.anchor_left = 0.0; info_box.anchor_right = 1.0
-	info_box.anchor_top = 0.58; info_box.anchor_bottom = 1.0
+	info_box.anchor_top = 0.52; info_box.anchor_bottom = 1.0
 	info_box.offset_left = 0; info_box.offset_right = 0
 	info_box.offset_top = 0; info_box.offset_bottom = 0
 	info_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2840,7 +2851,7 @@ func _big_card_face(card: Dictionary, rune_id: String) -> Panel:
 	info_style.border_width_top = 3; info_style.border_color = border_col
 	# ~8% of the card width, clearing the slender border g.overlay added below
 	info_style.content_margin_left = 20; info_style.content_margin_right = 20
-	info_style.content_margin_top = 6; info_style.content_margin_bottom = 6
+	info_style.content_margin_top = 6; info_style.content_margin_bottom = 48
 	info_box.add_theme_stylebox_override("panel", info_style)
 	frame.add_child(info_box)
 
@@ -2924,22 +2935,29 @@ func _big_card_face(card: Dictionary, rune_id: String) -> Panel:
 	if int(card.get("overload", 0)) > 0: kw_set["overload"] = true
 	if not kw_set.is_empty():
 		var kw_flow := HBoxContainer.new()
-		kw_flow.position = Vector2(8.0, size.y - 28.0)
-		kw_flow.size = Vector2(size.x - 16.0, 24.0)
+		kw_flow.position = Vector2(8.0, size.y - 46.0)
+		kw_flow.size = Vector2(size.x - 16.0, 44.0)
 		kw_flow.alignment = BoxContainer.ALIGNMENT_CENTER
 		kw_flow.add_theme_constant_override("separation", 4)
 		kw_flow.mouse_filter = Control.MOUSE_FILTER_PASS
 		frame.add_child(kw_flow)
 		for kw_key in kw_set:
-			var kw_name: String = str(kw_key).capitalize()
+			var kw_label_key: String = "kw_label." + str(kw_key)
+			var kw_name: String = g.t(kw_label_key)
+			if kw_name == kw_label_key:
+				kw_name = str(kw_key).capitalize()
 			var pill := Button.new()
 			pill.text = kw_name
-			pill.custom_minimum_size = Vector2(0, 22)
-			pill.add_theme_font_size_override("font_size", 9)
+			pill.custom_minimum_size = Vector2(44, 44)
+			if g.font_cjk: pill.add_theme_font_override("font", g.font_cjk)
+			pill.add_theme_font_size_override("font_size", 10)
 			pill.add_theme_color_override("font_color", Color("cce8e0"))
-			pill.add_theme_stylebox_override("normal", g._panel(Color("1a3d44"), 6, g.JADE))
-			pill.add_theme_stylebox_override("hover", g._panel(Color("1a3d44"), 6, g.JADE))
-			pill.add_theme_stylebox_override("pressed", g._panel(Color("1a3d44"), 6, g.JADE))
+			var pill_style := g._panel(Color("1a3d44"), 8, g.JADE)
+			pill_style.content_margin_left = 6; pill_style.content_margin_right = 6
+			pill_style.content_margin_top = 2; pill_style.content_margin_bottom = 2
+			pill.add_theme_stylebox_override("normal", pill_style)
+			pill.add_theme_stylebox_override("hover", pill_style)
+			pill.add_theme_stylebox_override("pressed", pill_style)
 			var kw_text: String = g.t("kw." + str(kw_key))
 			pill.pressed.connect(func(): _show_info_popup(g._label(kw_name, 18, g.JADE, HORIZONTAL_ALIGNMENT_CENTER), kw_name, kw_text, g.JADE))
 			kw_flow.add_child(pill)
@@ -4030,7 +4048,7 @@ func _spawn_ultimate_cinematic(hero_class: String, ult_name: String) -> void:
 	_shake_screen(12.0, 0.4)
 	_camera_punch(1.04, 0.25)
 	_spawn_radial_shockwave(Vector2(g.MAP_WIDTH * 0.5, 422.0), Color("facc15"))
-	g.play_sfx("boss_phase2")
+	g.play_sfx("ultimate", 0.03, 1.0)
 	g._haptic("heavy")
 
 	var tw := cinem.create_tween()
@@ -6067,10 +6085,13 @@ func _show_boss_intro_banner(encounter: Dictionary) -> void:
 			var elem_badge := g._label("【%s】" % elem_label, 10, Color("67e8f9"))
 			tags_row.add_child(elem_badge)
 		var mut: String = str(first_e.get("mutation", ""))
+		if mut.is_empty() and first_e.get("affixes") is Array and not (first_e.affixes as Array).is_empty():
+			mut = str(first_e.affixes[0])
 		if not mut.is_empty():
-			var mut_name := g.t("mut." + mut)
-			if mut_name == "mut." + mut: mut_name = mut
-			var mut_badge := g._label("✦ %s ✦" % mut_name, 10, Color("ff8a8a"))
+			var mut_info: Dictionary = SpiritContent.MUTATION_AFFIXES.get(mut, {})
+			var mut_name: String = str(mut_info.get("badge_en" if g.lang == "en" else "badge", mut))
+			var mut_col: Color = Color(str(mut_info.get("color", "ff8a8a"))).lightened(0.22)
+			var mut_badge := g._label("✦ %s ✦" % mut_name, 10, mut_col)
 			tags_row.add_child(mut_badge)
 	if tags_row.get_child_count() > 0:
 		vbox.add_child(tags_row)
@@ -6181,6 +6202,8 @@ func _update_danger_vignette() -> void:
 				g._set_low_hp_tension_audio(true)
 			_spawn_guardian_wisp(vig)
 		else:
+			if g.has_method("_set_low_hp_tension_audio"):
+				g._set_low_hp_tension_audio(true)
 			_spawn_guardian_wisp(existing)
 	else:
 		_clear_danger_vignette()
@@ -6284,7 +6307,7 @@ func _show_turn_banner(is_player: bool) -> void:
 	g.overlay.add_child(banner)
 
 	if is_player:
-		g.play_sfx("buff", 0.04, 1.0)
+		g.play_sfx("turn_start", 0.03, -1.0)
 		g._haptic("light")
 	else:
 		g.play_sfx("attack_slash", 0.06, -2.0)
@@ -6427,6 +6450,8 @@ func _leave_battle() -> void:
 	_reset_hitstop()
 	if g.has_method("_set_low_hp_tension_audio"):
 		g._set_low_hp_tension_audio(false)
+	if g.has_method("_set_boss_phase_music"):
+		g._set_boss_phase_music(false)
 	var return_dest: String = _battle_return_destination()
 	var was_zero_stakes: bool = _is_zero_stakes_battle()
 	if not was_zero_stakes and g.combat != null and g.combat.state != null and g.combat.state.phase != "won":
@@ -6551,6 +6576,7 @@ func _spawn_boss_bark(enemy_idx: int, text: String) -> void:
 
 func _show_combat_pill_modal() -> void:
 	if g.overlay == null or g.combat == null or g.resolving or g.combat.state.phase != "player": return
+	if not _pills_allowed_in_current_battle(): return
 	_clear_combat_pill_modal()
 	var modal := g._modal_dialog("CombatPillModal", _clear_combat_pill_modal)
 
@@ -6587,11 +6613,13 @@ func _show_combat_pill_modal() -> void:
 		var info_col := VBoxContainer.new()
 		info_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info_col.add_child(g._label("%s (%s)" % [r_name, g.tf("ui.alchemy_stock_fmt", count)], 11, Color("ffd700") if count > 0 else g.MUTED))
-		info_col.add_child(g._label(r_desc, 9, Color("94a3b8")))
+		var r_desc_lbl := g._label(r_desc, 10, Color("cbd5e1"), HORIZONTAL_ALIGNMENT_LEFT, true)
+		r_desc_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		info_col.add_child(r_desc_lbl)
 		row.add_child(info_col)
 
 		var use_btn := g._button(g.t("ui.pill_quick_use"), func():
-			if not g.resolving and g.combat != null and g.combat.state.phase == "player" and count > 0 and g.combat.use_alchemy_pill(recipe_id):
+			if _pills_allowed_in_current_battle() and not g.resolving and g.combat != null and g.combat.state.phase == "player" and count > 0 and g.combat.use_alchemy_pill(recipe_id):
 				SpiritSave.consume_pill(g.profile, recipe_id)
 				g._toast(g.tf("ui.pill_used_fmt", r_name), g.GOLD)
 				_clear_combat_pill_modal()
@@ -6617,6 +6645,7 @@ func _clear_combat_pill_modal() -> void:
 
 func _show_combat_quick_pill_confirm_modal(pill_id: String) -> void:
 	if g.overlay == null or g.combat == null or g.resolving or g.combat.state.phase != "player": return
+	if not _pills_allowed_in_current_battle(): return
 	_clear_combat_quick_pill_confirm_modal()
 	var pills_inv: Dictionary = g.profile.get("alchemy_pills", {})
 	var count: int = int(pills_inv.get(pill_id, 0))
@@ -6663,7 +6692,7 @@ func _show_combat_quick_pill_confirm_modal(pill_id: String) -> void:
 	btn_row.add_child(cancel_btn)
 
 	var confirm_btn := g._button(g.t("ui.pill_quick_confirm_btn"), func():
-		if not g.resolving and g.combat != null and g.combat.state.phase == "player" and g.combat.use_alchemy_pill(pill_id):
+		if _pills_allowed_in_current_battle() and not g.resolving and g.combat != null and g.combat.state.phase == "player" and g.combat.use_alchemy_pill(pill_id):
 			SpiritSave.consume_pill(g.profile, pill_id)
 			g._toast(g.tf("ui.pill_used_fmt", r_name), g.GOLD)
 			g.play_sfx("card_play")
