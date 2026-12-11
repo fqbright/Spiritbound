@@ -1803,6 +1803,17 @@ func mastery_level_for_xp(xp: int) -> int:
 		if xp >= HERO_MASTERY_XP_FOR_LEVEL[l - 1]: level = l
 	return level
 
+const SEASON_PASS_XP_PER_LEVEL := 200
+const SEASON_PASS_MAX_LEVEL := 20
+
+static func season_pass_level_for_xp(xp: int) -> int:
+	return clampi(1 + int(maxi(0, xp) / SEASON_PASS_XP_PER_LEVEL), 1, SEASON_PASS_MAX_LEVEL)
+
+static func season_pass_xp_in_level(xp: int) -> int:
+	if season_pass_level_for_xp(xp) >= SEASON_PASS_MAX_LEVEL:
+		return SEASON_PASS_XP_PER_LEVEL
+	return maxi(0, xp) % SEASON_PASS_XP_PER_LEVEL
+
 # xp required to REACH a level (level 1 is free, at 0 xp); -1 outside 1..5.
 func mastery_xp_for_level(level: int) -> int:
 	if level < 1 or level > 5: return -1
@@ -3453,14 +3464,14 @@ const UI_TEXT = {
 	"ui.mvp_card": {"zh-Hans":"本场 MVP 卡牌", "en":"MVP Card"},
 	"ui.shield_break": {"zh-Hans":"护盾击破!", "en":"SHIELD BROKEN!"},
 	"ui.quick_sweep": {"zh-Hans":"快速扫荡", "en":"Quick Sweep"},
-	"ui.sweep_cost": {"zh-Hans":"消耗 5 体力", "en":"Cost: 5 Stamina"},
+	"ui.sweep_cost": {"zh-Hans":"消耗 5 灵力", "en":"Cost: 5 Stamina"},
 	"ui.sweep_stage_title": {"zh-Hans":"第 %d 关 · 扫荡成功", "en":"Stage %d Cleared"},
-	"ui.sweep_confirm": {"zh-Hans":"已通关关卡，是否消耗 5 体力立即扫荡获取通关收益？", "en":"Stage already cleared. Spend 5 stamina to sweep immediately?"},
+	"ui.sweep_confirm": {"zh-Hans":"已通关关卡，是否消耗 5 灵力立即扫荡获取通关收益？", "en":"Stage already cleared. Spend 5 stamina to sweep immediately?"},
 	"ui.claim_achievement": {"zh-Hans":"领取", "en":"Claim"},
 	"ui.claim_all_achievements": {"zh-Hans":"一键领取全部", "en":"Claim All"},
 	"ui.achievement_claimed_toast": {"zh-Hans":"✦ 获得 %d 灵玉！", "en":"✦ Claimed %d Spirit Jade!"},
 	"push.stamina.title": {"zh-Hans":"宗门灵气充盈", "en":"Stamina Full"},
-	"push.stamina.body": {"zh-Hans":"体力已完全恢复满（120/120），快回山门继续历练！", "en":"Stamina fully recharged (120/120). Return to continue your journey!"},
+	"push.stamina.body": {"zh-Hans":"灵力已完全恢复满（120/120），快回山门继续历练！", "en":"Stamina fully recharged (120/120). Return to continue your journey!"},
 	"push.harvest.title": {"zh-Hans":"巡航挂机满载", "en":"Harvest Capacity Reached"},
 	"push.harvest.body": {"zh-Hans":"挂机收益已累积至上限，快来收获丰厚金币宝藏！", "en":"Offline exploration full! Claim your spirit rewards now."},
 	"ach.win10.name": {"zh-Hans":"初出茅庐", "en":"First Steps"},
@@ -3520,6 +3531,7 @@ const UI_TEXT = {
 	"ui.digest_ready_fmt": {"zh-Hans":"✦ %d 项奖励待领取", "en":"✦ %d rewards ready to claim"},
 	"ui.compendium_milestones_title": {"zh-Hans":"探索里程碑", "en":"Discovery Milestones"},
 	"ui.compendium_milestone_btn_fmt": {"zh-Hans":"达成 %d%% 探索", "en":"Reach %d%% Catalog"},
+	"ui.compendium_milestone_reward_fmt": {"zh-Hans":"%d金·%d经", "en":"%dG · %dXP"},
 	"ui.compendium_milestone_claimed": {"zh-Hans":"已领取", "en":"Claimed"},
 	"ui.compendium_milestone_toast": {"zh-Hans":"达成图鉴 %d%% 里程碑！获得奖励！", "en":"Reached Compendium %d%% Milestone! Reward claimed!"},
 	"ui.settings_title": {"zh-Hans":"系统设置", "en":"Settings"},
@@ -4085,20 +4097,21 @@ const UI_TEXT = {
 	"tutorial.combat_survival.desc": {"zh-Hans":"生命值较低时，请优先使用护盾牌！密切留意敌人的意图指示（攻击、强化或减益），在敌人蓄力爆发前回合提前叠甲！", "en":"When HP is low, prioritize shield cards! Keep a close eye on enemy intent banners to stack shield before their heavy attacks strike!"},
 	"ui.stamina_name": {"zh-Hans":"灵力", "en":"Stamina"},
 	"ui.stamina_fmt": {"zh-Hans":"%d / %d", "en":"%d / %d"},
-	"ui.stamina_title": {"zh-Hans":"灵元气海 · 体力", "en":"Spiritual Energy Reservoir"},
+	"ui.stamina_title": {"zh-Hans":"灵元气海 · 灵力", "en":"Spiritual Energy Reservoir"},
 	"ui.stamina_desc": {"zh-Hans":"挑战关卡消耗 5 点灵力。每 5 分钟自然恢复 1 点灵力。", "en":"Entering a stage costs 5 Stamina. 1 Stamina regenerates every 5 minutes."},
 	"ui.stamina_next_regen": {"zh-Hans":"下一点恢复: %s", "en":"Next recharge in: %s"},
 	"ui.stamina_full": {"zh-Hans":"灵元已充盈 (100/100)", "en":"Fully Charged (100/100)"},
 	"ui.stamina_recharge_btn": {"zh-Hans":"灵玉纳气 (+50 灵力 · 10 灵玉)", "en":"Recharge (+50 Stamina · 10 Jade)"},
 	"ui.stamina_recharge_success": {"zh-Hans":"纳气成功！充盈 50 点灵力。", "en":"Recharge successful! +50 Stamina gained."},
 	"ui.stamina_recharge_no_jade": {"zh-Hans":"灵玉不足，无法充能！", "en":"Insufficient Spirit Jade for recharge!"},
-	"ui.stamina_recharge_at_cap": {"zh-Hans":"体力已达上限（150），无需补充", "en":"Stamina is already at maximum (150)"},
+	"ui.stamina_recharge_at_cap": {"zh-Hans":"灵力已达上限（150），无需补充", "en":"Stamina is already at maximum (150)"},
+	"ui.stamina_recharge_overcap_blocked": {"zh-Hans":"灵力已高于 %d，此时纳气会溢出浪费灵玉（上限 %d）", "en":"Stamina is above %d; recharging now would waste Spirit Jade over the %d cap."},
 	"ui.stamina_insufficient": {"zh-Hans":"灵力不足，无法挑战！请稍候恢复或使用灵玉充盈。", "en":"Insufficient Stamina! Please wait for recharge or use Spirit Jade."},
 	"ui.auto_battle": {"zh-Hans":"自动", "en":"AUTO"},
 	"ui.auto_battle_active": {"zh-Hans":"挂机中", "en":"AUTO ON"},
 	"ui.auto_push_btn": {"zh-Hans":"挂机推图", "en":"Auto-Push"},
 	"ui.auto_push_title": {"zh-Hans":"一键挂机推图", "en":"Auto-Battle Progression"},
-	"ui.auto_push_desc": {"zh-Hans":"自动战斗、自动领取最优战利品并自动步进下一关，直到战败或体力耗尽。", "en":"Auto-battles, collects best card rewards, and advances stages until defeat or out of stamina."},
+	"ui.auto_push_desc": {"zh-Hans":"自动战斗、自动领取最优战利品并自动步进下一关，直到战败或灵力耗尽。", "en":"Auto-battles, collects best card rewards, and advances stages until defeat or out of stamina."},
 	"ui.auto_stop_defeat": {"zh-Hans":"挂机推图停止：战斗失败，止步于当前关卡。", "en":"Auto-push stopped: Defeated in battle."},
 	"ui.auto_stop_stamina": {"zh-Hans":"挂机推图停止：灵力耗尽，请稍作调息。", "en":"Auto-push stopped: Out of Stamina."},
 	"ui.auto_stop_manual": {"zh-Hans":"已停止挂机推图。", "en":"Auto-push stopped manually."},
@@ -4174,7 +4187,7 @@ const UI_TEXT = {
 	"push.login.title": {"zh-Hans":"今日签到还没领", "en":"Today's check-in is still unclaimed"},
 	"push.login.body": {"zh-Hans":"本周已累计登录，别断了连续奖励。", "en":"You've logged in this week — don't break the streak."},
 	"push.return.title": {"zh-Hans":"灵界还在等你", "en":"The spirit realm is waiting"},
-	"push.return.body": {"zh-Hans":"体力已回满，远征与悬赏都刷新了。", "en":"Your stamina is full and new bounties have appeared."},
+	"push.return.body": {"zh-Hans":"灵力已回满，远征与悬赏都刷新了。", "en":"Your stamina is full and new bounties have appeared."},
 	"ui.rate_prompt_btn": {"zh-Hans":"★ 喜欢的话，留个好评吧", "en":"★ Enjoying it? Leave a review"},
 	"ui.combo_meter": {"zh-Hans":"⚡ 连击 x%d", "en":"⚡ Combo x%d"},
 	"ui.lethal_warning": {"zh-Hans":"☠ 危", "en":"☠ LETHAL"},
@@ -4312,6 +4325,8 @@ const UI_TEXT = {
 	"ui.pill_insufficient_herbs": {"zh-Hans":"药材不足，无法起炉！", "en":"Insufficient herbs to refine!"},
 	"ui.pill_quick_use": {"zh-Hans":"服丹", "en":"Pill"},
 	"ui.pill_used_fmt": {"zh-Hans":"吞服【%s】，灵力沸腾！", "en":"Consumed [%s]!"},
+	"ui.pill_out_of_stock": {"zh-Hans":"该丹药存量不足", "en":"Out of stock for this pill"},
+	"ui.pill_already_used": {"zh-Hans":"本场战斗已服用过丹药", "en":"Already used a pill this battle"},
 	"ui.pact_title": {"zh-Hans":"锁妖塔古妖魂契", "en":"Demonic Soul Pacts"},
 	"ui.pact_sub": {"zh-Hans":"逆天改命 · 与被镇压的大妖立下本命血誓", "en":"Defy destiny with ancient demonic covenants"},
 	"ui.pact_bound": {"zh-Hans":"魂契已结！承载逆天之力！", "en":"Soul Pact Bound! Harness demonic powers!"},
@@ -5106,7 +5121,7 @@ const ALCHEMY_RECIPES = {
 	"qi_pill": {
 		"id": "qi_pill",
 		"name_zh": "回灵聚气丹", "name_en": "Qi Gathering Pill",
-		"desc_zh": "实战中瞬间恢复 2 点灵力", "desc_en": "Instantly restores 2 Energy in combat",
+		"desc_zh": "实战中瞬间恢复 2 点能量", "desc_en": "Instantly restores 2 Energy in combat",
 		"cost": {"purple_lingzhi": 2, "sun_grass": 1},
 		"effect": {"energy": 2}
 	},

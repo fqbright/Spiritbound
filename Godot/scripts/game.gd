@@ -137,8 +137,14 @@ var sfx_muted := false
 var _shutting_down := false
 var _sfx_pool: Array[AudioStreamPlayer] = []
 var _sfx_pool_index: int = 0
+var _sfx_delay_gen: int = 0
 var _sfx_cache: Dictionary = {}
 const SFX_POOL_SIZE := 8
+const TONAL_SFX: Array[String] = [
+	"battle_victory", "battle_defeat", "boss_phase2", "heal", "buff", "shield_gain",
+	"resonance_combustion", "resonance_sunder", "resonance_fortify",
+	"card_upgrade", "equip", "ultimate",
+]
 const STAMINA_OVERCAP_MAX := 150
 static func _load_game_font() -> Font:
 	return SpiritContent.load_body_font()
@@ -215,6 +221,7 @@ const TEXT = Color("f7f3e8")
 const MUTED = Color("bdd0d0")
 const BTN_ACTIVE_JADE = Color("164b46")
 const BTN_PRIMARY_LACQUER = Color("85420d")
+const BTN_BORDER_SLATE = Color("364a52")
 const BATTLE_BACKGROUNDS = ["battle_arena_0.jpg","battle_arena_1.jpg","battle_arena_2.jpg","battle_arena_3.jpg","battle_arena_4.jpg"]
 
 # The map is full-bleed: it spans the whole 390pt screen rather than sitting inside the
@@ -741,6 +748,7 @@ func _claim_login_reward(tier_index: int) -> void:
 	profile.login_reward = record
 	profile.gold += int(tier.reward)
 	SpiritSave.write(profile)
+	play_sfx("coin", 0.04, -1.5)
 	_toast(tf("ui.login_reward_claimed_toast", int(tier.reward)), GOLD)
 	show_quests()
 
@@ -924,7 +932,9 @@ func _refresh_achievements() -> void:
 			profile.achievements_unlocked[id] = true
 			changed = true
 			_toast(tf("ui.achievement_unlocked_toast", content.ui(ach.nameKey, lang)), GOLD)
-	if changed: SpiritSave.write(profile)
+	if changed:
+		SpiritSave.write(profile)
+		play_sfx("buff", 0.0, -1.0)
 
 func _claim_quest(list_name: String, quest_id: String) -> void:
 	var list: Array = profile.get(list_name, [])
@@ -934,24 +944,29 @@ func _claim_quest(list_name: String, quest_id: String) -> void:
 		q.claimed = true
 		profile.gold += int(q.get("reward", 0))
 		var pass_xp := 300 if list_name == "weekly_quests" else 100
-		_add_season_xp(pass_xp)
+		play_sfx("coin", 0.04, -1.5)
+		_add_season_xp(pass_xp, true)
 		SpiritSave.write(profile)
 		_toast(tf("ui.quest_claimed_toast", int(q.get("reward", 0))), GOLD)
 		show_quests()
 		return
 
-func _add_season_xp(amount: int) -> void:
+func _add_season_xp(amount: int, defer_levelup_sfx: bool = false) -> void:
 	if not profile.get("season_pass") is Dictionary:
 		profile.season_pass = {"season_id":1, "season_name":"灵火初醒", "xp":0, "claimed_free":[], "claimed_premium":[], "is_premium":false}
 	var sp: Dictionary = profile.season_pass
 	var current_xp: int = int(sp.get("xp", 0))
-	var old_lvl: int = clampi(1 + int(current_xp / 200), 1, 20)
+	var old_lvl: int = SpiritContent.season_pass_level_for_xp(current_xp)
 	current_xp += amount
 	sp.xp = current_xp
-	var new_lvl: int = clampi(1 + int(current_xp / 200), 1, 20)
+	var new_lvl: int = SpiritContent.season_pass_level_for_xp(current_xp)
 	sp.level = new_lvl
 	if new_lvl > old_lvl:
 		_toast(tf("ui.season_pass_levelup", new_lvl), GOLD)
+		if defer_levelup_sfx:
+			play_sfx_delayed("buff", 0.16, 0.0, -1.0)
+		else:
+			play_sfx("buff", 0.0, -1.0)
 	SpiritSave.write(profile)
 
 # Shared by every place a Draft Arena run ends: _abandon_draft() (CampScreen), the
@@ -2024,6 +2039,7 @@ func shutdown_for_exit() -> void:
 	Engine.time_scale = 1.0
 	screen_generation += 1
 	battle_session += 1
+	_sfx_delay_gen += 1
 	auto_battle_active = false
 	_stop_and_clear_audio()
 	var in_tree := is_inside_tree()
@@ -2077,7 +2093,7 @@ func _is_in_active_combat() -> bool:
 	return phase == "player" or phase == "enemy"
 
 func play_sfx(sfx_name: String, pitch_range: float = 0.06, volume_db: float = 0.0) -> void:
-	if _shutting_down or sfx_muted: return
+	if _shutting_down or sfx_muted or sfx_name.is_empty(): return
 	var sfx_vol: float = float(profile.get("sfx_volume", 1.0)) if profile != null else 1.0
 	if sfx_vol <= 0.001: return
 	var stream: AudioStream = _sfx_cache.get(sfx_name, null)
@@ -2098,18 +2114,39 @@ func play_sfx(sfx_name: String, pitch_range: float = 0.06, volume_db: float = 0.
 	player.stream = stream
 	var vol_offset: float = 0.0 if sfx_vol >= 0.99 else linear_to_db(maxf(sfx_vol, 0.001))
 	player.volume_db = volume_db + vol_offset
+	var effective_pitch_range: float = 0.0 if sfx_name in TONAL_SFX else pitch_range
 	var base_scale: float = 1.0
-	if pitch_range > 0.0:
-		base_scale = randf_range(1.0 - pitch_range, 1.0 + pitch_range)
 	var combo_mult: float = 1.0
-	if _is_in_active_combat() and (sfx_name == "card_play" or sfx_name.begins_with("attack_")):
+	var use_combo_ladder := false
+	if _is_in_active_combat() and (sfx_name == "card_play" or sfx_name == "attack_slash"):
 		var combo_cnt: int = int(combat.state.get("turn_combo_count", 0))
 		if combo_cnt > 0:
 			const PENTATONIC_SCALE: Array[float] = [1.0, 1.125, 1.25, 1.5, 1.667, 2.0]
 			var note_idx: int = clampi(combo_cnt - 1, 0, PENTATONIC_SCALE.size() - 1)
 			combo_mult = PENTATONIC_SCALE[note_idx]
+			use_combo_ladder = true
+	if not use_combo_ladder and effective_pitch_range > 0.0:
+		base_scale = randf_range(1.0 - effective_pitch_range, 1.0 + effective_pitch_range)
 	player.pitch_scale = clampf(base_scale * combo_mult, 0.5, 2.5)
 	player.play()
+
+func play_sfx_delayed(sfx_name: String, delay_sec: float, pitch_range: float = 0.06, volume_db: float = 0.0, bind_screen_gen: bool = false) -> void:
+	if _shutting_down or sfx_muted or sfx_name.is_empty() or not is_inside_tree() or get_tree() == null:
+		return
+	if delay_sec <= 0.0:
+		play_sfx(sfx_name, pitch_range, volume_db)
+		return
+	var captured_audio_gen: int = _sfx_delay_gen
+	var captured_screen_gen: int = screen_generation
+	get_tree().create_timer(delay_sec, true, false, true).timeout.connect(func():
+		if not is_instance_valid(self) or _shutting_down or not is_inside_tree():
+			return
+		if captured_audio_gen != _sfx_delay_gen:
+			return
+		if bind_screen_gen and screen_generation != captured_screen_gen:
+			return
+		play_sfx(sfx_name, pitch_range, volume_db)
+	)
 
 func _play_music(battle := false, stage_or_chapter: int = -1) -> void:
 	if _shutting_down: return
@@ -2141,6 +2178,9 @@ func _play_music(battle := false, stage_or_chapter: int = -1) -> void:
 		if switching_battle_stream:
 			_boss_phase_music_active = false
 			_low_hp_tension_active = false
+			if _tension_tween != null and _tension_tween.is_valid():
+				_tension_tween.kill()
+			_tension_tween = null
 		var battle_target_db: float = _effective_battle_music_db()
 		var battle_pitch: float = 1.0
 		if not is_inside_tree():
@@ -2148,6 +2188,9 @@ func _play_music(battle := false, stage_or_chapter: int = -1) -> void:
 			if map_music != null and is_instance_valid(map_music):
 				map_music.volume_db = MUSIC_SILENT_DB
 				map_music.stop()
+			if switching_battle_stream and battle_tension_music != null and is_instance_valid(battle_tension_music):
+				battle_tension_music.volume_db = MUSIC_SILENT_DB
+				battle_tension_music.stop()
 			if battle_music != null and is_instance_valid(battle_music):
 				if target_stream != null:
 					battle_music.stream = target_stream
@@ -2163,14 +2206,19 @@ func _play_music(battle := false, stage_or_chapter: int = -1) -> void:
 			_music_fade_out_player.pitch_scale = battle_music.pitch_scale
 			_music_fade_out_player.play(out_pos)
 		var has_map_fade: bool = map_music != null and is_instance_valid(map_music) and map_music.playing
+		var has_tension_fade: bool = switching_battle_stream and battle_tension_music != null and is_instance_valid(battle_tension_music) and battle_tension_music.playing
 		var has_fade_out: bool = _music_fade_out_player != null and is_instance_valid(_music_fade_out_player) and _music_fade_out_player.playing
-		if has_map_fade or has_battle or has_fade_out:
+		if has_map_fade or has_tension_fade or has_battle or has_fade_out:
 			var tw := create_tween().set_parallel(true)
 			_music_fade_tween = tw
 			if has_map_fade:
 				tw.tween_property(map_music, "volume_db", MUSIC_SILENT_DB, MUSIC_CROSSFADE_SEC)
 			elif map_music != null and is_instance_valid(map_music):
 				map_music.volume_db = MUSIC_SILENT_DB
+			if has_tension_fade:
+				tw.tween_property(battle_tension_music, "volume_db", MUSIC_SILENT_DB, MUSIC_CROSSFADE_SEC)
+			elif switching_battle_stream and battle_tension_music != null and is_instance_valid(battle_tension_music):
+				battle_tension_music.volume_db = MUSIC_SILENT_DB
 			if has_fade_out:
 				tw.tween_property(_music_fade_out_player, "volume_db", MUSIC_SILENT_DB, MUSIC_CROSSFADE_SEC)
 			if has_battle:
@@ -2189,6 +2237,8 @@ func _play_music(battle := false, stage_or_chapter: int = -1) -> void:
 					return
 				if map_music != null and is_instance_valid(map_music) and map_music.volume_db <= -75.0:
 					map_music.stop()
+				if battle_tension_music != null and is_instance_valid(battle_tension_music) and battle_tension_music.volume_db <= -75.0 and not (_low_hp_tension_active or _boss_phase_music_active):
+					battle_tension_music.stop()
 				_stop_music_fade_out()
 			)
 	else:
@@ -2526,7 +2576,7 @@ func _ink_for(fill: Color) -> Color:
 	const LIGHT_INK := Color.BLACK
 	return LIGHT_INK if contrast_ratio(LIGHT_INK, fill) > contrast_ratio(TEXT, fill) else TEXT
 
-func _button(text: String, callback: Callable, color := PANEL, min_size := Vector2(0,44)) -> Button:
+func _button(text: String, callback: Callable, color := PANEL, min_size := Vector2(0,44), click_sfx: String = "button") -> Button:
 	var value := Button.new(); value.text = text; value.custom_minimum_size = min_size
 	if font_cjk: value.add_theme_font_override("font", font_cjk)
 	value.add_theme_font_size_override("font_size", 12)
@@ -2534,9 +2584,9 @@ func _button(text: String, callback: Callable, color := PANEL, min_size := Vecto
 	value.add_theme_stylebox_override("normal", _button_style(color, 10, GOLD, "normal"))
 	value.add_theme_stylebox_override("hover", _button_style(color, 10, JADE, "hover"))
 	value.add_theme_stylebox_override("pressed", _button_style(color, 10, EMBER, "pressed"))
-	value.add_theme_stylebox_override("disabled", _button_style(color, 10, Color("3a4a50"), "disabled"))
+	value.add_theme_stylebox_override("disabled", _button_style(color, 10, BTN_BORDER_SLATE, "disabled"))
 	if callback.is_valid():
-		_bind_touch_guard(value, callback)
+		_bind_touch_guard(value, callback, 14.0, click_sfx)
 	return value
 
 func _oauth_button(provider: String, on_press: Callable, btn_name: String, font_size: int = 12) -> Button:
@@ -2842,6 +2892,13 @@ func _apply_locked_button_content(btn: Button, text: String, font_size: int = 11
 	_clear_locked_button_content(btn)
 	btn.text = ""
 	btn.set_meta("locked", true)
+	for st_name in ["normal", "hover", "pressed", "disabled"]:
+		var sb: StyleBox = btn.get_theme_stylebox(st_name)
+		if sb is StyleBoxFlat:
+			var sbf := (sb as StyleBoxFlat).duplicate() as StyleBoxFlat
+			sbf.border_color = BTN_BORDER_SLATE
+			sbf.set_border_width_all(1)
+			btn.add_theme_stylebox_override(st_name, sbf)
 	var holder := CenterContainer.new()
 	holder.name = "LockedContentHolder"
 	holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -3694,11 +3751,10 @@ func show_treasury_inspector() -> void:
 	btn_jade_gold.disabled = not can_gold
 	conv_box.add_child(btn_jade_gold)
 
-	var cur_stam: int = int(profile.get("stamina", {}).get("current", 100))
-	var can_rech_stam: bool = int(profile.get("spirit_jade", 0)) >= 10 and cur_stam < STAMINA_OVERCAP_MAX
+	var can_rech_stam: bool = can_recharge_stamina_with_jade(10, 50)
 	var btn_rech_stam := _button(t("ui.stamina_recharge_btn"), func():
 		if recharge_stamina_with_jade(10, 50):
-			play_sfx("buff", 0.04, -2.0)
+			play_sfx("buff", 0.0, -2.0)
 			_toast(t("ui.stamina_recharge_success"), Color("5ec5ff"))
 			_haptic("heavy")
 			if modal != null and modal.is_inside_tree():
@@ -3707,13 +3763,24 @@ func show_treasury_inspector() -> void:
 			show_treasury_inspector()
 		else:
 			play_sfx("error", 0.04, -4.0)
-			if int(profile.get("stamina", {}).get("current", 100)) >= STAMINA_OVERCAP_MAX:
+			var live_stam: int = int(profile.get("stamina", {}).get("current", 100))
+			if live_stam >= STAMINA_OVERCAP_MAX:
 				_toast(t("ui.stamina_recharge_at_cap"), Color("ff7070"))
+			elif live_stam > STAMINA_OVERCAP_MAX - 50:
+				_toast(tf("ui.stamina_recharge_overcap_blocked", [STAMINA_OVERCAP_MAX - 50, STAMINA_OVERCAP_MAX]), Color("ff7070"))
 			else:
 				_toast(t("ui.stamina_recharge_no_jade"), Color("ff7070"))
 	, Color("1a3d4d") if can_rech_stam else Color("222a2e"), Vector2(0, 44))
 	btn_rech_stam.name = "TreasuryRechargeStaminaBtn"
 	btn_rech_stam.disabled = not can_rech_stam
+	if not can_rech_stam:
+		for st_name in ["normal", "hover", "pressed", "disabled"]:
+			var sb: StyleBox = btn_rech_stam.get_theme_stylebox(st_name)
+			if sb is StyleBoxFlat:
+				var sbf := (sb as StyleBoxFlat).duplicate() as StyleBoxFlat
+				sbf.border_color = BTN_BORDER_SLATE
+				sbf.set_border_width_all(1)
+				btn_rech_stam.add_theme_stylebox_override(st_name, sbf)
 	conv_box.add_child(btn_rech_stam)
 
 	var nav_row := HBoxContainer.new()
@@ -5230,15 +5297,19 @@ func spend_stamina(cost: int = 5) -> bool:
 	SpiritSave.write(profile)
 	return true
 
-func recharge_stamina_with_jade(cost_jade: int = 10, gain_stamina: int = 50) -> bool:
+func can_recharge_stamina_with_jade(cost_jade: int = 10, gain_stamina: int = 50) -> bool:
 	_ensure_stamina_current()
+	if gain_stamina <= 0 or cost_jade < 0:
+		return false
 	var cur: int = int(profile.stamina.get("current", 100))
-	if cur >= STAMINA_OVERCAP_MAX:
+	return int(profile.get("spirit_jade", 0)) >= cost_jade and cur <= STAMINA_OVERCAP_MAX - gain_stamina
+
+func recharge_stamina_with_jade(cost_jade: int = 10, gain_stamina: int = 50) -> bool:
+	if not can_recharge_stamina_with_jade(cost_jade, gain_stamina):
 		return false
-	if int(profile.get("spirit_jade", 0)) < cost_jade:
-		return false
+	var cur: int = int(profile.stamina.get("current", 100))
 	profile.spirit_jade = int(profile.get("spirit_jade", 0)) - cost_jade
-	profile.stamina.current = mini(STAMINA_OVERCAP_MAX, cur + gain_stamina)
+	profile.stamina.current = cur + gain_stamina
 	SpiritSave.write(profile)
 	return true
 
@@ -5276,7 +5347,7 @@ func show_stamina_modal() -> void:
 	pad.add_child(vbox)
 
 	vbox.add_child(_label(t("ui.stamina_title"), 16, Color("5ec5ff"), HORIZONTAL_ALIGNMENT_CENTER))
-	vbox.add_child(_label(t("ui.stamina_desc"), 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER, true))
+	vbox.add_child(_label(t("ui.stamina_desc"), 11, MUTED, HORIZONTAL_ALIGNMENT_CENTER, true))
 
 	var cur: int = int(profile.stamina.get("current", 100))
 	var max_val: int = int(profile.stamina.get("max", 100))
@@ -5298,12 +5369,12 @@ func show_stamina_modal() -> void:
 		var mins: int = (total_rem_sec % 3600) / 60
 		var full_time_str: String = tf("ui.duration_hm_fmt", [hours, mins])
 		var full_time_text: String = tf("ui.stamina_full_time", full_time_str)
-		vbox.add_child(_label(full_time_text, 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER))
+		vbox.add_child(_label(full_time_text, 11, MUTED, HORIZONTAL_ALIGNMENT_CENTER))
 
-	var can_recharge: bool = int(profile.get("spirit_jade", 0)) >= 10 and cur < STAMINA_OVERCAP_MAX
+	var can_recharge: bool = can_recharge_stamina_with_jade(10, 50)
 	var rech_btn := _button(t("ui.stamina_recharge_btn"), func():
 		if recharge_stamina_with_jade(10, 50):
-			play_sfx("buff", 0.04, -2.0)
+			play_sfx("buff", 0.0, -2.0)
 			_toast(t("ui.stamina_recharge_success"), Color("5ec5ff"))
 			_haptic("heavy")
 			if modal != null and modal.is_inside_tree():
@@ -5312,13 +5383,24 @@ func show_stamina_modal() -> void:
 			show_stamina_modal()
 		else:
 			play_sfx("error", 0.04, -4.0)
-			if int(profile.get("stamina", {}).get("current", 100)) >= STAMINA_OVERCAP_MAX:
+			var live_stam: int = int(profile.get("stamina", {}).get("current", 100))
+			if live_stam >= STAMINA_OVERCAP_MAX:
 				_toast(t("ui.stamina_recharge_at_cap"), Color("ff7070"))
+			elif live_stam > STAMINA_OVERCAP_MAX - 50:
+				_toast(tf("ui.stamina_recharge_overcap_blocked", [STAMINA_OVERCAP_MAX - 50, STAMINA_OVERCAP_MAX]), Color("ff7070"))
 			else:
 				_toast(t("ui.stamina_recharge_no_jade"), Color("ff7070"))
 	, Color("1a3d4d") if can_recharge else Color("222a2e"), Vector2(0, 44))
 	rech_btn.name = "StaminaRechargeBtn"
 	rech_btn.disabled = not can_recharge
+	if not can_recharge:
+		for st_name in ["normal", "hover", "pressed", "disabled"]:
+			var sb: StyleBox = rech_btn.get_theme_stylebox(st_name)
+			if sb is StyleBoxFlat:
+				var sbf := (sb as StyleBoxFlat).duplicate() as StyleBoxFlat
+				sbf.border_color = BTN_BORDER_SLATE
+				sbf.set_border_width_all(1)
+				rech_btn.add_theme_stylebox_override(st_name, sbf)
 	vbox.add_child(rech_btn)
 
 func toggle_auto_battle(enable: Variant = null) -> void:
@@ -5771,7 +5853,7 @@ func _sweep_stage(stage_idx: int) -> void:
 
 	_haptic("heavy")
 	play_sfx("chest_open")
-	play_sfx("coin")
+	play_sfx_delayed("coin", 0.16, 0.04, -1.5)
 	_show_sweep_result_modal(stage_idx, gold_gain, dust_gain, 12, 35)
 
 func _show_sweep_result_modal(stage_idx: int, gold: int, dust: int, mastery_xp: int = 12, season_xp: int = 35) -> void:

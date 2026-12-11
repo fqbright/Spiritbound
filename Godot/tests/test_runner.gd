@@ -2918,9 +2918,13 @@ func run() -> void:
 	check(not cap_ok and int(g_cap.profile.spirit_jade) == 50 and int(g_cap.profile.stamina.current) == SpiritGame.STAMINA_OVERCAP_MAX,
 		"M31: recharge_stamina_with_jade returns false and spends 0 Jade when already at STAMINA_OVERCAP_MAX (150)")
 	g_cap.profile.stamina.current = 120
+	var overcap_blocked := g_cap.recharge_stamina_with_jade(10, 50)
+	check(not overcap_blocked and int(g_cap.profile.spirit_jade) == 50 and int(g_cap.profile.stamina.current) == 120,
+		"M32: recharge_stamina_with_jade rejects cur=120 to prevent Jade waste over cap (150)")
+	g_cap.profile.stamina.current = 100
 	var below_ok := g_cap.recharge_stamina_with_jade(10, 50)
 	check(below_ok and int(g_cap.profile.spirit_jade) == 40 and int(g_cap.profile.stamina.current) == SpiritGame.STAMINA_OVERCAP_MAX,
-		"M31: recharge_stamina_with_jade succeeds below cap and clamps stamina to 150")
+		"M32: recharge_stamina_with_jade succeeds at cur=100 for exact +50 gain to 150")
 	g_cap.free()
 	if _m31_had_save:
 		var _m31_f := FileAccess.open(SpiritSave.PATH, FileAccess.WRITE)

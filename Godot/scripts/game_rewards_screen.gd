@@ -24,7 +24,6 @@ func show_reward() -> void:
 	page.add_child(g._display_label(g.t("ui.battle_won"), 26, g.TEXT, HORIZONTAL_ALIGNMENT_CENTER))
 	_spawn_victory_coin_fountain(page)
 	_spawn_victory_spirit_radiance(page)
-	g.play_sfx("battle_victory")
 	g._haptic("heavy")
 
 	# Battle Telemetry Summary Row
@@ -134,7 +133,7 @@ func _open_chest(chest: TextureRect, atlas: AtlasTexture, button: Button) -> voi
 	chest.texture = atlas
 	g._shake_screen(6.0)
 	g.play_sfx("chest_open")
-	g.play_sfx("coin")
+	g.play_sfx_delayed("coin", 0.16, 0.04, -1.5)
 	var pop := chest.create_tween().set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	pop.tween_property(chest, "scale", Vector2(1.12, 1.12), g._battle_delay(0.16))
 	pop.tween_property(chest, "scale", Vector2.ONE, g._battle_delay(0.12))
@@ -716,16 +715,26 @@ func show_reward_details() -> void:
 		var log_btn := g._button(g.t("ui.battle_log_view_btn"), show_battle_log, Color("17363e"), Vector2(0, 44))
 		log_btn.name = "ViewBattleLogBtn"
 		log_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for st_name in ["normal", "hover", "pressed"]:
+			var sb := g._button_style(Color("17363e"), 10, g.BTN_BORDER_SLATE, st_name)
+			log_btn.add_theme_stylebox_override(st_name, sb)
 		aux_grid.add_child(log_btn)
 
-	var vic_card_btn := g._button(g.t("ui.victory_card_btn"), _show_victory_card_modal, Color("3b2554"), Vector2(0, 44))
+	var vic_card_btn := g._button(g.t("ui.victory_card_btn"), _show_victory_card_modal, g.BTN_ACTIVE_JADE, Vector2(0, 44))
 	vic_card_btn.name = "VictoryCardBtn"
 	vic_card_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vic_card_btn.add_theme_color_override("font_color", Color("fff5dc"))
+	for st_name in ["normal", "hover", "pressed"]:
+		var sb := g._button_style(g.BTN_ACTIVE_JADE, 10, Color("7fa68a") if st_name == "normal" else g.GOLD, st_name)
+		vic_card_btn.add_theme_stylebox_override(st_name, sb)
 	aux_grid.add_child(vic_card_btn)
 
 	var chronicle_btn := g._button(g.t("ui.battle_chronicle_btn"), _show_battle_chronicle_modal, Color("1f2d3d"), Vector2(0, 44))
 	chronicle_btn.name = "BattleChronicleBtn"
 	chronicle_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for st_name in ["normal", "hover", "pressed"]:
+		var sb := g._button_style(Color("1f2d3d"), 10, g.BTN_BORDER_SLATE, st_name)
+		chronicle_btn.add_theme_stylebox_override(st_name, sb)
 	aux_grid.add_child(chronicle_btn)
 
 	if bool(g.pending_rewards.get("great_boss_kill", false)) or bool(g.pending_rewards.get("abyss_milestone", false)):

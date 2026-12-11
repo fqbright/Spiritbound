@@ -222,18 +222,30 @@ func test_pillar1_stamina_overcap_guard_and_disabled_buttons():
 	if stam_btn != null:
 		assert_true(stam_btn.disabled, "StaminaRechargeBtn is disabled at 150 stamina")
 
-	# Below cap (120) -> buttons enabled and recharge clamps to 150
+	# M32: At cur=120 (+50 would exceed 150), recharge is blocked (0 Jade wasted)
 	g.show_stamina_modal() # toggle close
 	g.profile.stamina.current = 120
 	g.show_stamina_modal()
 	await _settle(1)
+	var stam_btn_overcap: Button = g.overlay.find_child("StaminaRechargeBtn", true, false) as Button
+	assert_not_null(stam_btn_overcap, "StaminaRechargeBtn reopened at 120")
+	if stam_btn_overcap != null:
+		assert_true(stam_btn_overcap.disabled, "StaminaRechargeBtn disabled at 120 to prevent overcap Jade waste")
+	assert_false(g.recharge_stamina_with_jade(10, 50), "recharge rejected at cur=120")
+	assert_eq(int(g.profile.spirit_jade), 50, "0 Jade spent when rejected at 120")
+
+	# At cur=100 (+50 == 150 exact), button enabled and recharge succeeds cleanly to 150
+	g.show_stamina_modal() # toggle close
+	g.profile.stamina.current = 100
+	g.show_stamina_modal()
+	await _settle(1)
 	var stam_btn2: Button = g.overlay.find_child("StaminaRechargeBtn", true, false) as Button
-	assert_not_null(stam_btn2, "StaminaRechargeBtn reopened below cap")
+	assert_not_null(stam_btn2, "StaminaRechargeBtn reopened at 100")
 	if stam_btn2 != null:
-		assert_false(stam_btn2.disabled, "StaminaRechargeBtn enabled below 150 with >=10 Jade")
-	assert_true(g.recharge_stamina_with_jade(10, 50), "recharge succeeds below cap")
-	assert_eq(int(g.profile.spirit_jade), 40, "10 Jade deducted below cap")
-	assert_eq(int(g.profile.stamina.current), 150, "stamina clamped cleanly to 150")
+		assert_false(stam_btn2.disabled, "StaminaRechargeBtn enabled at 100 with >=10 Jade")
+	assert_true(g.recharge_stamina_with_jade(10, 50), "recharge succeeds at cur=100")
+	assert_eq(int(g.profile.spirit_jade), 40, "10 Jade deducted at 100")
+	assert_eq(int(g.profile.stamina.current), 150, "stamina reaches exact 150")
 	_cleanup_game(g)
 
 func test_pillar1_complete_haptics_gate():

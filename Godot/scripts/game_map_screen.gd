@@ -414,7 +414,7 @@ func show_map() -> void:
 	var login_color: Color = g.JADE
 	if not is_cloud:
 		login_text = g.t("ui.header_login")
-		login_color = Color("c4923e")
+		login_color = Color("17343b")
 	else:
 		var acc_name: String = str(g.profile.get("account", {}).get("name", "")).strip_edges()
 		if acc_name.is_empty():
@@ -432,8 +432,11 @@ func show_map() -> void:
 	, login_color, Vector2(56, btn_size.y))
 	btn_login.name = "HeaderLoginBtn"
 	btn_login.add_theme_font_size_override("font_size", 11)
+	if not is_cloud:
+		btn_login.add_theme_color_override("font_color", Color("fff5dc"))
 	for st_name in ["normal", "hover", "pressed"]:
-		var l_st := g._button_style(login_color, 10, Color.TRANSPARENT, st_name)
+		var border_c: Color = Color("b89658") if not is_cloud else Color.TRANSPARENT
+		var l_st := g._button_style(login_color, 10, border_c, st_name)
 		l_st.content_margin_left = 4
 		l_st.content_margin_right = 4
 		btn_login.add_theme_stylebox_override(st_name, l_st)
@@ -898,6 +901,15 @@ func _add_map_chapter(chapter: int) -> void:
 	if not locked:
 		g._bind_scroll_safe_tap(plaque, func(): _show_chapter_jump_modal())
 	band.add_child(plaque)
+
+	var plaque_backdrop := Panel.new()
+	plaque_backdrop.name = "ChapterPlaqueBackdrop"
+	plaque_backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	plaque_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pb_style := g._panel(Color("071116", 0.76), 14, Color("dab56e", 0.42))
+	pb_style.set_border_width_all(1)
+	plaque_backdrop.add_theme_stylebox_override("panel", pb_style)
+	plaque.add_child(plaque_backdrop)
 
 	var plaque_stack := VBoxContainer.new()
 	plaque_stack.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

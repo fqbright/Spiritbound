@@ -198,10 +198,11 @@ func _setup_battle_background(encounter: Dictionary, stage_lvl: int) -> void:
 	bg_root.add_child(base_rect)
 
 	# 2. Primary Horizon-Grounded Xianxia Battle Arena Backdrop
-	var stage_bg := g._background(g.BATTLE_BACKGROUNDS[bg_index], 0.48 if not is_boss else 0.44)
+	var arena_alpha: float = 0.78 if not is_boss else 0.72
+	var stage_bg := g._background(g.BATTLE_BACKGROUNDS[bg_index], arena_alpha)
 	stage_bg.name = "BattleStageBackground"
-	var stage_modulate: Color = Color.WHITE.lerp(tint, 0.25)
-	stage_modulate.a = 0.48 if not is_boss else 0.44
+	var stage_modulate: Color = Color.WHITE.lerp(tint, 0.14)
+	stage_modulate.a = arena_alpha
 	stage_bg.modulate = stage_modulate
 	bg_root.add_child(stage_bg)
 
@@ -215,7 +216,7 @@ func _setup_battle_background(encounter: Dictionary, stage_lvl: int) -> void:
 		wash.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		wash.stretch_mode = TextureRect.STRETCH_SCALE
 		wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		wash.modulate.a = 0.24
+		wash.modulate.a = 0.12
 		bg_root.add_child(wash)
 
 	# 4. Grounded Arena Horizon Mist & Elliptical Stage Floor Shading
@@ -274,17 +275,46 @@ func _setup_battle_background(encounter: Dictionary, stage_lvl: int) -> void:
 	hero_floor.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	arena_floor.add_child(hero_floor)
 
-	# 5. Contrast & Readability Vignettes (Protects Card Hand & Top HUD clarity >= 4.5:1)
-	var top_fade := g._fade_strip(96.0, false)
-	top_fade.name = "BattleTopVignette"
-	top_fade.modulate = Color(1.0, 1.0, 1.0, 0.80)
-	bg_root.add_child(top_fade)
+	# 5. Contrast & Readability Scrims (Protects Top HUD & 5-Card Battle Fan clarity >= 4.5:1)
+	var top_grad := Gradient.new()
+	top_grad.offsets = PackedFloat32Array([0.0, 1.0])
+	top_grad.colors = PackedColorArray([Color(0.03, 0.07, 0.09, 0.64), Color(0.03, 0.07, 0.09, 0.0)])
+	var top_gtex := GradientTexture2D.new()
+	top_gtex.gradient = top_grad
+	top_gtex.fill = GradientTexture2D.FILL_LINEAR
+	top_gtex.fill_from = Vector2(0.5, 0.0)
+	top_gtex.fill_to = Vector2(0.5, 1.0)
+	top_gtex.width = 4
+	top_gtex.height = 88
+	var top_scrim := TextureRect.new()
+	top_scrim.name = "BattleTopHudScrim"
+	top_scrim.texture = top_gtex
+	top_scrim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	top_scrim.stretch_mode = TextureRect.STRETCH_SCALE
+	top_scrim.position = Vector2(0.0, 0.0)
+	top_scrim.size = Vector2(g.MAP_WIDTH, 88.0)
+	top_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg_root.add_child(top_scrim)
 
-	var bottom_fade := g._fade_strip(268.0, true)
-	bottom_fade.name = "BattleBottomVignette"
-	bottom_fade.position = Vector2(0, g.BAND_HEIGHT - 268.0)
-	bottom_fade.modulate = Color(1.0, 1.0, 1.0, 0.88)
-	bg_root.add_child(bottom_fade)
+	var bot_grad := Gradient.new()
+	bot_grad.offsets = PackedFloat32Array([0.0, 1.0])
+	bot_grad.colors = PackedColorArray([Color(0.03, 0.07, 0.09, 0.0), Color(0.03, 0.07, 0.09, 0.74)])
+	var bot_gtex := GradientTexture2D.new()
+	bot_gtex.gradient = bot_grad
+	bot_gtex.fill = GradientTexture2D.FILL_LINEAR
+	bot_gtex.fill_from = Vector2(0.5, 0.0)
+	bot_gtex.fill_to = Vector2(0.5, 1.0)
+	bot_gtex.width = 4
+	bot_gtex.height = 128
+	var bot_scrim := TextureRect.new()
+	bot_scrim.name = "BattleBottomHandScrim"
+	bot_scrim.texture = bot_gtex
+	bot_scrim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bot_scrim.stretch_mode = TextureRect.STRETCH_SCALE
+	bot_scrim.position = Vector2(0.0, 556.0)
+	bot_scrim.size = Vector2(g.MAP_WIDTH, g.BAND_HEIGHT - 556.0)
+	bot_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg_root.add_child(bot_scrim)
 
 	# 6. Biome Weather Particles (Atmospheric floating motes matching map ambience)
 	_add_battle_ambience(bg_root, ch, is_boss, is_world_boss)
@@ -474,17 +504,17 @@ func show_battle() -> void:
 	var on_cycle_speed = func():
 		if not speed_unlocked:
 			g._toast(g.t("ui.speed_locked_ch1"), g.GOLD)
-			g.play_sfx("error")
+			g.play_sfx("error", 0.04, -4.0)
 			return
 		g._cycle_speed(max_speed)
 
 	var speed_bg := Color("142226") if not speed_unlocked else Color("1a3a42")
-	var speed_btn := g._button(speed_label, on_cycle_speed, speed_bg, Vector2(44, 44))
+	var speed_btn := g._button(speed_label, on_cycle_speed, speed_bg, Vector2(44, 44), "" if not speed_unlocked else "button")
 	speed_btn.name = "SpeedToggle"
 	speed_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	speed_btn.add_theme_font_size_override("font_size", 11)
 	for st_name in ["normal", "hover", "pressed"]:
-		var sp_st := g._button_style(speed_bg, 10, Color.TRANSPARENT, st_name)
+		var sp_st := g._button_style(speed_bg, 10, g.BTN_BORDER_SLATE, st_name)
 		sp_st.content_margin_left = 4
 		sp_st.content_margin_right = 4
 		speed_btn.add_theme_stylebox_override(st_name, sp_st)
@@ -508,59 +538,54 @@ func show_battle() -> void:
 	if auto_unlocked:
 		auto_label = g.t("ui.auto_battle_active") if g.auto_battle_active else g.t("ui.auto_battle")
 
-	var auto_btn: Button
+	var auto_btn_ref: Array = [null]
+	var _apply_auto_btn_style := func(btn: Button, active: bool) -> void:
+		var btn_color: Color = g.BTN_ACTIVE_JADE if active else Color("1a3a42")
+		var border_col: Color = g.GOLD if active else g.BTN_BORDER_SLATE
+		var a_norm := g._panel(btn_color, 10, border_col)
+		a_norm.set_border_width_all(2 if active else 1)
+		a_norm.content_margin_left = 4; a_norm.content_margin_right = 4
+		var a_hov := g._panel(btn_color.lightened(0.1), 10, g.JADE)
+		a_hov.set_border_width_all(2 if active else 1)
+		a_hov.content_margin_left = 4; a_hov.content_margin_right = 4
+		var a_prs := g._panel(btn_color.darkened(0.12), 10, g.EMBER)
+		a_prs.set_border_width_all(2 if active else 1)
+		a_prs.content_margin_left = 4; a_prs.content_margin_right = 4
+		btn.add_theme_stylebox_override("normal", a_norm)
+		btn.add_theme_stylebox_override("hover", a_hov)
+		btn.add_theme_stylebox_override("pressed", a_prs)
+		btn.add_theme_color_override("font_color", Color("fff5dc") if active else g._ink_for(btn_color))
+
 	var on_toggle_auto = func():
 		if not auto_unlocked:
 			g._toast(g.t("ui.auto_locked_ch3"), g.GOLD)
-			g.play_sfx("error")
+			g.play_sfx("error", 0.04, -4.0)
 			return
 		g.toggle_auto_battle()
-		if auto_btn != null and is_instance_valid(auto_btn):
-			auto_btn.text = g.t("ui.auto_battle_active") if g.auto_battle_active else g.t("ui.auto_battle")
-			var btn_color := Color("205944") if g.auto_battle_active else Color("1a3a42")
-			var a_norm := g._panel(btn_color, 10, g.GOLD if g.auto_battle_active else Color("1c333a"))
-			a_norm.content_margin_left = 4; a_norm.content_margin_right = 4
-			var a_hov := g._panel(btn_color.lightened(0.1), 10, g.JADE)
-			a_hov.content_margin_left = 4; a_hov.content_margin_right = 4
-			var a_prs := g._panel(btn_color.darkened(0.12), 10, g.EMBER)
-			a_prs.content_margin_left = 4; a_prs.content_margin_right = 4
-			auto_btn.add_theme_stylebox_override("normal", a_norm)
-			auto_btn.add_theme_stylebox_override("hover", a_hov)
-			auto_btn.add_theme_stylebox_override("pressed", a_prs)
+		var live_auto_btn: Button = auto_btn_ref[0] as Button
+		if live_auto_btn != null and is_instance_valid(live_auto_btn):
+			live_auto_btn.text = g.t("ui.auto_battle_active") if g.auto_battle_active else g.t("ui.auto_battle")
+			_apply_auto_btn_style.call(live_auto_btn, g.auto_battle_active)
 		if g.auto_battle_active and not g.resolving and g.combat != null and g.combat.state.phase == "player":
 			_maybe_step_auto_battle()
 
-	var auto_bg := Color("142226") if not auto_unlocked else (Color("205944") if g.auto_battle_active else Color("1a3a42"))
-	auto_btn = g._button(auto_label, on_toggle_auto, auto_bg, Vector2(58, 44))
+	var auto_bg := Color("142226") if not auto_unlocked else (g.BTN_ACTIVE_JADE if g.auto_battle_active else Color("1a3a42"))
+	var auto_btn: Button = g._button(auto_label, on_toggle_auto, auto_bg, Vector2(58, 44), "" if not auto_unlocked else "button")
+	auto_btn_ref[0] = auto_btn
 	auto_btn.name = "AutoBattleToggle"
 	auto_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	auto_btn.add_theme_font_size_override("font_size", 11)
 	if not auto_unlocked:
 		auto_btn.add_theme_color_override("font_color", g.MUTED)
 		for st_name in ["normal", "hover", "pressed"]:
-			var au_st := g._button_style(auto_bg, 10, Color.TRANSPARENT, st_name)
+			var au_st := g._button_style(auto_bg, 10, g.BTN_BORDER_SLATE, st_name)
 			au_st.content_margin_left = 4
 			au_st.content_margin_right = 4
 			auto_btn.add_theme_stylebox_override(st_name, au_st)
 		g._apply_locked_button_content(auto_btn, g.t("ui.auto_battle"), 10, g.MUTED, 11.0)
-	elif g.auto_battle_active:
-		auto_btn.set_meta("locked", false)
-		var a_norm := g._panel(Color("205944"), 10, g.GOLD)
-		a_norm.content_margin_left = 4; a_norm.content_margin_right = 4
-		var a_hov := g._panel(Color("205944").lightened(0.1), 10, g.JADE)
-		a_hov.content_margin_left = 4; a_hov.content_margin_right = 4
-		var a_prs := g._panel(Color("205944").darkened(0.12), 10, g.EMBER)
-		a_prs.content_margin_left = 4; a_prs.content_margin_right = 4
-		auto_btn.add_theme_stylebox_override("normal", a_norm)
-		auto_btn.add_theme_stylebox_override("hover", a_hov)
-		auto_btn.add_theme_stylebox_override("pressed", a_prs)
 	else:
 		auto_btn.set_meta("locked", false)
-		for st_name in ["normal", "hover", "pressed"]:
-			var au_st := g._button_style(auto_bg, 10, Color.TRANSPARENT, st_name)
-			au_st.content_margin_left = 4
-			au_st.content_margin_right = 4
-			auto_btn.add_theme_stylebox_override(st_name, au_st)
+		_apply_auto_btn_style.call(auto_btn, g.auto_battle_active)
 	top.add_child(auto_btn)
 
 	var leave_size := Vector2(44, 44)
@@ -1509,7 +1534,7 @@ func _build_player_stage() -> Control:
 	stage.custom_minimum_size = Vector2(366.0, 142.0)
 	stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
-	var player_x := 92.0
+	var player_x := 98.0
 
 	# Mirror of the enemy ring, lit when a card that acts on you is in play. (z=0)
 	var glow := Panel.new()
@@ -1561,7 +1586,7 @@ func _build_player_stage() -> Control:
 	fam_btn.tooltip_text = g.t("ui.familiar_ultimate_ready") if can_fam_ult else g.tf("ui.familiar_ult_charge_tooltip", fam_qi)
 	fam_btn.custom_minimum_size = Vector2(44.0, 44.0)
 	fam_btn.size = fam_btn.custom_minimum_size
-	fam_btn.position = Vector2(154.0, 56.0)
+	fam_btn.position = Vector2(156.0, 56.0)
 	fam_btn.z_index = 5
 	var fam_style := g._panel(Color("1e3a40") if can_fam_ult else Color("141e24"), 22, Color("5ffbe2") if can_fam_ult else Color("2a4450"))
 	fam_btn.add_theme_stylebox_override("normal", fam_style)
@@ -1635,7 +1660,7 @@ func _build_player_stage() -> Control:
 	var pouch_holder := VBoxContainer.new()
 	pouch_holder.name = "CombatPouchHolder"
 	pouch_holder.add_theme_constant_override("separation", 6)
-	pouch_holder.position = Vector2(4.0, 10.0)
+	pouch_holder.position = Vector2(0.0, 10.0)
 	pouch_holder.z_index = 5
 	stage.add_child(pouch_holder)
 
@@ -1737,9 +1762,7 @@ func _build_player_stage() -> Control:
 			q_box.alignment = BoxContainer.ALIGNMENT_CENTER
 			q_box.add_theme_constant_override("separation", 0)
 			q_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			var q_icon := g._named_icon("res://assets/icons/hud_stamina.png", 14)
-			q_icon.name = "QuickPouchIcon"
-			q_icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+			var q_icon := g._vector_icon("elixir", 16.0, Color("5eead4"), "QuickPouchIcon")
 			q_box.add_child(q_icon)
 			var q_lbl := g._label("x%d" % quick_cnt, 10, g.TEXT, HORIZONTAL_ALIGNMENT_CENTER)
 			q_lbl.name = "QuickPouchCountLabel"
@@ -1763,6 +1786,7 @@ func _build_player_stage() -> Control:
 		ult_aura.name = "PlayerAwakeningAura"
 		ult_aura.custom_minimum_size = Vector2(110.0, 110.0)
 		ult_aura.size = ult_aura.custom_minimum_size
+		ult_aura.pivot_offset = ult_aura.size * 0.5
 		ult_aura.position = Vector2(player_x - 55.0, 16.0)
 		ult_aura.z_index = 1
 		ult_aura.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1817,8 +1841,8 @@ func _build_player_stage() -> Control:
 		var tail := Sprite2D.new()
 		tail.name = "PlayerTail"
 		tail.texture = load("res://assets/characters/fox_rig/fox_tail.png")
-		# Target on-screen size (~132px) computed from the texture's own current width
-		var tail_scale_val: float = 132.0 / float(tail.texture.get_width())
+		# Target on-screen size (~102px) computed from the texture's own current width
+		var tail_scale_val: float = 102.0 / float(tail.texture.get_width())
 		var tail_scale := Vector2(tail_scale_val, tail_scale_val)
 		tail.scale = tail_scale
 		tail.position = Vector2(player_x, 44.0)
@@ -1847,8 +1871,8 @@ func _build_player_stage() -> Control:
 
 		# 3. Main Body Sprite (z=3)
 		sprite.texture = load(rig_body_path)
-		# Target on-screen size (~114px) from the texture's own current width
-		var scale_factor: float = 114.0 / float(sprite.texture.get_width())
+		# Target on-screen size (~102px) from the texture's own current width
+		var scale_factor: float = 102.0 / float(sprite.texture.get_width())
 		sprite.scale = Vector2(scale_factor, scale_factor)
 		sprite.set_meta("base_scale", scale_factor)
 		sprite.position = Vector2(player_x, 52.0)
@@ -1871,7 +1895,7 @@ func _build_player_stage() -> Control:
 		var orb_scale_val: float = 38.0 / float(orb.texture.get_width())
 		var orb_scale := Vector2(orb_scale_val, orb_scale_val)
 		orb.scale = orb_scale
-		var base_orb_pos := Vector2(player_x + 30.0, 18.0)
+		var base_orb_pos := Vector2(player_x + 28.0, 16.0)
 		orb.position = base_orb_pos
 		orb.z_index = 4
 		orb.set_meta("base_pos", base_orb_pos)
@@ -5183,7 +5207,7 @@ func _advance_to_reward() -> void:
 	if g.combat == null or g.combat.state == null or g.combat.state.phase != "won": return
 	var session: int = g.battle_session
 	g.advancing_to_reward = true
-	g.play_sfx("battle_victory")
+	g.play_sfx("battle_victory", 0.0, 0.0)
 	if not _is_zero_stakes_battle() and g.battle_result_recorded_session != session:
 		g.battle_result_recorded_session = session
 		g._record_battle_result(true)
@@ -5205,7 +5229,7 @@ func _advance_to_reward() -> void:
 			if realm_advanced:
 				g._toast(g.tf("ui.spiritual_root_point_earned_toast", 2), g.JADE)
 			if g._camp_screen and g._camp_screen.has_method("_show_realm_breakthrough_ceremony"):
-				g._camp_screen._show_realm_breakthrough_ceremony(int(g.profile.get("cultivation_realm", 0)), not realm_advanced)
+				g._camp_screen._show_realm_breakthrough_ceremony(int(g.profile.get("cultivation_realm", 0)), not realm_advanced, false)
 			return
 		elif bool(mod.get("is_pagoda", false)):
 			var cleared_floor: int = maxi(1, int(mod.get("pagoda_floor", int(g.profile.get("pagoda_highest_floor", 1)))))
@@ -6038,16 +6062,38 @@ func _combat_event(kind: String, payload: Dictionary) -> void:
 		if r_type == "combustion": g.play_sfx("resonance_combustion")
 		elif r_type == "sunder": g.play_sfx("resonance_sunder")
 		elif r_type == "fortify": g.play_sfx("resonance_fortify")
+	elif kind == "pill_used":
+		var p_recipe: Dictionary = payload.get("recipe", {})
+		var p_eff: Dictionary = p_recipe.get("effect", {})
+		if p_eff.has("heal"):
+			g.play_sfx("heal", 0.0, 0.0)
+		elif p_eff.has("shield"):
+			g.play_sfx("shield_gain", 0.0, 0.0)
+		else:
+			g.play_sfx("buff", 0.0, 0.0)
+		g._haptic("heavy")
+		var p_healed: int = int(payload.get("healed", 0))
+		var p_shield: int = int(payload.get("gained_shield", 0))
+		var p_energy: int = int(payload.get("gained_energy", 0))
+		if p_healed > 0:
+			_spawn_player_floating_text("+%d ♥" % p_healed, Color("9bffd3"))
+		if p_shield > 0:
+			_spawn_player_floating_text("+%d ⬢" % p_shield, Color("9fd8ff"))
+		if p_energy > 0:
+			_spawn_player_floating_text("+%d ⚡" % p_energy, Color("ffe08a"))
 	elif kind == "shatter":
 		var enemy_idx: int = int(payload.get("enemy", 0))
 		var s_amt: int = int(payload.get("amount", 8))
+		g.play_sfx("resonance_sunder", 0.0, 0.0)
 		g._toast(g.tf("ui.combat_shatter_toast", s_amt), Color("80d8ff"))
 		_spawn_enemy_floating_text(enemy_idx, "✦ −%d" % s_amt, Color("80d8ff"))
 	elif kind == "dodge":
 		var enemy_idx: int = int(payload.get("enemy", 0))
+		g.play_sfx("tab_switch", 0.04, -1.0)
 		g._toast(g.t("ui.combat_dodge_toast"), Color("ffe066"))
 		_spawn_enemy_floating_text(enemy_idx, g.t("ui.combat_float_dodge"), Color("ffe066"))
 	elif kind == "mirror_shield_blocked":
+		g.play_sfx("shield_gain", 0.0, 0.0)
 		g._toast(g.t("ui.combat_mirror_negated_toast"), Color("c084fc"))
 		_spawn_player_floating_text(g.t("ui.combat_float_negated"), Color("c084fc"))
 	elif kind == "boss_phase_change":
@@ -6061,6 +6107,7 @@ func _combat_event(kind: String, payload: Dictionary) -> void:
 		var m_kind: String = str(payload.get("kind", ""))
 		var e_idx: int = int(payload.get("enemy", 0))
 		if m_kind == "undying":
+			g.play_sfx("boss_phase2", 0.0, 0.0)
 			_shake_screen(10.0, 0.5)
 			g._toast(g.t("ui.combat_undying_toast"), Color("ff5959"))
 			_spawn_enemy_floating_text(e_idx, g.t("ui.combat_float_revived"), Color("ff5959"))
@@ -6812,14 +6859,32 @@ func _show_combat_pill_modal() -> void:
 		var info_col := VBoxContainer.new()
 		info_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info_col.add_child(g._label("%s (%s)" % [r_name, g.tf("ui.alchemy_stock_fmt", count)], 11, Color("ffd700") if count > 0 else g.MUTED))
-		var r_desc_lbl := g._label(r_desc, 10, Color("cbd5e1"), HORIZONTAL_ALIGNMENT_LEFT, true)
+		var r_desc_lbl := g._label(r_desc, 11, Color("cbd5e1"), HORIZONTAL_ALIGNMENT_LEFT, true)
 		r_desc_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info_col.add_child(r_desc_lbl)
 		row.add_child(info_col)
 
+		var target_id: String = str(recipe_id)
 		var use_btn := g._button(g.t("ui.pill_quick_use"), func():
-			if _pills_allowed_in_current_battle() and not g.resolving and g.combat != null and g.combat.state.phase == "player" and count > 0 and g.combat.use_alchemy_pill(recipe_id):
-				SpiritSave.consume_pill(g.profile, recipe_id)
+			var live_count: int = int(g.profile.get("alchemy_pills", {}).get(target_id, 0))
+			if live_count <= 0:
+				g.play_sfx("error", 0.04, -4.0)
+				g._toast(g.t("ui.pill_out_of_stock"), Color("ff7070"))
+				_clear_combat_pill_modal()
+				show_battle()
+				return
+			if not _pills_allowed_in_current_battle():
+				g.play_sfx("error", 0.04, -4.0)
+				g._toast(g.t("ui.pill_disabled_practice"), Color("ff7070"))
+				_clear_combat_pill_modal()
+				return
+			if g.combat != null and bool(g.combat.state.get("pill_used_this_combat", false)):
+				g.play_sfx("error", 0.04, -4.0)
+				g._toast(g.t("ui.pill_already_used"), Color("ff7070"))
+				_clear_combat_pill_modal()
+				return
+			if not g.resolving and g.combat != null and g.combat.state.phase == "player" and g.combat.use_alchemy_pill(target_id):
+				SpiritSave.consume_pill(g.profile, target_id)
 				g._toast(g.tf("ui.pill_used_fmt", r_name), g.GOLD)
 				_clear_combat_pill_modal()
 				show_battle()
@@ -6890,12 +6955,28 @@ func _show_combat_quick_pill_confirm_modal(pill_id: String) -> void:
 	cancel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_row.add_child(cancel_btn)
 
+	var target_id: String = pill_id
 	var confirm_btn := g._button(g.t("ui.pill_quick_confirm_btn"), func():
-		if _pills_allowed_in_current_battle() and not g.resolving and g.combat != null and g.combat.state.phase == "player" and g.combat.use_alchemy_pill(pill_id):
-			SpiritSave.consume_pill(g.profile, pill_id)
+		var live_count: int = int(g.profile.get("alchemy_pills", {}).get(target_id, 0))
+		if live_count <= 0:
+			g.play_sfx("error", 0.04, -4.0)
+			g._toast(g.t("ui.pill_out_of_stock"), Color("ff7070"))
+			_clear_combat_quick_pill_confirm_modal()
+			show_battle()
+			return
+		if not _pills_allowed_in_current_battle():
+			g.play_sfx("error", 0.04, -4.0)
+			g._toast(g.t("ui.pill_disabled_practice"), Color("ff7070"))
+			_clear_combat_quick_pill_confirm_modal()
+			return
+		if g.combat != null and bool(g.combat.state.get("pill_used_this_combat", false)):
+			g.play_sfx("error", 0.04, -4.0)
+			g._toast(g.t("ui.pill_already_used"), Color("ff7070"))
+			_clear_combat_quick_pill_confirm_modal()
+			return
+		if not g.resolving and g.combat != null and g.combat.state.phase == "player" and g.combat.use_alchemy_pill(target_id):
+			SpiritSave.consume_pill(g.profile, target_id)
 			g._toast(g.tf("ui.pill_used_fmt", r_name), g.GOLD)
-			g.play_sfx("card_play")
-			g._haptic("heavy")
 			_clear_combat_quick_pill_confirm_modal()
 			show_battle()
 		else:

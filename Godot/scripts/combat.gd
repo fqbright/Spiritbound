@@ -389,23 +389,40 @@ func use_alchemy_pill(pill_id: String) -> bool:
 	state.undo_state = {}
 	var eff: Dictionary = recipe.get("effect", {})
 	var mult: float = 1.5 if state.get("destiny_boons", []).has("alchemical_physique") else 1.0
+	var gained_energy: int = 0
+	var gained_shield: int = 0
+	var healed: int = 0
+	var cleansed: bool = false
 	if eff.has("energy"):
 		var gain_e: int = int(round(float(eff.energy) * mult))
+		var energy_before: int = int(state.energy)
 		state.energy = mini(10, state.energy + gain_e)
+		gained_energy = maxi(0, int(state.energy) - energy_before)
 	if eff.has("shield"):
 		var gain_s: int = int(round(float(eff.shield) * mult))
 		state.player.shield += gain_s
+		gained_shield = gain_s
 		if state.has("stats"):
 			state.stats.shield_gained = int(state.stats.get("shield_gained", 0)) + gain_s
 	if eff.has("heal"):
 		var gain_h: int = int(round(float(eff.heal) * mult))
+		var hp_before: int = int(state.player.health)
 		_heal_player(gain_h)
+		healed = maxi(0, int(state.player.health) - hp_before)
 	if bool(eff.get("cleanse", false)):
 		state.player.burn = 0
 		state.player.poison = 0
 		if state.player.has("vulnerable"): state.player.vulnerable = 0
 		if state.player.has("weak"): state.player.weak = 0
-	emit_signal("event", "pill_used", {"pill_id": pill_id, "recipe": recipe})
+		cleansed = true
+	emit_signal("event", "pill_used", {
+		"pill_id": pill_id,
+		"recipe": recipe,
+		"gained_energy": gained_energy,
+		"gained_shield": gained_shield,
+		"healed": healed,
+		"cleansed": cleansed,
+	})
 	return true
 
 
