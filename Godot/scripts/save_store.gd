@@ -5,6 +5,7 @@ const PATH := "user://spiritbound-save.json"
 # Bump when the save shape changes; the sync layer will use it to decide on migration.
 const SCHEMA_VERSION := 4
 const HERB_HARVEST_COOLDOWN_SECONDS := 3600
+const STAMINA_OVERCAP_MAX := 150
 const _CRITICAL_NUMERIC_FIELDS := [
 	"gold", "spirit_jade", "spirit_dust", "card_dust", "health", "unlocked",
 	"position", "updated_at", "difficulty", "cultivation_realm", "samsara_count",
@@ -318,8 +319,9 @@ static func load_profile(content: SpiritContent) -> Dictionary:
 	if not base.get("stamina") is Dictionary:
 		base.stamina = {"current":100,"max":100,"last_regen_time":0}
 	else:
-		base.stamina.max = maxi(10, int(base.stamina.get("max", 100)))
-		base.stamina.current = clampi(int(base.stamina.get("current", 100)), 0, int(base.stamina.max))
+		var max_stam: int = maxi(10, int(base.stamina.get("max", 100)))
+		base.stamina.max = max_stam
+		base.stamina.current = clampi(int(base.stamina.get("current", 100)), 0, maxi(max_stam, STAMINA_OVERCAP_MAX))
 		if not base.stamina.has("last_regen_time"): base.stamina.last_regen_time = 0
 	# Saves written before accounts existed get one on load rather than on next write.
 	if not base.get("account") is Dictionary or not base.account.has("id"): base.account = new_account()

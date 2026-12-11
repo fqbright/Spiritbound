@@ -187,7 +187,7 @@ func _add_map_right_rail(parent: Control) -> void:
 	var auto_push_btn := g._button("", func():
 		if not auto_unlocked:
 			g._toast(g.t("ui.auto_locked_ch3"), g.GOLD)
-			g.play_sfx("error")
+			g.play_sfx("error", 0.04, -4.0)
 			return
 		if not g.can_spend_stamina(5):
 			g._toast(g.t("ui.stamina_insufficient"))
@@ -195,7 +195,7 @@ func _add_map_right_rail(parent: Control) -> void:
 			return
 		g.toggle_auto_battle(true)
 		_next_stage()
-	, Color("142226") if not auto_unlocked else (Color("1d4d3a") if g.auto_battle_active else Color("142c33")), Vector2(50, 46))
+	, Color("142226") if not auto_unlocked else (Color("1d4d3a") if g.auto_battle_active else Color("142c33")), Vector2(50, 46), "" if not auto_unlocked else "button")
 	auto_push_btn.name = "MapAutoPushBtn"
 	auto_push_btn.custom_minimum_size = Vector2(50, 46)
 	auto_push_btn.size = auto_push_btn.custom_minimum_size
@@ -321,11 +321,11 @@ func show_map() -> void:
 	var quest_unlocked: bool = int(g.profile.unlocked) >= 6
 	var on_quests := func():
 		if not quest_unlocked:
-			g.play_sfx("error")
+			g.play_sfx("error", 0.04, -4.0)
 			g._toast(g.t("ui.lock_quest_req"), g.GOLD)
 			return
 		g.show_quests()
-	var btn_quests := g._button("", on_quests, Color("17363e"), btn_size)
+	var btn_quests := g._button("", on_quests, Color("17363e"), btn_size, "" if not quest_unlocked else "button")
 	btn_quests.name = "QuestButton"
 	btn_quests.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	var quest_icon := TextureRect.new()
@@ -356,11 +356,11 @@ func show_map() -> void:
 	var camp_unlocked: bool = int(g.profile.unlocked) >= 5
 	var on_camp := func():
 		if not camp_unlocked:
-			g.play_sfx("error")
+			g.play_sfx("error", 0.04, -4.0)
 			g._toast(g.t("ui.lock_camp_req"), g.GOLD)
 			return
 		g.show_camp()
-	var btn_camp := g._button("", on_camp, Color("17363e"), btn_size)
+	var btn_camp := g._button("", on_camp, Color("17363e"), btn_size, "" if not camp_unlocked else "button")
 	btn_camp.name = "CampButton"
 	btn_camp.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	var camp_icon := TextureRect.new()
@@ -895,8 +895,8 @@ func _add_map_chapter(chapter: int) -> void:
 	# Chapter name floats over the painted art. Tapping opens Chapter Quick-Jump modal.
 	var plaque := Control.new()
 	plaque.name = "ChapterPlaque"
-	plaque.position = Vector2(g.MAP_WIDTH / 2.0 - 130.0, 122.0)
-	plaque.size = Vector2(260, 52)
+	plaque.position = Vector2((g.MAP_WIDTH - 236.0) / 2.0, 120.0)
+	plaque.size = Vector2(236.0, 46.0)
 	plaque.mouse_filter = Control.MOUSE_FILTER_STOP if not locked else Control.MOUSE_FILTER_IGNORE
 	if not locked:
 		g._bind_scroll_safe_tap(plaque, func(): _show_chapter_jump_modal())
@@ -914,7 +914,7 @@ func _add_map_chapter(chapter: int) -> void:
 	var plaque_stack := VBoxContainer.new()
 	plaque_stack.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	plaque_stack.alignment = BoxContainer.ALIGNMENT_CENTER
-	plaque_stack.add_theme_constant_override("separation", 0)
+	plaque_stack.add_theme_constant_override("separation", -1)
 	plaque_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	plaque.add_child(plaque_stack)
 
@@ -926,7 +926,7 @@ func _add_map_chapter(chapter: int) -> void:
 	plaque_stack.add_child(plaque_eyebrow)
 
 	var plaque_title_text := g.content.chapter_name(chapter, g.lang) + (" ▾" if not locked else "")
-	var plaque_name := g._label(plaque_title_text, 15, Color("fff8eb") if not locked else g.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	var plaque_name := g._label(plaque_title_text, 14, Color("fff8eb") if not locked else g.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
 	plaque_name.add_theme_color_override("font_outline_color", Color(0.02, 0.04, 0.06, 1.0))
 	plaque_name.add_theme_constant_override("outline_size", 5)
 	plaque_name.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 1.0))
@@ -934,12 +934,16 @@ func _add_map_chapter(chapter: int) -> void:
 	plaque_stack.add_child(plaque_name)
 
 	if g.current_map_chapter != int(g.profile.position) / 5:
+		var ch_wps: Array = _chapter_waypoints(chapter)
+		var stage5_x: float = float((ch_wps[4] as Vector2).x) if ch_wps.size() >= 5 else (g.MAP_WIDTH * 0.5)
+		var back_x: float = 12.0 if stage5_x >= 195.0 else 202.0
 		var back_curr_btn := g._button(g.t("ui.map_back_to_current"), func():
 			g.current_map_chapter = int(g.profile.position) / 5
 			show_map()
-		, Color("1d4a40"), Vector2(120, 44))
+		, Color("1d4a40"), Vector2(116, 44))
 		back_curr_btn.name = "MapBackToCurrentBtn"
-		back_curr_btn.position = Vector2((g.MAP_WIDTH - 120.0) / 2.0, 184.0)
+		back_curr_btn.position = Vector2(back_x, 174.0)
+		back_curr_btn.size = Vector2(116.0, 44.0)
 		band.add_child(back_curr_btn)
 
 # Replaces the old ChapterPrevBtn/ChapterNextBtn pair: a left/right swipe anywhere on the map
@@ -2139,7 +2143,11 @@ func show_chapter_transition(cleared_ch: int, next_ch: int, on_complete := Calla
 	screen_btn.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	screen_btn.flat = true
 	screen_btn.focus_mode = Control.FOCUS_NONE
-	screen_btn.pressed.connect(finish_cb)
+	screen_btn.pressed.connect(func():
+		if not is_finished[0]:
+			g.play_sfx("button", 0.05, -7.0)
+		finish_cb.call()
+	)
 	transition_layer.add_child(screen_btn)
 	transition_layer.move_child(screen_btn, 0)
 

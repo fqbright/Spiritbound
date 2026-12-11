@@ -956,8 +956,8 @@ func _run() -> void:
 		var front: Control = game.enemy_boxes[1]
 		var left: Control = game.enemy_boxes[0]
 		var right: Control = game.enemy_boxes[2]
-		check(is_equal_approx(front.position.y, 0.0), "the middle enemy stays at the front (y=%f)" % front.position.y)
-		check(left.position.y < -0.01 and right.position.y < -0.01, "the flanking enemies are pushed back (y=%f, %f)" % [left.position.y, right.position.y])
+		check(is_equal_approx(front.position.y, 20.0), "the middle enemy stays at the front (y=%f)" % front.position.y)
+		check(left.position.y < front.position.y - 20.0 and right.position.y < front.position.y - 20.0, "the flanking enemies are pushed back (y=%f, %f)" % [left.position.y, right.position.y])
 		check(is_equal_approx(left.position.y, right.position.y), "the two flanks sit at the same depth (symmetric wedge)")
 		var front_sprite: Sprite2D = front.get_node_or_null("MonsterSprite") as Sprite2D
 		var left_sprite: Sprite2D = left.get_node_or_null("MonsterSprite") as Sprite2D
@@ -4640,6 +4640,7 @@ func _run() -> void:
 	await _milestone_025_checks(game)
 	await _milestone_026_checks(game)
 	await _milestone_028_checks(game)
+	await _milestone_033_checks(game)
 	await _ui_readability_checks(game)
 
 	_restore_save()
@@ -5301,7 +5302,11 @@ func _find_texture_rect_ending_with(node: Node, suffix: String) -> bool:
 func _get_texture_rect_ending_with(node: Node, suffix: String) -> TextureRect:
 	if node is TextureRect:
 		var tex: Texture2D = (node as TextureRect).texture
-		if tex != null and (str(tex.resource_path).ends_with(suffix) or (suffix.begins_with("card_frame") and str(tex.resource_path).contains("card_frame"))): return node
+		if tex != null:
+			var rpath: String = str(tex.resource_path)
+			if rpath.is_empty() and tex is AtlasTexture and (tex as AtlasTexture).atlas != null:
+				rpath = str((tex as AtlasTexture).atlas.resource_path)
+			if rpath.ends_with(suffix) or (suffix.begins_with("card_frame") and rpath.contains("card_frame")): return node
 	for child in node.get_children():
 		var found := _get_texture_rect_ending_with(child, suffix)
 		if found != null: return found
@@ -6680,6 +6685,56 @@ func _milestone_028_checks(game: Control) -> void:
 	check(s_quick_btn != null and s_quick_btn.disabled, "M28: CombatQuickPouchBtn disabled in Sandbox Practice")
 	game._leave_battle()
 	await process_frame
+
+	game.lang = saved_lang
+	game.profile = saved_prof
+	game._sync_custom_cards_from_profile()
+
+func _milestone_033_checks(game: Control) -> void:
+	section("== Milestone #033: Overcapped Stamina Reload & Shop Featured Cards Ordering ==")
+	var saved_lang: String = game.lang
+	var saved_prof: Dictionary = game.profile.duplicate(true)
+	var prev_save_text: String = ""
+	var had_save: bool = FileAccess.file_exists(SpiritSave.PATH)
+	if had_save:
+		var rf := FileAccess.open(SpiritSave.PATH, FileAccess.READ)
+		if rf != null:
+			prev_save_text = rf.get_as_text()
+
+	# 1. Overcapped paid stamina (150/100) persists across SpiritSave.write + SpiritSave.load_profile
+	var over_prof: Dictionary = SpiritSave.defaults(game.content)
+	over_prof.stamina = {"current": 150, "max": 100, "last_regen_time": int(Time.get_unix_time_from_system())}
+	SpiritSave.write(over_prof)
+	var reloaded: Dictionary = SpiritSave.load_profile(game.content)
+	check(int(reloaded.stamina.current) == 150 and int(reloaded.stamina.max) == 100,
+		"M33: paid overcapped stamina 150/100 persists cleanly across SpiritSave reload")
+
+	# Restore disk save immediately
+	if had_save:
+		var wf := FileAccess.open(SpiritSave.PATH, FileAccess.WRITE)
+		if wf != null:
+			wf.store_string(prev_save_text)
+	elif FileAccess.file_exists(SpiritSave.PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SpiritSave.PATH))
+
+	# 2. Curated Shop renders ShopRestockHeaderBar & ShopFeaturedCardsGrid ahead of ShopSpecialtiesShelf
+	game.profile = SpiritSave.defaults(game.content)
+	game.profile.tutorial_seen = true
+	game.profile.tutorials_seen = {"shop_overview": true, "deck_synergies": true, "card_exchange": true, "rune_resonance": true}
+	game.shop_tab = "curated"
+	for l_code in ["zh-Hans", "en"]:
+		game.lang = l_code
+		game.profile.language = l_code
+		game.show_shop()
+		await process_frame
+		var restock_bar: Node = game.root.find_child("ShopRestockHeaderBar", true, false)
+		var featured_grid: Node = game.root.find_child("ShopFeaturedCardsGrid", true, false)
+		var specialties: Node = game.root.find_child("ShopSpecialtiesShelf", true, false)
+		check(restock_bar != null, "M33 [%s]: ShopRestockHeaderBar exists" % l_code)
+		check(featured_grid != null and specialties != null, "M33 [%s]: ShopFeaturedCardsGrid and ShopSpecialtiesShelf exist" % l_code)
+		if featured_grid != null and specialties != null:
+			check(featured_grid.get_index() < specialties.get_index(),
+				"M33 [%s]: ShopFeaturedCardsGrid renders above ShopSpecialtiesShelf" % l_code)
 
 	game.lang = saved_lang
 	game.profile = saved_prof

@@ -193,7 +193,7 @@ func test_ab_crossfade_and_stranded_loop_guard():
 	assert_gt(g._music_fade_gen, gen_before_switch, "Biome crossfade increments _music_fade_gen")
 	assert_eq(g.map_music.stream, g.map_music_streams[1], "map_music immediately switches to biome 1")
 	assert_true(g.map_music.playing, "map_music plays new biome 1 stream immediately on crossfade")
-	assert_almost_eq(g.map_music.volume_db, -32.0, 0.5, "map_music biome 1 starts crossfade near -32.0 dB before ramping")
+	assert_almost_eq(g.map_music.volume_db, SpiritGame.MUSIC_SILENT_DB, 0.5, "map_music biome 1 starts equal-power crossfade at MUSIC_SILENT_DB before ramping")
 	assert_eq(g._music_fade_out_player.stream, g.map_music_streams[0], "_music_fade_out_player holds outgoing biome 0")
 	assert_true(g._music_fade_out_player.playing, "_music_fade_out_player plays during crossfade")
 
@@ -203,7 +203,7 @@ func test_ab_crossfade_and_stranded_loop_guard():
 	assert_gt(g._music_fade_gen, gen_before_battle, "Entering battle bumps _music_fade_gen again")
 	assert_eq(g.battle_music.stream, g.battle_music_streams[0], "battle_music switches to stage 0")
 	assert_true(g.battle_music.playing, "battle_music starts playing")
-	assert_almost_eq(g.battle_music.volume_db, -32.0, 0.5, "battle_music starts crossfade near -32.0 dB")
+	assert_almost_eq(g.battle_music.volume_db, SpiritGame.MUSIC_SILENT_DB, 0.5, "battle_music starts equal-power crossfade at MUSIC_SILENT_DB")
 	assert_not_null(g._music_fade_tween, "New crossfade tween is active")
 
 	# Wait for the 0.65s crossfade tween to finish and verify _music_fade_out_player is stopped & cleared (never stranded!)
@@ -224,7 +224,7 @@ func test_ab_crossfade_and_stranded_loop_guard():
 	assert_false(g._low_hp_tension_active, "Switching battle stage resets _low_hp_tension_active")
 	assert_eq(g.battle_music.stream, g.battle_music_streams[1], "battle_music switches to stage 1")
 	assert_true(g.battle_music.playing, "battle_music plays stage 1 immediately")
-	assert_almost_eq(g.battle_music.volume_db, -32.0, 0.5, "battle_music stage 1 starts crossfade near -32.0 dB")
+	assert_almost_eq(g.battle_music.volume_db, SpiritGame.MUSIC_SILENT_DB, 0.5, "battle_music stage 1 starts equal-power crossfade at MUSIC_SILENT_DB")
 	assert_eq(g._music_fade_out_player.stream, g.battle_music_streams[0], "_music_fade_out_player holds outgoing stage 0")
 	assert_true(g._music_fade_out_player.playing, "_music_fade_out_player plays outgoing stage 0 during battle switch")
 	await get_tree().create_timer(SpiritGame.MUSIC_CROSSFADE_SEC + 0.15).timeout

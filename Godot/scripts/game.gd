@@ -144,6 +144,7 @@ const TONAL_SFX: Array[String] = [
 	"battle_victory", "battle_defeat", "boss_phase2", "heal", "buff", "shield_gain",
 	"resonance_combustion", "resonance_sunder", "resonance_fortify",
 	"card_upgrade", "equip", "ultimate",
+	"turn_start", "coin", "chest_open",
 ]
 const STAMINA_OVERCAP_MAX := 150
 static func _load_game_font() -> Font:
@@ -241,67 +242,69 @@ const CHAPTER_TINTS = [
 # chapter/biome backgrounds (assets/chapters/chapter_0..5.png, each exactly MAP_WIDTHxBAND_HEIGHT)
 # at the five fixed stage heights below. One entry per biome, indexed by chapter % 6.
 const BIOME_PATH_WAYPOINTS = [
-	[Vector2(165, 715), Vector2(150, 580), Vector2(245, 470), Vector2(200, 350), Vector2(235, 230)],  # forest
-	[Vector2(195, 725), Vector2(235, 620), Vector2(175, 490), Vector2(205, 360), Vector2(240, 240)],  # ember canyon
+	[Vector2(165, 715), Vector2(150, 580), Vector2(245, 470), Vector2(200, 350), Vector2(235, 266)],  # forest
+	[Vector2(195, 725), Vector2(235, 620), Vector2(175, 490), Vector2(205, 360), Vector2(240, 266)],  # ember canyon
 	[Vector2(150, 775), Vector2(225, 710), Vector2(175, 560), Vector2(220, 445), Vector2(150, 305)],  # glacier
-	[Vector2(195, 715), Vector2(215, 580), Vector2(220, 460), Vector2(180, 340), Vector2(240, 220)],  # celestial
-	[Vector2(160, 810), Vector2(240, 710), Vector2(235, 570), Vector2(165, 440), Vector2(195, 260)],  # swamp
-	[Vector2(165, 715), Vector2(150, 580), Vector2(245, 470), Vector2(200, 350), Vector2(235, 230)],  # golden
+	[Vector2(195, 715), Vector2(215, 580), Vector2(220, 460), Vector2(180, 340), Vector2(240, 266)],  # celestial
+	[Vector2(160, 810), Vector2(240, 710), Vector2(235, 570), Vector2(165, 440), Vector2(195, 266)],  # swamp
+	[Vector2(165, 715), Vector2(150, 580), Vector2(245, 470), Vector2(200, 350), Vector2(235, 266)],  # golden
 ]
 
 # One entry per chapter (0-49), pixel-traced to the specific painted trail in each chapter's
 # full-screen (390x844) background illustration, ascending from bottom (stage 1) to top (stage 5 / boss).
+# Stage 5 (index 4) enforces y >= 266 (normal Boss) / y >= 274 (Great Boss chapters 9/19/29/39/49)
+# so every boss pin keeps >= 25px vertical clearance below ChapterPlaque (y=120..166).
 const CHAPTER_PATH_WAYPOINTS = [
-	[Vector2(165, 715), Vector2(150, 580), Vector2(245, 470), Vector2(200, 350), Vector2(235, 230)],  # chapter_0.png
-	[Vector2(195, 725), Vector2(235, 620), Vector2(175, 490), Vector2(205, 360), Vector2(240, 240)],  # chapter_1.png
+	[Vector2(165, 715), Vector2(150, 580), Vector2(245, 470), Vector2(200, 350), Vector2(235, 266)],  # chapter_0.png
+	[Vector2(195, 725), Vector2(235, 620), Vector2(175, 490), Vector2(205, 360), Vector2(240, 266)],  # chapter_1.png
 	[Vector2(150, 775), Vector2(225, 710), Vector2(175, 560), Vector2(220, 445), Vector2(150, 305)],  # chapter_2.png
-	[Vector2(195, 715), Vector2(215, 580), Vector2(220, 460), Vector2(180, 340), Vector2(240, 220)],  # chapter_3.png
-	[Vector2(160, 810), Vector2(240, 710), Vector2(235, 570), Vector2(165, 440), Vector2(195, 260)],  # chapter_4.png
-	[Vector2(165, 715), Vector2(150, 580), Vector2(245, 470), Vector2(200, 350), Vector2(235, 230)],  # chapter_5.png
-	[Vector2(225, 715), Vector2(240, 580), Vector2(145, 470), Vector2(190, 350), Vector2(155, 230)],  # chapter_6.png
-	[Vector2(195, 725), Vector2(155, 620), Vector2(215, 490), Vector2(185, 360), Vector2(150, 240)],  # chapter_7.png
+	[Vector2(195, 715), Vector2(215, 580), Vector2(220, 460), Vector2(180, 340), Vector2(240, 266)],  # chapter_3.png
+	[Vector2(160, 810), Vector2(240, 710), Vector2(235, 570), Vector2(165, 440), Vector2(195, 266)],  # chapter_4.png
+	[Vector2(165, 715), Vector2(150, 580), Vector2(245, 470), Vector2(200, 350), Vector2(235, 266)],  # chapter_5.png
+	[Vector2(225, 715), Vector2(240, 580), Vector2(145, 470), Vector2(190, 350), Vector2(155, 266)],  # chapter_6.png
+	[Vector2(195, 725), Vector2(155, 620), Vector2(215, 490), Vector2(185, 360), Vector2(150, 266)],  # chapter_7.png
 	[Vector2(240, 775), Vector2(165, 710), Vector2(215, 560), Vector2(170, 445), Vector2(240, 305)],  # chapter_8.png
-	[Vector2(195, 715), Vector2(175, 580), Vector2(170, 460), Vector2(210, 340), Vector2(150, 220)],  # chapter_9.png
-	[Vector2(230, 810), Vector2(150, 710), Vector2(155, 570), Vector2(225, 440), Vector2(195, 260)],  # chapter_10.png
-	[Vector2(225, 715), Vector2(240, 580), Vector2(145, 470), Vector2(190, 350), Vector2(155, 230)],  # chapter_11.png
-	[Vector2(165, 715), Vector2(150, 580), Vector2(245, 470), Vector2(200, 350), Vector2(235, 230)],  # chapter_12.png
-	[Vector2(195, 725), Vector2(235, 620), Vector2(175, 490), Vector2(205, 360), Vector2(240, 240)],  # chapter_13.png
+	[Vector2(195, 715), Vector2(175, 580), Vector2(170, 460), Vector2(210, 340), Vector2(150, 274)],  # chapter_9.png (Great Boss)
+	[Vector2(230, 810), Vector2(150, 710), Vector2(155, 570), Vector2(225, 440), Vector2(195, 266)],  # chapter_10.png
+	[Vector2(225, 715), Vector2(240, 580), Vector2(145, 470), Vector2(190, 350), Vector2(155, 266)],  # chapter_11.png
+	[Vector2(165, 715), Vector2(150, 580), Vector2(245, 470), Vector2(200, 350), Vector2(235, 266)],  # chapter_12.png
+	[Vector2(195, 725), Vector2(235, 620), Vector2(175, 490), Vector2(205, 360), Vector2(240, 266)],  # chapter_13.png
 	[Vector2(150, 775), Vector2(225, 710), Vector2(175, 560), Vector2(220, 445), Vector2(150, 305)],  # chapter_14.png
-	[Vector2(195, 715), Vector2(215, 580), Vector2(220, 460), Vector2(180, 340), Vector2(240, 220)],  # chapter_15.png
-	[Vector2(160, 810), Vector2(240, 710), Vector2(235, 570), Vector2(165, 440), Vector2(195, 260)],  # chapter_16.png
-	[Vector2(165, 715), Vector2(150, 580), Vector2(245, 470), Vector2(200, 350), Vector2(235, 230)],  # chapter_17.png
-	[Vector2(225, 715), Vector2(240, 580), Vector2(145, 470), Vector2(190, 350), Vector2(155, 230)],  # chapter_18.png
-	[Vector2(195, 725), Vector2(155, 620), Vector2(215, 490), Vector2(185, 360), Vector2(150, 240)],  # chapter_19.png
+	[Vector2(195, 715), Vector2(215, 580), Vector2(220, 460), Vector2(180, 340), Vector2(240, 266)],  # chapter_15.png
+	[Vector2(160, 810), Vector2(240, 710), Vector2(235, 570), Vector2(165, 440), Vector2(195, 266)],  # chapter_16.png
+	[Vector2(165, 715), Vector2(150, 580), Vector2(245, 470), Vector2(200, 350), Vector2(235, 266)],  # chapter_17.png
+	[Vector2(225, 715), Vector2(240, 580), Vector2(145, 470), Vector2(190, 350), Vector2(155, 266)],  # chapter_18.png
+	[Vector2(195, 725), Vector2(155, 620), Vector2(215, 490), Vector2(185, 360), Vector2(150, 274)],  # chapter_19.png (Great Boss)
 	[Vector2(240, 775), Vector2(165, 710), Vector2(215, 560), Vector2(170, 445), Vector2(240, 305)],  # chapter_20.png
-	[Vector2(195, 715), Vector2(175, 580), Vector2(170, 460), Vector2(210, 340), Vector2(150, 220)],  # chapter_21.png
-	[Vector2(230, 810), Vector2(150, 710), Vector2(155, 570), Vector2(225, 440), Vector2(195, 260)],  # chapter_22.png
-	[Vector2(225, 715), Vector2(240, 580), Vector2(145, 470), Vector2(190, 350), Vector2(155, 230)],  # chapter_23.png
-	[Vector2(165, 715), Vector2(150, 580), Vector2(245, 470), Vector2(200, 350), Vector2(235, 230)],  # chapter_24.png
-	[Vector2(195, 725), Vector2(235, 620), Vector2(175, 490), Vector2(205, 360), Vector2(240, 240)],  # chapter_25.png
+	[Vector2(195, 715), Vector2(175, 580), Vector2(170, 460), Vector2(210, 340), Vector2(150, 266)],  # chapter_21.png
+	[Vector2(230, 810), Vector2(150, 710), Vector2(155, 570), Vector2(225, 440), Vector2(195, 266)],  # chapter_22.png
+	[Vector2(225, 715), Vector2(240, 580), Vector2(145, 470), Vector2(190, 350), Vector2(155, 266)],  # chapter_23.png
+	[Vector2(165, 715), Vector2(150, 580), Vector2(245, 470), Vector2(200, 350), Vector2(235, 266)],  # chapter_24.png
+	[Vector2(195, 725), Vector2(235, 620), Vector2(175, 490), Vector2(205, 360), Vector2(240, 266)],  # chapter_25.png
 	[Vector2(150, 775), Vector2(225, 710), Vector2(175, 560), Vector2(220, 445), Vector2(150, 305)],  # chapter_26.png
-	[Vector2(195, 715), Vector2(215, 580), Vector2(220, 460), Vector2(180, 340), Vector2(240, 220)],  # chapter_27.png
-	[Vector2(160, 810), Vector2(240, 710), Vector2(235, 570), Vector2(165, 440), Vector2(195, 260)],  # chapter_28.png
-	[Vector2(165, 715), Vector2(150, 580), Vector2(245, 470), Vector2(200, 350), Vector2(235, 230)],  # chapter_29.png
-	[Vector2(225, 715), Vector2(240, 580), Vector2(145, 470), Vector2(190, 350), Vector2(155, 230)],  # chapter_30.png
-	[Vector2(195, 725), Vector2(155, 620), Vector2(215, 490), Vector2(185, 360), Vector2(150, 240)],  # chapter_31.png
+	[Vector2(195, 715), Vector2(215, 580), Vector2(220, 460), Vector2(180, 340), Vector2(240, 266)],  # chapter_27.png
+	[Vector2(160, 810), Vector2(240, 710), Vector2(235, 570), Vector2(165, 440), Vector2(195, 266)],  # chapter_28.png
+	[Vector2(165, 715), Vector2(150, 580), Vector2(245, 470), Vector2(200, 350), Vector2(235, 274)],  # chapter_29.png (Great Boss)
+	[Vector2(225, 715), Vector2(240, 580), Vector2(145, 470), Vector2(190, 350), Vector2(155, 266)],  # chapter_30.png
+	[Vector2(195, 725), Vector2(155, 620), Vector2(215, 490), Vector2(185, 360), Vector2(150, 266)],  # chapter_31.png
 	[Vector2(240, 775), Vector2(165, 710), Vector2(215, 560), Vector2(170, 445), Vector2(240, 305)],  # chapter_32.png
-	[Vector2(195, 715), Vector2(175, 580), Vector2(170, 460), Vector2(210, 340), Vector2(150, 220)],  # chapter_33.png
-	[Vector2(230, 810), Vector2(150, 710), Vector2(155, 570), Vector2(225, 440), Vector2(195, 260)],  # chapter_34.png
-	[Vector2(225, 715), Vector2(240, 580), Vector2(145, 470), Vector2(190, 350), Vector2(155, 230)],  # chapter_35.png
-	[Vector2(165, 715), Vector2(150, 580), Vector2(245, 470), Vector2(200, 350), Vector2(235, 230)],  # chapter_36.png
-	[Vector2(195, 725), Vector2(235, 620), Vector2(175, 490), Vector2(205, 360), Vector2(240, 240)],  # chapter_37.png
+	[Vector2(195, 715), Vector2(175, 580), Vector2(170, 460), Vector2(210, 340), Vector2(150, 266)],  # chapter_33.png
+	[Vector2(230, 810), Vector2(150, 710), Vector2(155, 570), Vector2(225, 440), Vector2(195, 266)],  # chapter_34.png
+	[Vector2(225, 715), Vector2(240, 580), Vector2(145, 470), Vector2(190, 350), Vector2(155, 266)],  # chapter_35.png
+	[Vector2(165, 715), Vector2(150, 580), Vector2(245, 470), Vector2(200, 350), Vector2(235, 266)],  # chapter_36.png
+	[Vector2(195, 725), Vector2(235, 620), Vector2(175, 490), Vector2(205, 360), Vector2(240, 266)],  # chapter_37.png
 	[Vector2(150, 775), Vector2(225, 710), Vector2(175, 560), Vector2(220, 445), Vector2(150, 305)],  # chapter_38.png
-	[Vector2(195, 715), Vector2(215, 580), Vector2(220, 460), Vector2(180, 340), Vector2(240, 220)],  # chapter_39.png
-	[Vector2(160, 810), Vector2(240, 710), Vector2(235, 570), Vector2(165, 440), Vector2(195, 260)],  # chapter_40.png
-	[Vector2(165, 715), Vector2(150, 580), Vector2(245, 470), Vector2(200, 350), Vector2(235, 230)],  # chapter_41.png
-	[Vector2(225, 715), Vector2(240, 580), Vector2(145, 470), Vector2(190, 350), Vector2(155, 230)],  # chapter_42.png
-	[Vector2(195, 725), Vector2(155, 620), Vector2(215, 490), Vector2(185, 360), Vector2(150, 240)],  # chapter_43.png
+	[Vector2(195, 715), Vector2(215, 580), Vector2(220, 460), Vector2(180, 340), Vector2(240, 274)],  # chapter_39.png (Great Boss)
+	[Vector2(160, 810), Vector2(240, 710), Vector2(235, 570), Vector2(165, 440), Vector2(195, 266)],  # chapter_40.png
+	[Vector2(165, 715), Vector2(150, 580), Vector2(245, 470), Vector2(200, 350), Vector2(235, 266)],  # chapter_41.png
+	[Vector2(225, 715), Vector2(240, 580), Vector2(145, 470), Vector2(190, 350), Vector2(155, 266)],  # chapter_42.png
+	[Vector2(195, 725), Vector2(155, 620), Vector2(215, 490), Vector2(185, 360), Vector2(150, 266)],  # chapter_43.png
 	[Vector2(240, 775), Vector2(165, 710), Vector2(215, 560), Vector2(170, 445), Vector2(240, 305)],  # chapter_44.png
-	[Vector2(195, 715), Vector2(175, 580), Vector2(170, 460), Vector2(210, 340), Vector2(150, 220)],  # chapter_45.png
-	[Vector2(230, 810), Vector2(150, 710), Vector2(155, 570), Vector2(225, 440), Vector2(195, 260)],  # chapter_46.png
-	[Vector2(225, 715), Vector2(240, 580), Vector2(145, 470), Vector2(190, 350), Vector2(155, 230)],  # chapter_47.png
-	[Vector2(165, 715), Vector2(150, 580), Vector2(245, 470), Vector2(200, 350), Vector2(235, 230)],  # chapter_48.png
-	[Vector2(195, 725), Vector2(235, 620), Vector2(175, 490), Vector2(205, 360), Vector2(240, 240)],  # chapter_49.png
+	[Vector2(195, 715), Vector2(175, 580), Vector2(170, 460), Vector2(210, 340), Vector2(150, 266)],  # chapter_45.png
+	[Vector2(230, 810), Vector2(150, 710), Vector2(155, 570), Vector2(225, 440), Vector2(195, 266)],  # chapter_46.png
+	[Vector2(225, 715), Vector2(240, 580), Vector2(145, 470), Vector2(190, 350), Vector2(155, 266)],  # chapter_47.png
+	[Vector2(165, 715), Vector2(150, 580), Vector2(245, 470), Vector2(200, 350), Vector2(235, 266)],  # chapter_48.png
+	[Vector2(195, 725), Vector2(235, 620), Vector2(175, 490), Vector2(205, 360), Vector2(240, 274)],  # chapter_49.png (Great Boss)
 ]
 
 const CHAR_KEYS = {
@@ -2148,6 +2151,33 @@ func play_sfx_delayed(sfx_name: String, delay_sec: float, pitch_range: float = 0
 		play_sfx(sfx_name, pitch_range, volume_db)
 	)
 
+static func equal_power_fade_in_db(t: float, target_db: float, floor_db: float = MUSIC_SILENT_DB) -> float:
+	var clamped_t: float = clampf(t, 0.0, 1.0)
+	if clamped_t <= 0.0:
+		return floor_db
+	var gain: float = sin(clamped_t * PI * 0.5)
+	if gain <= 0.0001:
+		return floor_db
+	return maxf(floor_db, target_db + linear_to_db(gain))
+
+static func equal_power_fade_out_db(t: float, start_db: float, floor_db: float = MUSIC_SILENT_DB) -> float:
+	var clamped_t: float = clampf(t, 0.0, 1.0)
+	if clamped_t >= 1.0:
+		return floor_db
+	var gain: float = cos(clamped_t * PI * 0.5)
+	if gain <= 0.0001:
+		return floor_db
+	return maxf(floor_db, start_db + linear_to_db(gain))
+
+static func _linear_gain_ramp_db(t: float, start_db: float, target_db: float, floor_db: float = MUSIC_SILENT_DB) -> float:
+	var clamped_t: float = clampf(t, 0.0, 1.0)
+	var start_lin: float = db_to_linear(start_db) if start_db > floor_db + 0.01 else 0.0
+	var dest_lin: float = db_to_linear(target_db) if target_db > floor_db + 0.01 else 0.0
+	var cur_lin: float = lerpf(start_lin, dest_lin, sin(clamped_t * PI * 0.5))
+	if cur_lin <= 0.0001:
+		return floor_db
+	return maxf(floor_db, linear_to_db(cur_lin))
+
 func _play_music(battle := false, stage_or_chapter: int = -1) -> void:
 	if _shutting_down: return
 	if battle and not battle_music_streams.is_empty():
@@ -2212,26 +2242,46 @@ func _play_music(battle := false, stage_or_chapter: int = -1) -> void:
 			var tw := create_tween().set_parallel(true)
 			_music_fade_tween = tw
 			if has_map_fade:
-				tw.tween_property(map_music, "volume_db", MUSIC_SILENT_DB, MUSIC_CROSSFADE_SEC)
+				var map_start_db: float = map_music.volume_db
+				tw.tween_method(func(t: float):
+					if map_music != null and is_instance_valid(map_music):
+						map_music.volume_db = equal_power_fade_out_db(t, map_start_db)
+				, 0.0, 1.0, MUSIC_CROSSFADE_SEC)
 			elif map_music != null and is_instance_valid(map_music):
 				map_music.volume_db = MUSIC_SILENT_DB
 			if has_tension_fade:
-				tw.tween_property(battle_tension_music, "volume_db", MUSIC_SILENT_DB, MUSIC_CROSSFADE_SEC)
+				var tension_start_db: float = battle_tension_music.volume_db
+				tw.tween_method(func(t: float):
+					if battle_tension_music != null and is_instance_valid(battle_tension_music):
+						battle_tension_music.volume_db = equal_power_fade_out_db(t, tension_start_db)
+				, 0.0, 1.0, MUSIC_CROSSFADE_SEC)
 			elif switching_battle_stream and battle_tension_music != null and is_instance_valid(battle_tension_music):
 				battle_tension_music.volume_db = MUSIC_SILENT_DB
 			if has_fade_out:
-				tw.tween_property(_music_fade_out_player, "volume_db", MUSIC_SILENT_DB, MUSIC_CROSSFADE_SEC)
+				var fo_start_db: float = _music_fade_out_player.volume_db
+				tw.tween_method(func(t: float):
+					if _music_fade_out_player != null and is_instance_valid(_music_fade_out_player):
+						_music_fade_out_player.volume_db = equal_power_fade_out_db(t, fo_start_db)
+				, 0.0, 1.0, MUSIC_CROSSFADE_SEC)
 			if has_battle:
 				battle_music.pitch_scale = battle_pitch
-				if target_stream != null and (battle_music.stream != target_stream or not battle_music.playing):
+				var incoming_needs_start: bool = (target_stream != null and battle_music.stream != target_stream) or not battle_music.playing
+				if incoming_needs_start:
 					battle_music.stop()
-					battle_music.stream = target_stream
-					battle_music.volume_db = -32.0
+					if target_stream != null:
+						battle_music.stream = target_stream
+					battle_music.volume_db = MUSIC_SILENT_DB
 					battle_music.play()
-				elif not battle_music.playing:
-					battle_music.volume_db = -32.0
-					battle_music.play()
-				tw.tween_property(battle_music, "volume_db", battle_target_db, MUSIC_CROSSFADE_SEC)
+					tw.tween_method(func(t: float):
+						if battle_music != null and is_instance_valid(battle_music):
+							battle_music.volume_db = equal_power_fade_in_db(t, battle_target_db)
+					, 0.0, 1.0, MUSIC_CROSSFADE_SEC)
+				else:
+					var start_in_db: float = battle_music.volume_db
+					tw.tween_method(func(t: float):
+						if battle_music != null and is_instance_valid(battle_music):
+							battle_music.volume_db = _linear_gain_ramp_db(t, start_in_db, battle_target_db)
+					, 0.0, 1.0, MUSIC_CROSSFADE_SEC)
 			tw.finished.connect(func():
 				if fade_gen != _music_fade_gen or _shutting_down:
 					return
@@ -2286,28 +2336,47 @@ func _play_music(battle := false, stage_or_chapter: int = -1) -> void:
 			if battle_music != null and is_instance_valid(battle_music):
 				battle_music.pitch_scale = 1.0
 				if has_battle_fade:
-					tw.tween_property(battle_music, "volume_db", MUSIC_SILENT_DB, MUSIC_CROSSFADE_SEC)
+					var bm_start_db: float = battle_music.volume_db
+					tw.tween_method(func(t: float):
+						if battle_music != null and is_instance_valid(battle_music):
+							battle_music.volume_db = equal_power_fade_out_db(t, bm_start_db)
+					, 0.0, 1.0, MUSIC_CROSSFADE_SEC)
 				else:
 					battle_music.volume_db = MUSIC_SILENT_DB
 			if battle_tension_music != null and is_instance_valid(battle_tension_music):
 				if has_tension_fade:
-					tw.tween_property(battle_tension_music, "volume_db", MUSIC_SILENT_DB, MUSIC_CROSSFADE_SEC)
+					var tm_start_db: float = battle_tension_music.volume_db
+					tw.tween_method(func(t: float):
+						if battle_tension_music != null and is_instance_valid(battle_tension_music):
+							battle_tension_music.volume_db = equal_power_fade_out_db(t, tm_start_db)
+					, 0.0, 1.0, MUSIC_CROSSFADE_SEC)
 				else:
 					battle_tension_music.volume_db = MUSIC_SILENT_DB
 			if has_fade_out:
-				tw.tween_property(_music_fade_out_player, "volume_db", MUSIC_SILENT_DB, MUSIC_CROSSFADE_SEC)
+				var fo_start_db: float = _music_fade_out_player.volume_db
+				tw.tween_method(func(t: float):
+					if _music_fade_out_player != null and is_instance_valid(_music_fade_out_player):
+						_music_fade_out_player.volume_db = equal_power_fade_out_db(t, fo_start_db)
+				, 0.0, 1.0, MUSIC_CROSSFADE_SEC)
 			if has_map:
-				if target_stream != null and (map_music.stream != target_stream or not map_music.playing):
+				var incoming_needs_start: bool = (target_stream != null and map_music.stream != target_stream) or not map_music.playing
+				if incoming_needs_start:
 					map_music.stop()
-					map_music.stream = target_stream
+					if target_stream != null:
+						map_music.stream = target_stream
 					_current_map_biome_idx = biome_idx
-					map_music.volume_db = -32.0
+					map_music.volume_db = MUSIC_SILENT_DB
 					map_music.play()
-				elif not map_music.playing:
-					_current_map_biome_idx = biome_idx
-					map_music.volume_db = -32.0
-					map_music.play()
-				tw.tween_property(map_music, "volume_db", target_db, MUSIC_CROSSFADE_SEC)
+					tw.tween_method(func(t: float):
+						if map_music != null and is_instance_valid(map_music):
+							map_music.volume_db = equal_power_fade_in_db(t, target_db)
+					, 0.0, 1.0, MUSIC_CROSSFADE_SEC)
+				else:
+					var start_in_db: float = map_music.volume_db
+					tw.tween_method(func(t: float):
+						if map_music != null and is_instance_valid(map_music):
+							map_music.volume_db = _linear_gain_ramp_db(t, start_in_db, target_db)
+					, 0.0, 1.0, MUSIC_CROSSFADE_SEC)
 			tw.finished.connect(func():
 				if fade_gen != _music_fade_gen or _shutting_down:
 					return
@@ -2353,18 +2422,35 @@ func _refresh_battle_music_dynamics() -> void:
 	var has_tm: bool = battle_tension_music != null and is_instance_valid(battle_tension_music)
 	if not has_bm and not has_tm:
 		return
+	var tension_started_fresh: bool = false
 	if drums_on and has_tm and not battle_tension_music.playing:
-		if battle_tension_music.volume_db < -36.0:
-			battle_tension_music.volume_db = -36.0
+		battle_tension_music.volume_db = -52.0
 		battle_tension_music.play()
+		tension_started_fresh = true
 	var tw := create_tween().set_parallel(true)
 	_tension_tween = tw
 	if has_bm:
 		tw.tween_property(battle_music, "pitch_scale", target_pitch, 0.45)
 		tw.tween_property(battle_music, "volume_db", target_battle_db, 0.45)
 	if has_tm:
-		tw.tween_property(battle_tension_music, "volume_db", target_tension_db, 0.45)
-		if not drums_on:
+		if drums_on:
+			if tension_started_fresh:
+				tw.tween_method(func(t: float):
+					if battle_tension_music != null and is_instance_valid(battle_tension_music):
+						battle_tension_music.volume_db = equal_power_fade_in_db(t, target_tension_db, -52.0)
+				, 0.0, 1.0, 0.45)
+			else:
+				var tm_start_db: float = battle_tension_music.volume_db
+				tw.tween_method(func(t: float):
+					if battle_tension_music != null and is_instance_valid(battle_tension_music):
+						battle_tension_music.volume_db = _linear_gain_ramp_db(t, tm_start_db, target_tension_db, -52.0)
+				, 0.0, 1.0, 0.45)
+		else:
+			var tm_out_db: float = battle_tension_music.volume_db
+			tw.tween_method(func(t: float):
+				if battle_tension_music != null and is_instance_valid(battle_tension_music):
+					battle_tension_music.volume_db = equal_power_fade_out_db(t, tm_out_db, MUSIC_SILENT_DB)
+			, 0.0, 1.0, 0.45)
 			tw.finished.connect(func():
 				if battle_tension_music != null and is_instance_valid(battle_tension_music) and not (_low_hp_tension_active or _boss_phase_music_active):
 					battle_tension_music.stop()
@@ -3725,7 +3811,7 @@ func show_treasury_inspector() -> void:
 			if modal.get_parent(): modal.get_parent().remove_child(modal)
 			modal.queue_free()
 		show_treasury_inspector()
-	, Color("1f3b39") if can_dust else Color("222a2e"), Vector2(0, 44))
+	, Color("1f3b39") if can_dust else Color("222a2e"), Vector2(0, 44), "")
 	btn_gold_dust.name = "TreasuryConvertDustBtn"
 	btn_gold_dust.disabled = not can_dust
 	conv_box.add_child(btn_gold_dust)
@@ -3746,7 +3832,7 @@ func show_treasury_inspector() -> void:
 			if modal.get_parent(): modal.get_parent().remove_child(modal)
 			modal.queue_free()
 		show_treasury_inspector()
-	, Color("352d1c") if can_gold else Color("222a2e"), Vector2(0, 44))
+	, Color("352d1c") if can_gold else Color("222a2e"), Vector2(0, 44), "")
 	btn_jade_gold.name = "TreasuryConvertGoldBtn"
 	btn_jade_gold.disabled = not can_gold
 	conv_box.add_child(btn_jade_gold)
@@ -3770,7 +3856,7 @@ func show_treasury_inspector() -> void:
 				_toast(tf("ui.stamina_recharge_overcap_blocked", [STAMINA_OVERCAP_MAX - 50, STAMINA_OVERCAP_MAX]), Color("ff7070"))
 			else:
 				_toast(t("ui.stamina_recharge_no_jade"), Color("ff7070"))
-	, Color("1a3d4d") if can_rech_stam else Color("222a2e"), Vector2(0, 44))
+	, Color("1a3d4d") if can_rech_stam else Color("222a2e"), Vector2(0, 44), "")
 	btn_rech_stam.name = "TreasuryRechargeStaminaBtn"
 	btn_rech_stam.disabled = not can_rech_stam
 	if not can_rech_stam:
@@ -5390,7 +5476,7 @@ func show_stamina_modal() -> void:
 				_toast(tf("ui.stamina_recharge_overcap_blocked", [STAMINA_OVERCAP_MAX - 50, STAMINA_OVERCAP_MAX]), Color("ff7070"))
 			else:
 				_toast(t("ui.stamina_recharge_no_jade"), Color("ff7070"))
-	, Color("1a3d4d") if can_recharge else Color("222a2e"), Vector2(0, 44))
+	, Color("1a3d4d") if can_recharge else Color("222a2e"), Vector2(0, 44), "")
 	rech_btn.name = "StaminaRechargeBtn"
 	rech_btn.disabled = not can_recharge
 	if not can_recharge:

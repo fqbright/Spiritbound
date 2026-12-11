@@ -501,7 +501,8 @@ func test_pillar2_semantic_sfx_coverage():
 
 	before = g._sfx_pool_index
 	g._shop_deck_screen._buy_booster_pack(10, 0)
-	assert_gte(_sfx_delta(before, g._sfx_pool_index, g._sfx_pool.size()), 2, "_buy_booster_pack triggers chest_open + card_draw SFX")
+	await get_tree().create_timer(0.22).timeout
+	assert_gte(_sfx_delta(before, g._sfx_pool_index, g._sfx_pool.size()), 2, "_buy_booster_pack triggers chest_open + staggered card_draw SFX")
 
 	var card: Dictionary = content.card("foxfire")
 	before = g._sfx_pool_index
