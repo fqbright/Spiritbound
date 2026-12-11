@@ -927,12 +927,21 @@ func mutator(id: String) -> Dictionary:
 		if m.id == id: return m
 	return {}
 
+var _monster_roster_ids: Dictionary = {}
+
 func _init() -> void:
+	for m in MONSTER_ROSTER:
+		var mid: String = str(m.get("id", ""))
+		if not mid.is_empty():
+			_monster_roster_ids[mid] = true
 	var file := FileAccess.open("res://data/core.json", FileAccess.READ)
 	raw = JSON.parse_string(file.get_as_text())
 	cards = raw.cards
 	_register_dual_element_cards()
 	_build_encounters()
+
+func is_valid_monster_id(monster_id: String) -> bool:
+	return _monster_roster_ids.has(monster_id)
 
 func _register_dual_element_cards() -> void:
 	var dual_cards := [
@@ -1111,6 +1120,10 @@ var custom_cards: Dictionary = {}
 
 func register_custom_card(card_data: Dictionary) -> void:
 	if card_data.has("id"):
+		if not card_data.has("exhaust"):
+			card_data["exhaust"] = false
+		if not card_data.has("effects"):
+			card_data["effects"] = []
 		var cid := str(card_data.id)
 		custom_cards[cid] = card_data
 		if card_data.has("nameKey") and not str(card_data.nameKey).is_empty() and raw.has("translations"):
@@ -4631,7 +4644,20 @@ const UI_TEXT = {
 	"ui.spiritual_roots_info_title": {"zh-Hans":"五行灵根详解", "en":"Five Elements Root Perks"},
 	"ui.spiritual_roots_info_earn": {"zh-Hans":"获取途径：境界突破 +2 造化点 · 轮回重修 +3 造化点", "en":"Earn Root Points: Realm Breakthrough +2 · Samsara +3"},
 	"ui.spiritual_roots_info_row_fmt": {"zh-Hans":"%s (Lv.%d)：%s", "en":"%s (Lv.%d): %s"},
-	"ui.alchemy_cost_fmt": {"zh-Hans":"耗材: %s", "en":"Cost: %s"}
+	"ui.alchemy_cost_fmt": {"zh-Hans":"耗材: %s", "en":"Cost: %s"},
+	"ui.career_hof_mode_entry_fmt": {"zh-Hans":"%s · %s · 第%d回合 · %d件遗物", "en":"%s · %s · Turn %d · %d relics"},
+	"ui.stage_num_fmt": {"zh-Hans":"第 %d 关", "en":"Stage %d"},
+	"ui.temper_affix_btn": {"zh-Hans":"✦ 词缀淬炼 (30灵尘)", "en":"✦ Temper Affix (30 Dust)"},
+	"ui.temper_affix_reroll_btn": {"zh-Hans":"✦ 重洗词缀 (30灵尘)", "en":"✦ Reroll Affix (30 Dust)"},
+	"ui.temper_affix_confirm_title": {"zh-Hans":"词缀淬炼确认", "en":"Confirm Affix Tempering"},
+	"ui.temper_affix_confirm_desc_fmt": {"zh-Hans":"消耗 %d 灵尘为【%s】随机赋予一条全新天赋词缀？", "en":"Spend %d Spirit Dust to imbue [%s] with a new Card Affix?"},
+	"ui.temper_affix_confirm_btn": {"zh-Hans":"确认淬炼", "en":"Temper Affix"},
+	"ui.temper_affix_need_dust_fmt": {"zh-Hans":"灵尘不足（需要 %d 灵尘）", "en":"Not enough Spirit Dust (need %d)"},
+	"ui.temper_affix_success_toast": {"zh-Hans":"词缀淬炼成功：%s · %s", "en":"Affix Tempered: %s · %s"},
+	"ui.auth_provider_email": {"zh-Hans":"邮箱", "en":"Email"},
+	"ui.crit_dmg_fmt": {"zh-Hans":"暴击 −%d", "en":"CRIT −%d"},
+	"ui.countdown_days_fmt": {"zh-Hans":"%d天", "en":"%dd"},
+	"ui.countdown_hours_mins_fmt": {"zh-Hans":"%d时%02d分", "en":"%dh%02dm"}
 }
 
 static func load_game_font() -> Font:

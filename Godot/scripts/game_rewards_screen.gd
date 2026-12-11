@@ -15,14 +15,8 @@ func _init(game: SpiritGame) -> void:
 
 func show_reward() -> void:
 	g._clear(); g._play_music(false)
-	# Settle card mastery for cards played in this combat
-	if g.combat and g.combat.state.has("played_cards_tally"):
-		var tally: Dictionary = g.combat.state.played_cards_tally
-		for cid in tally:
-			var res: Dictionary = SpiritSave.add_card_mastery(g.profile, cid, int(tally[cid]))
-			if bool(res.get("leveled_up", false)):
-				var tier_name := g.t("ui.mastery_tier_%d" % int(res.tier))
-				g._toast(g.tf("ui.mastery_leveled_up", tier_name), g.GOLD)
+	# Idempotent fallback settlement (primary settlement runs in _record_battle_result on win)
+	g._settle_battle_card_mastery(true)
 	var page := g._create_page(10)
 	page.alignment = BoxContainer.ALIGNMENT_CENTER
 	page.add_child(g._label(g.t("ui.battle_won"), 26, g.TEXT, HORIZONTAL_ALIGNMENT_CENTER))
@@ -319,6 +313,8 @@ func _current_hero_mastery_bonuses(consume_elixirs: bool = true) -> Dictionary:
 	bonuses["active_hexagram"] = str(g.profile.get("active_hexagram", ""))
 	var raw_awakened: Variant = g.profile.get("awakened_cards", [])
 	bonuses["awakened_cards"] = (raw_awakened as Array).duplicate() if raw_awakened is Array else []
+	var raw_bk: Variant = g.profile.get("bestiary_kills", {})
+	bonuses["bestiary_kills"] = (raw_bk as Dictionary).duplicate() if raw_bk is Dictionary else {}
 	return bonuses
 
 # Battle screen header/background source of truth: campaign battles index straight into
@@ -612,6 +608,7 @@ func _grant_stage_rewards() -> void:
 	if float(m_bonuses.get("gold_mult", 1.0)) > 1.0: multiplier *= float(m_bonuses.gold_mult)
 	if g.profile.get("relics", []).has("gamblerCoin"): multiplier *= 1.3
 	if str(g.profile.get("active_hexagram", "")) == "hex_dui": multiplier *= 1.2
+	if int(g.profile.get("familiar_stage", 0)) >= 1: multiplier *= 1.10
 	var streak: int = int(g.profile.get("win_streak", 0))
 	var streak_mult: float = 1.0 + minf(float(streak) * 0.05, 0.25) if streak >= 2 else 1.0
 	multiplier *= streak_mult
@@ -633,19 +630,6 @@ func _grant_stage_rewards() -> void:
 	g._advance_quest("earn_gold", int(g.pending_rewards.gold))
 	if g.content.is_boss_kind(kind) or kind == "elite": g._advance_quest("clear_elite_or_boss", 1)
 	if kind == "greatboss": g._advance_quest("defeat_great_boss", 1)
-	# Hall of Fame: a snapshot of the deck that just felled a Great Boss, the game's own
-	# highest-signal "this was a real run" milestone. Keeps only the most recent 3 rather than
-	# ranking by some invented quality score — simplest thing that's still worth showing off.
-	if kind == "greatboss":
-		var hof: Array = g.profile.career_stats.get("hall_of_fame", [])
-		hof.append({
-			"stage": g.current_stage, "chapter": g.content.encounters[g.current_stage].chapter,
-			"hero_class": g.profile.hero_class, "deck": g.profile.deck.duplicate(),
-			"relics": g.profile.relics.duplicate(), "turns": int(g.combat.state.get("turn", 0)),
-			"timestamp": int(Time.get_unix_time_from_system()),
-		})
-		if hof.size() > 3: hof = hof.slice(hof.size() - 3, hof.size())
-		g.profile.career_stats.hall_of_fame = hof
 	var mastery_xp: int = 24 if g.content.is_boss_kind(kind) else 12
 	_grant_mastery_xp(mastery_xp)
 	g._add_season_xp(35)
@@ -1576,7 +1560,7 @@ func _auto_handle_stage_event(index: int, kind: String) -> void:
 	if not g.is_inside_tree() or g.get_tree() == null: return
 	await g.get_tree().create_timer(g._battle_delay(0.30)).timeout
 	if g.screen_generation != gen or not g.auto_battle_active: return
-	_finish_reward()
+	g.begin_battle(index)
 
 # A turn-by-turn readout of everything combat.gd's `event` signal fired during the just-
 # finished fight (BattleLog just records kind/payload/turn as they happen — see battle_log.gd —

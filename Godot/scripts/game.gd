@@ -37,6 +37,7 @@ var resolving := false
 # battle's UI. See _resolve_play()'s own guard for where this is checked.
 var battle_session := 0
 var battle_result_recorded_session: int = -1
+var card_mastery_settled_session: int = -1
 # Bumped by _clear() itself — the one shared choke point every screen transition goes through
 # (show_map/show_camp/show_battle/show_shop/... all call it). A general-purpose cancellation
 # token for any fire-and-forget coroutine that survives past a point where the player could
@@ -5049,15 +5050,31 @@ func _record_battle_result(won: bool) -> void:
 		fav_cards[cid] = int(fav_cards.get(cid, 0)) + int(c_tally[cid])
 	cs.favorite_cards = fav_cards
 
+	if won and combat != null and combat.state != null and not _battle_screen._is_zero_stakes_battle() and not in_phantom_arena and not in_ghost_arena:
+		if not (profile.get("bestiary_kills") is Dictionary):
+			profile["bestiary_kills"] = {}
+		var bk_dict: Dictionary = profile.bestiary_kills
+		for en in combat.state.get("enemies", []):
+			if en is Dictionary and int(en.get("health", 0)) <= 0 and not bool(en.get("is_ghost", false)):
+				var mid: String = str(en.get("art_key", en.get("art", "")))
+				if content.is_valid_monster_id(mid):
+					bk_dict[mid] = int(bk_dict.get(mid, 0)) + 1
+
 	if won and (content.is_boss_kind(node_k) or in_boss_rush or in_abyss or (is_campaign and current_stage % 5 == 4)):
+		var hof_mode: String = "abyss" if in_abyss else ("boss_rush" if in_boss_rush else ("trial" if in_daily_trial else ("challenge" if in_weekly_challenge else "campaign")))
+		var hof_stage: int = int(profile.get("abyss_floor", 1)) if in_abyss else (int(profile.get("boss_rush_floor", 1)) if in_boss_rush else current_stage)
+		var hof_chapter: int = int(content.encounters[current_stage].chapter) if (hof_mode == "campaign" and current_stage >= 0 and current_stage < content.encounters.size()) else 0
 		var hof_entry: Dictionary = {
-			"stage": current_stage if not in_abyss else int(profile.get("abyss_floor", 1)),
-			"mode": "abyss" if in_abyss else ("trial" if in_daily_trial else ("challenge" if in_weekly_challenge else "campaign")),
+			"stage": hof_stage,
+			"chapter": hof_chapter,
+			"mode": hof_mode,
 			"hero": hero_key,
+			"hero_class": hero_key,
 			"turns": int(combat.state.get("turn", 1)) if combat != null else 1,
 			"hp_left": int(combat.state.player.health) if (combat != null and combat.state.has("player")) else int(profile.health),
+			"relics": profile.get("relics", []).duplicate(),
+			"deck": profile.get("deck", []).duplicate(),
 			"timestamp": int(Time.get_unix_time_from_system()),
-			"deck": profile.get("deck", []).duplicate()
 		}
 		var hof: Array = cs.get("hall_of_fame", []).duplicate()
 		hof.push_front(hof_entry)
@@ -5065,8 +5082,38 @@ func _record_battle_result(won: bool) -> void:
 			hof.resize(5)
 		cs.hall_of_fame = hof
 
+	if won:
+		_settle_battle_card_mastery()
+
 	profile.career_stats = cs
 	SpiritSave.write(profile)
+
+
+func _settle_battle_card_mastery(persist: bool = false) -> void:
+	if _battle_screen._is_zero_stakes_battle():
+		return
+	if battle_session > 0 and card_mastery_settled_session == battle_session:
+		return
+	if combat == null or combat.state == null or not combat.state.has("played_cards_tally"):
+		return
+	if bool(combat.state.get("card_mastery_settled", false)):
+		return
+	combat.state["card_mastery_settled"] = true
+	if battle_session > 0:
+		card_mastery_settled_session = battle_session
+	var tally: Dictionary = combat.state.played_cards_tally
+	var settled_any: bool = false
+	for cid in tally:
+		var count: int = int(tally[cid])
+		if count <= 0:
+			continue
+		settled_any = true
+		var res: Dictionary = SpiritSave.add_card_mastery(profile, str(cid), count)
+		if bool(res.get("leveled_up", false)):
+			var tier_name := t("ui.mastery_tier_%d" % int(res.tier))
+			_toast(tf("ui.mastery_leveled_up", tier_name), GOLD)
+	if persist and settled_any:
+		SpiritSave.write(profile)
 
 
 func _on_pin_pressed(index: int) -> void:

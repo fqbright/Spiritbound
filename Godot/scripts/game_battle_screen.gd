@@ -3407,52 +3407,12 @@ func _animate_card_to_discard(hand_index: int) -> void:
 	tw.parallel().tween_property(tile, "scale", Vector2(0.3, 0.3), g._battle_delay(0.34))
 	tw.parallel().tween_property(tile, "modulate:a", 0.0, g._battle_delay(0.26))
 
-# Mirrors the bonuses g.combat.play() applies, so the number on screen matches what lands.
+# Delegates to the canonical SpiritCombat breakdown so HUD preview and lethal markers
+# always match exact combat resolution.
 func _predict_damage(card: Dictionary, enemy_index: int) -> Dictionary:
-	var result := {"damage": 0, "blocked": 0, "lethal": false, "is_attack": false}
-	if g.combat == null or enemy_index < 0 or enemy_index >= g.combat.state.enemies.size(): return result
-	var base := 0
-	for effect in card.effects:
-		if effect.operation == "damage" and effect.target == "opponent": base += int(effect.amount)
-	if base <= 0: return result
-	result.is_attack = true
-
-	var bonus := int(g.combat.state.get("upgrades", {}).get(card.id, 0))
-	bonus += int(g.combat.state.player.get("strength", 0))
-	if int(g.combat.state.player.get("focus", 0)) > 0: bonus += 3 * int(g.combat.state.player.focus)
-	if not bool(g.combat.state.get("first_attack", false)):
-		if g.combat.state.get("equipment", []).has("emberBlade"): bonus += 3
-		if g.combat.state.get("relics", []).has("starShard"): bonus += 2
-	var rune: String = g.combat.state.get("runes", {}).get(card.id, "")
-	if rune == "resonance": bonus += int(g.combat.state.get("elements", {}).get(card.get("element", ""), 0))
-
-	var enemy: Dictionary = g.combat.state.enemies[enemy_index]
-	var player_weak_mult: float = 0.75 if int(g.combat.state.player.get("weak", 0)) > 0 else 1.0
-	var total := 0
-	for effect in card.effects:
-		if effect.operation != "damage" or effect.target != "opponent": continue
-		var amount: int = maxi(1, int(effect.amount) + bonus)
-		var execute := 1.5 if rune == "execute" and enemy.health <= enemy.max_health * 0.25 else 1.0
-		var critical := 2 if card.get("special", "") == "critical" else 1
-		amount = maxi(1, int(round(amount * execute * critical * player_weak_mult)))
-		if int(enemy.get("vulnerable", 0)) > 0: amount = int(round(amount * 1.5))
-		total += amount
-	if rune == "echo":
-		for effect in card.effects:
-			if effect.operation != "damage" or effect.target != "opponent": continue
-			var echo_amt: int = maxi(1, int(round((int(effect.amount) + bonus) * 0.5)))
-			var execute := 1.5 if rune == "execute" and enemy.health <= enemy.max_health * 0.25 else 1.0
-			var critical := 2 if card.get("special", "") == "critical" else 1
-			echo_amt = maxi(1, int(round(echo_amt * execute * critical * player_weak_mult)))
-			if int(enemy.get("vulnerable", 0)) > 0: echo_amt = int(round(echo_amt * 1.5))
-			total += echo_amt
-
-	var pierce: bool = card.get("special", "") == "pierce" or g.combat.state.equipment.has("stoneSpear")
-	var blocked: int = 0 if pierce else mini(int(enemy.shield), total)
-	result.blocked = blocked
-	result.damage = maxi(0, total - blocked)
-	result.lethal = result.damage >= int(enemy.health)
-	return result
+	if g.combat == null:
+		return {"damage": 0, "blocked": 0, "lethal": false, "is_attack": false}
+	return g.combat.preview_card_damage_breakdown(card, enemy_index)
 
 func _show_damage_preview(card: Dictionary, enemy_index: int) -> void:
 	_clear_damage_preview()
@@ -4192,10 +4152,6 @@ func _attempt_play_card(hand_index: int, target: int) -> bool:
 	if not g.combat.play(hand_index, target):
 		g._toast(g.t("ui.target_invalid"))
 		return false
-	if not card_id.is_empty():
-		if g.profile.get("card_mastery") == null or not (g.profile.card_mastery is Dictionary):
-			g.profile["card_mastery"] = {}
-		g.profile.card_mastery[card_id] = int(g.profile.card_mastery.get(card_id, 0)) + 1
 	g.play_sfx("card_play")
 	g.selected_card = -1
 	g.resolving = true
@@ -4213,10 +4169,11 @@ func _resolve_play(hand_index: int, before: Array, player_shield_before: int = 0
 	g.last_played_card_id = str(card.get("id", ""))
 
 	# Shockwave on high-cost / capstone cards (Phase 13)
-	if int(card.get("cost", 0)) >= 3 or str(card.get("rarity", "")) in ["rare", "capstone", "legendary"]:
+	var rarity_lc: String = str(card.get("rarity", "")).to_lower()
+	if int(card.get("cost", 0)) >= 3 or rarity_lc in ["rare", "capstone", "legendary"]:
 		var p_node: Node2D = g.get_tree().root.find_child("PlayerSprite", true, false) as Node2D
 		var p_pos: Vector2 = p_node.global_position if p_node and is_instance_valid(p_node) else Vector2(200, 360)
-		_spawn_radial_shockwave(p_pos, Color("f59e0b") if card.get("rarity") in ["capstone", "legendary"] else Color("38bdf8"))
+		_spawn_radial_shockwave(p_pos, Color("f59e0b") if rarity_lc in ["capstone", "legendary"] else Color("38bdf8"))
 
 	# 0. The just-played card flies off to the discard pile — fire-and-forget, so it plays
 	# out alongside everything below rather than delaying it.
@@ -4792,7 +4749,7 @@ func _animate_enemy_hit(enemy_index: int, amount: int, defeated: bool) -> void:
 	if box == null: return
 
 	var text_color: Color = Color("ff4d3d") if defeated else (Color("ffd700") if amount >= 20 else Color("fff6cf"))
-	var popup_text: String = ("CRIT −%d" % amount) if (amount >= 25 and not defeated) else ("−%d" % amount)
+	var popup_text: String = g.tf("ui.crit_dmg_fmt", amount) if (amount >= 25 and not defeated) else ("−%d" % amount)
 	var popup := g._label(popup_text, 44 if (defeated or amount >= 20) else 38, text_color, HORIZONTAL_ALIGNMENT_CENTER)
 	popup.position = box.global_position + Vector2(box.size.x / 2.0 - 50.0, 26.0)
 	popup.size = Vector2(100, 44)
