@@ -20,7 +20,31 @@ holding a phone. Nothing here would have failed a headless test — a 26-pixel-t
 Thresholds are borrowed, not invented: 44x44 pt is Apple's HIG minimum for a hit target; 4.5:1 and
 3.0:1 are WCAG 2.1 AA for normal and large text.
 
-## Measured state (Milestone #021 — 14 screens × 2 locales = 28 audits)
+## Measured state (Milestone #023 — 14 screens × 2 locales = 28 audits)
+
+Milestone #023 resolved all 7 verified code-solvable P0/P1 combat engine, Battle HUD, localization, and CI `--balance-quick` issues surfaced in the Milestone #022 Playtest Report (plus an `ironThorns` <-> enemy `thorns` mutual-retaliation ping-pong loop behind the Stage 70 `--balance-quick` wall and a GDScript closure-capture bug on `PassTurnBtn` confirmation text): enforced `_living_count()` spawn caps and immediate `_roll_intent()` on Chapter 30 Shadow Avatar clones and Chapter 50 Cosmic Ember summons alongside empty/malformed intent guards in `_execute_intent()`; fixed multi-enemy Mirror Shield overwrite across living adds in Chapters 9/19/29/39/49/50; wired `state.player.weak` (`0.75×`, floor 1) consistently across `_resolve_effects()`, `preview_card_damage()`, `is_lethal()`, and BattleScreen `_predict_damage()`; added terminal-phase guards on `use_alchemy_pill()` and `activate_familiar_ultimate()`; centralized `effective_card_cost()` across `play()`, `ai_best_play()`, `_has_playable_card()`, `PassTurnBtn` confirm, HandCard & `_big_card_face()` cost badges, and drag energy-drain preview; unified `effective_enemy_intent_breakdown()` / `effective_enemy_intent_damage()` across `total_incoming_damage()`, `IntentBanner`, `LethalTag`, `ThreatWarningRing`, `DangerWarningBadge`, and `PassTurnLeakBadge` (correctly handling stunned enemies, `weak`, `vulnerable`, and Phase 3 double-attack); anchored enemy column widths to living enemy count; upgraded `_show_enemy_intent_popup()` with localized `g._enemy_name()`, non-format `ui.intent_title_*` keys, monochrome Xianxia glyphs (zero `🛡`/`⚡` emojis, zero literal `%d`), and full stunned/modifier/double-hit breakdowns in both `zh-Hans` and `en`; and guarded mutual retaliation loops with `is_retaliation` so `--balance`, `--balance-quick`, and `--balance-gold` all reach Stage 214 (Chapter 43) with 0 losses across Chapters 1–20.
+
+| Screen | `zh-Hans` touch<44 | `en` touch<44 | cut off / overflow | low contrast | truncated | `≤ 8pt` nodes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 01 map | 0 | 0 | 0 | 0 | 0 | 0 |
+| 02 battle | 0 | 0 | 0 | 0 | 0 | 0 |
+| 03 rewards | 0 | 0 | 0 | 0 | 0 | 0 |
+| 04 shop | 0 | 0 | 0 | 0 | 0 | 0 |
+| 05 deck | 0 | 0 | 0 | 0 | 0 | 0 |
+| 06 camp | 0 | 0 | 0 | 0 | 0 | 0 |
+| 07 treasury | 0 | 0 | 0 | 0 | 0 | 0 |
+| 08 codex | 0 | 0 | 0 | 0 | 0 | 0 |
+| 09 challenges | 0 | 0 | 0 | 0 | 0 | 0 |
+| 10 title | 0 | 0 | 0 | 0 | 0 | 0 |
+| 11 account setup | 0 | 0 | 0 | 0 | 0 | 0 |
+| 12 settings modal | 0 | 0 | 0 | 0 | 0 | 0 |
+| 13 season pass | 0 | 0 | 0 | 0 | 0 | 0 |
+| 14 deck expanded | 0 | 0 | 0 | 0 | 0 | 0 |
+| **total (28 audits)** | **0** | **0** | **0** | **0** | **0** | **0** |
+
+Font-size distribution across all 28 audits: **0** nodes at ≤ 8pt, **22** nodes at 9pt (unchanged — only the 22 compact 5-card Battle fan card labels; 13 of 14 screens have zero 9pt nodes), **653** at 10pt, **296** at 11pt, **691** at 12pt+.
+
+## Historical measured state (Milestone #021 — 14 screens × 2 locales = 28 audits)
 
 Milestone #021 resolved every remaining code-solvable P1/P2 runtime, cloud-sync, PostgREST auth, data-integrity, and UX polish issue surfaced through Milestone #020: replaced phantom 4-hour Idle Harvest rune IDs with canonical `SpiritContent.RUNES` entries plus Compendium discovery tracking (and `_migrate()` healing for legacy `r_fire_1..r_void_1` saves) and Hero Switch signature relic discovery; eliminated auth/cloud-sync split-brain by rolling back the Supabase session on any failed sign-in, aligned sign-in `needs_upload`/conflict upload failure handling so linked users are never trapped in `AuthModal`, hardened `SpiritAuth.delete_account()` with in-flight re-entrancy guards, post-`await` validity checks, `updated_at == 0` post-deletion resets, and a busy non-dismissible state on `DeleteAccountModal` (`ui.account_deleting`); extended HTTP 401 JWT refresh-and-retry to `post_client_event()`, `fetch_leaderboard()`, `submit_score()`, and `fetch_leaderboard_for_users()`, hardened `load_session()`/`fetch_player_save()` IO & type guards, fixed Phantom Guard Imprint hero-class persistence, and bounded/coalesced/wired `pending_sync_queue` with `client_events`-compliant `kind = "event"`; preserved `updated_at == 0` across fresh-install naming and all Settings changes; fixed `SpiritRate._has_earned_prompt()` boss-kill stat paths while keeping `APP_STORE_ID == 0` fail-closed; and anchored Battle HUD's `CombatEffectsHintBadge` immediately adjacent to the populated `PlayerSidePanel` columns (clamped within `<= 154px` inside the `176×122` HIG hit target).
 

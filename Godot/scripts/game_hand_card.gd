@@ -186,7 +186,8 @@ func _on_drag(local_pos: Vector2) -> void:
 			if _ether_trail.get_point_count() > 14:
 				_ether_trail.remove_point(0)
 		if game and game.has_method("_preview_energy_drain"):
-			game._preview_energy_drain(int(card_data.get("cost", 0)))
+			var drag_cost: int = game.combat.effective_card_cost(card_data) if game.combat != null else int(card_data.get("cost", 0))
+			game._preview_energy_drain(drag_cost)
 		target_enemy_idx = -1
 		# A card that acts on you cannot be aimed at an enemy, so it never hovers one.
 		if game and game._card_target_mode(card_data) == "enemy":

@@ -351,6 +351,54 @@ func run() -> void:
 	check(int(block.state.player_blocked_this_turn) == 12,
 		"the damage funnel records blocked damage without a call site instrumenting it")
 
+	# --- Milestone #023: Non-solo (multi-enemy) boss regressions ---
+	# 1. Multi-enemy Mirror Shield persists when boss (Phase 2) has living adds in Ch 50 & Ch 9/19/29/39/49.
+	for mirror_stage in [44, 94, 144, 194, 244, 249]:
+		var ms_fight := fight(mirror_stage, false)
+		check(ms_fight.state.enemies.size() >= 2,
+			"stage %d non-solo fight includes living add(s) alongside boss" % mirror_stage)
+		ms_fight.state.enemies[0]["phase"] = 2
+		ms_fight._apply_boss_player_turn_start()
+		check(bool(ms_fight.state.get("mirror_shield_active", false)),
+			"stage %d non-solo Mirror Shield stays active when living adds follow the boss" % mirror_stage)
+
+	# 2. Multi-enemy Chapter 30 Shadow Avatar spawns when < 3 living enemies remain even if dead
+	#    enemies occupy state.enemies, arrives with a rolled intent, and end_turn() runs cleanly.
+	var ch30_multi := fight(149, false)
+	check(ch30_multi.state.enemies.size() >= 3, "Chapter 30 campaign encounter starts with >= 3 enemies")
+	for ei in range(1, ch30_multi.state.enemies.size()):
+		ch30_multi.state.enemies[ei].health = 0
+	var pre_ch30_count: int = ch30_multi.state.enemies.size()
+	var ch30_boss: Dictionary = ch30_multi.state.enemies[0]
+	ch30_boss.health = int(round(float(ch30_boss.max_health) * 0.45))
+	ch30_multi._damage_enemy(0, 1, false)
+	check(ch30_multi.state.enemies.size() == pre_ch30_count + 1,
+		"Chapter 30 Shadow Avatar spawns when < 3 living enemies remain despite dead adds in state.enemies")
+	var ch30_clone: Dictionary = ch30_multi.state.enemies[ch30_multi.state.enemies.size() - 1]
+	check(str(ch30_clone.get("id", "")) == "boss_clone", "Chapter 30 spawned enemy is boss_clone")
+	check(not (ch30_clone.get("intent", {}) as Dictionary).is_empty(),
+		"Chapter 30 Shadow Avatar arrives with a valid rolled intent")
+	check(int(ch30_clone.get("chapter", 0)) == 30, "Chapter 30 Shadow Avatar carries chapter=30")
+	ch30_multi.state.player.shield = 999
+	ch30_multi.end_turn()
+	check(ch30_multi.state.phase == "player", "Chapter 30 end_turn() executes cleanly with spawned Shadow Avatar")
+
+	# 3. Multi-enemy Chapter 50 Cosmic Ember spawns when < 3 living enemies remain even if dead
+	#    adds occupy state.enemies, and arrives with a valid rolled intent.
+	var ch50_multi := fight(249, false)
+	check(ch50_multi.state.enemies.size() >= 3, "Chapter 50 campaign encounter starts with >= 3 enemies")
+	for ei in range(1, ch50_multi.state.enemies.size()):
+		ch50_multi.state.enemies[ei].health = 0
+	var pre_ch50_count: int = ch50_multi.state.enemies.size()
+	ch50_multi.state.turn = 4
+	ch50_multi._apply_boss_player_turn_start()
+	check(ch50_multi.state.enemies.size() == pre_ch50_count + 1,
+		"Chapter 50 Cosmic Ember spawns when < 3 living enemies remain despite dead adds in state.enemies")
+	var ch50_add: Dictionary = ch50_multi.state.enemies[ch50_multi.state.enemies.size() - 1]
+	check(str(ch50_add.get("id", "")) == "boss_add", "Chapter 50 spawned enemy is boss_add")
+	check(not (ch50_add.get("intent", {}) as Dictionary).is_empty(),
+		"Chapter 50 Cosmic Ember arrives with a valid rolled intent")
+
 	if failures == 0:
 		print("BOSS MECHANICS: all checks passed (%d checks)" % checks)
 	else:

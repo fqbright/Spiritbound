@@ -2180,6 +2180,7 @@ func _oauth_button(provider: String, on_press: Callable, btn_name: String, font_
 
 func _create_card_cost_badge(cost: int, accent: Color, can_afford: bool = true, diameter: float = 26.0) -> Control:
 	var badge := Panel.new()
+	badge.name = "CardCostBadge"
 	badge.custom_minimum_size = Vector2(diameter, diameter)
 	badge.size = badge.custom_minimum_size
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE

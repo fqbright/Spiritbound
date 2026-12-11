@@ -86,13 +86,12 @@ const EXPECTED_DIGEST := NO_DIGEST
 const SHOP_STOCK_COUNT := 10
 
 # Regression floors for the farmed-depth guardrail in _report(), one per retry budget since
-# quick mode's single retry is a meaningfully harsher policy than full mode's eight and reaches
-# a different, shallower wall — using one shared floor left quick mode passing with exactly
-# zero margin. Measured on the current content/balance: full mode reaches stage 199 (chapter
-# 40) and quick mode reaches stage 99 (chapter 20); these floors sit ~15-20% below each,
-# mirroring the margin the original single-mode probe kept below its own measured depth (192,
-# floored at 170). Expect these to need lowering, not the game re-balancing to hit them, if a
-# legitimate content change genuinely shortens the farmed trajectory.
+# quick mode's tighter retry policy can hit a shallower wall than full mode's eight retries —
+# using one shared floor previously left quick mode with zero margin. Measured in Milestone #023
+# (after fixing the ironThorns <-> enemy thorns mutual-retaliation loop, stun-aware incoming
+# damage, and effective_card_cost in ai_best_play): full, quick (max 2 retries), and gold-
+# constrained modes all reach stage 214 (chapter 43) with 0 losses across chapters 1-20. The
+# conservative regression floors (160 full / 80 quick) remain intact to catch real curve regressions.
 const FARMED_DEPTH_FLOOR_STAGE_FULL := 160
 const FARMED_DEPTH_FLOOR_STAGE_QUICK := 80
 
