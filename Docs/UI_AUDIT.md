@@ -20,7 +20,31 @@ holding a phone. Nothing here would have failed a headless test — a 26-pixel-t
 Thresholds are borrowed, not invented: 44x44 pt is Apple's HIG minimum for a hit target; 4.5:1 and
 3.0:1 are WCAG 2.1 AA for normal and large text.
 
-## Measured state (Milestone #026 — 14 screens × 2 locales = 28 audits)
+## Measured state (Milestone #027 — 14 screens × 2 locales = 28 audits)
+
+Milestone #027 resolved all verified code-solvable P0, P1, and P2 bugs from the Milestone #026 Playtest Report: normalized fused-card `"exhaust"` inheritance and legacy custom-card registration (`register_custom_card`) with safe `bool(card.get("exhaust", false))` lookups in `combat.gd`; fixed Auto-Battle pre-battle event progression (`_auto_handle_stage_event`) to enter `g.begin_battle(index)` without double Stamina drain or stage skipping; unified `career_stats.hall_of_fame` into a single schema in `_record_battle_result()` with `boss_rush_floor` tracking, dual-renderer parity across Camp Career & Codex (plus `favorite_hero` string/dict compatibility and zero `"Chapter 0"` / `"第0章"` labels); wired `bestiary_kills` tracking (`MONSTER_ROSTER`-validated, zero-stakes/arena-excluded) with +5% Bestiary mastery damage and Familiar Stage 1 (+10% Gold) & Stage 2 (+1 Turn-1 draw) perks; unified `SpiritCombat.preview_card_damage_breakdown()` and delegated `preview_card_damage()`, `is_lethal()`, and `BattleScreen._predict_damage()` to it with exact execution-order parity; hardened Card Mastery settlement in `_settle_battle_card_mastery()` (excluding zero-stakes and Undo, preventing double-counting, and covering Demon Pagoda & Realm Tribulation), cleared `current_playing_affix` / `current_card_id` in `_emit_card_played()`, and added scrollable `CardDetailModal` + 44pt HIG `TemperAffixBtn` / `TemperAffixConfirmModal` affix tempering; fixed Camp email/Supabase provider labeling, added scrollable `ReforgeModal` with brightened contrast and 10pt uplift, excluded `"Starter"` cards from Deck Synergy stance & archetype evaluators while retaining full-deck element pills, localized heavy-hit crit popups & countdowns via `UI_TEXT`, fixed Title-Case `"Rare"` shockwave VFX, and uplifted remaining 9pt Quest/Bestiary labels to 10pt.
+
+| Screen | `zh-Hans` touch<44 | `en` touch<44 | cut off / overflow | low contrast | truncated | `≤ 8pt` nodes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 01 map | 0 | 0 | 0 | 0 | 0 | 0 |
+| 02 battle | 0 | 0 | 0 | 0 | 0 | 0 |
+| 03 rewards | 0 | 0 | 0 | 0 | 0 | 0 |
+| 04 shop | 0 | 0 | 0 | 0 | 0 | 0 |
+| 05 deck | 0 | 0 | 0 | 0 | 0 | 0 |
+| 06 camp | 0 | 0 | 0 | 0 | 0 | 0 |
+| 07 treasury | 0 | 0 | 0 | 0 | 0 | 0 |
+| 08 codex | 0 | 0 | 0 | 0 | 0 | 0 |
+| 09 challenges | 0 | 0 | 0 | 0 | 0 | 0 |
+| 10 title | 0 | 0 | 0 | 0 | 0 | 0 |
+| 11 account setup | 0 | 0 | 0 | 0 | 0 | 0 |
+| 12 settings modal | 0 | 0 | 0 | 0 | 0 | 0 |
+| 13 season pass | 0 | 0 | 0 | 0 | 0 | 0 |
+| 14 deck expanded | 0 | 0 | 0 | 0 | 0 | 0 |
+| **total (28 audits)** | **0** | **0** | **0** | **0** | **0** | **0** |
+
+Font-size distribution across all 28 audits: **0** nodes at ≤ 8pt, **22** nodes at 9pt (unchanged — only the 22 compact 5-card Battle fan card labels; 13 of 14 screens have zero 9pt nodes), **661** at 10pt, **297** at 11pt, **692** at 12pt+.
+
+## Historical measured state (Milestone #026 — 14 screens × 2 locales = 28 audits)
 
 Milestone #026 resolved all code-solvable P0, P1, and P2 gameplay, economy, combat-engine, navigation, persistence, and bilingual mobile UX bugs surfaced in the Milestone #025 Playtest Report: deferred Shop `upgrade_stone` currency deduction & quest credit via `before_apply` in `show_deck_upgrade()` and blocked maxed-deck purchases with `ui.shop_upgrade_stone_all_maxed` while preserving discounted button pricing; unified win-streak & career-stats recording inside `SpiritGame._record_battle_result()` with session-idempotent `battle_result_recorded_session` gating, Campaign-only elite/boss/Hall-of-Fame classification, deduplicated `elites_slain`/`bosses_slain`, and zero-stakes isolation (`_is_zero_stakes_battle()`) for Sandbox Practice, Training Dummy, and Lethal Puzzles; fixed `"gale"`/`"wind"` and `"water"`/`"frost"` archetype parity across `combat.gd` and `ShopDeckScreen` (`_evaluate_deck_archetype`, `_calc_preset_archetype` migrated to `UI_TEXT`), invalidated `undo_state` on `use_alchemy_pill()`, `claim_epiphany()`, `cast_ultimate()`, and `activate_familiar_ultimate()`, tracked `stats.shield_gained` across familiar ultimate / shield pills / epiphany shield, and scaled `elixir_focus` Turn-1 draw by `2 * c_eng`; preserved `title`, `challenges`, and `season_pass` across `_change_language()`; unified special-mode `_battle_return_destination()` across `DefeatReturnBtn`, `_leave_battle()`, and Sandbox Practice wins while preserving `current_map_chapter` in Draft Arena; localized Draft Arena deck summaries (`_localized_deck_summary()`), added explicit Astral Roots cost subtitle & 44pt HIG `AstralDustConfirmModal` for 40-Dust fallback, added 44×44 `SpiritualRootsInfoBtn` & `SpiritualRootsInfoModal`, rendered localized Alchemy Cauldron herb ingredient costs, tracked Compendium card discovery on Shop Exchange crafting & Hero Switch, persisted `spiritCompass` +15 Gold fork bonus with `earn_gold` quest progress, and uplifted remaining 9pt labels in Shop Exchange and Camp Card Fusion to 10pt.
 

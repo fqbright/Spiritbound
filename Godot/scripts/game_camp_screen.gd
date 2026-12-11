@@ -285,15 +285,19 @@ func _build_compendium_career(list: VBoxContainer) -> void:
 		g.tf("ui.career_cards_played_fmt", int(cs.get("total_cards_played", 0))),
 		g.tf("ui.career_shield_gained_fmt", int(cs.get("total_shield_gained", 0))),
 	]
-	var fav_hero: Dictionary = cs.get("favorite_hero", {})
-	if not fav_hero.is_empty():
-		var best_hero_id := ""
-		var best_hero_wins := -1
-		for hero_id in fav_hero:
-			if int(fav_hero[hero_id]) > best_hero_wins:
-				best_hero_wins = int(fav_hero[hero_id])
-				best_hero_id = str(hero_id)
-		style_rows.append(g.tf("ui.career_favorite_hero_fmt", [g.content.hero_name(g.content.hero_class(best_hero_id), g.lang), best_hero_wins]))
+	var raw_fav_hero: Variant = cs.get("favorite_hero", "")
+	if raw_fav_hero is Dictionary:
+		var fav_hero: Dictionary = raw_fav_hero as Dictionary
+		if not fav_hero.is_empty():
+			var best_hero_id := ""
+			var best_hero_wins := -1
+			for hero_id in fav_hero:
+				if int(fav_hero[hero_id]) > best_hero_wins:
+					best_hero_wins = int(fav_hero[hero_id])
+					best_hero_id = str(hero_id)
+			style_rows.append(g.tf("ui.career_favorite_hero_fmt", [g.content.hero_name(g.content.hero_class(best_hero_id), g.lang), best_hero_wins]))
+	elif raw_fav_hero is String and not str(raw_fav_hero).is_empty():
+		style_rows.append(g.tf("ui.career_favorite_hero_fmt", [g.content.hero_name(g.content.hero_class(str(raw_fav_hero)), g.lang), victories]))
 	var fav_cards: Dictionary = cs.get("favorite_cards", {})
 	if not fav_cards.is_empty():
 		var best_card_id := ""
@@ -321,12 +325,38 @@ func _build_compendium_career(list: VBoxContainer) -> void:
 	if hof.is_empty():
 		hof_stack.add_child(g._label(g.t("ui.career_hof_empty"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	else:
-		for i in range(hof.size() - 1, -1, -1):
-			var entry: Dictionary = hof[i]
-			var hero_display: String = g.content.hero_name(g.content.hero_class(str(entry.get("hero_class", ""))), g.lang)
-			var relic_count: int = int(entry.get("relics", []).size())
-			hof_stack.add_child(g._label(g.tf("ui.career_hof_entry_fmt", [int(entry.get("chapter", 0)), hero_display, int(entry.get("turns", 0)), relic_count]), 10, g.JADE))
+		for entry in hof:
+			if not (entry is Dictionary): continue
+			var hero_id: String = str(entry.get("hero_class", entry.get("hero", "")))
+			var hero_display: String = g.content.hero_name(g.content.hero_class(hero_id), g.lang)
+			var raw_relics: Variant = entry.get("relics", [])
+			var relic_count: int = (raw_relics as Array).size() if raw_relics is Array else 0
+			var mode_str: String = str(entry.get("mode", "campaign"))
+			var turns_num: int = int(entry.get("turns", 0))
+			var row_text: String = ""
+			if mode_str == "campaign":
+				var ch_num: int = int(entry.get("chapter", 0))
+				if ch_num <= 0:
+					ch_num = (maxi(0, int(entry.get("stage", 0))) / 5) + 1
+				row_text = g.tf("ui.career_hof_entry_fmt", [ch_num, hero_display, turns_num, relic_count])
+			else:
+				var mode_label: String = _format_hof_mode_label(mode_str, int(entry.get("stage", 1)))
+				row_text = g.tf("ui.career_hof_mode_entry_fmt", [mode_label, hero_display, turns_num, relic_count])
+			hof_stack.add_child(g._label(row_text, 10, g.JADE, HORIZONTAL_ALIGNMENT_LEFT, true))
 	list.add_child(hof_panel)
+
+func _format_hof_mode_label(mode_str: String, stage_idx: int) -> String:
+	match mode_str:
+		"abyss":
+			return g.tf("ui.abyss_stage_label_fmt", stage_idx)
+		"boss_rush":
+			return g.tf("ui.boss_rush_stage_label_fmt", stage_idx)
+		"trial":
+			return g.t("tutorial.daily_trial.title")
+		"challenge":
+			return g.t("ui.weekly_challenge_title")
+		_:
+			return g.content.stage_name(stage_idx, g.lang) if (stage_idx >= 0 and stage_idx < g.content.encounters.size()) else g.tf("ui.stage_num_fmt", stage_idx + 1)
 
 func _build_compendium_chronicle(list: VBoxContainer) -> void:
 	var chapter_count: int = SpiritContent.CHAPTER_NAMES_ZH.size()
@@ -758,13 +788,7 @@ func _build_compendium_codex(list: VBoxContainer) -> void:
 
 			var stage_idx: int = int(rec.get("stage", 0))
 			var mode_str: String = str(rec.get("mode", "campaign"))
-			var st_name: String = ""
-			if mode_str == "abyss":
-				st_name = g.tf("ui.abyss_stage_label_fmt", stage_idx)
-			elif mode_str == "trial":
-				st_name = g.t("tutorial.daily_trial.title")
-			else:
-				st_name = g.content.stage_name(stage_idx, g.lang) if (stage_idx >= 0 and stage_idx < g.content.encounters.size()) else ("Stage %d" % (stage_idx + 1))
+			var st_name: String = _format_hof_mode_label(mode_str, stage_idx)
 			var r_title_row := HBoxContainer.new()
 			r_title_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			r_title_row.add_theme_constant_override("separation", 5)
@@ -774,7 +798,7 @@ func _build_compendium_codex(list: VBoxContainer) -> void:
 			r_title_row.add_child(r_title)
 			r_head.add_child(r_title_row)
 
-			var rec_hero_id: String = str(rec.get("hero", "fox_spirit"))
+			var rec_hero_id: String = str(rec.get("hero", rec.get("hero_class", "fox_spirit")))
 			var rec_hero_data: Dictionary = {}
 			for hc in g.content.HERO_CLASSES:
 				if hc.id == rec_hero_id: rec_hero_data = hc; break
@@ -812,9 +836,9 @@ func _format_countdown(target_unix: int) -> String:
 	var hours := remaining / 3600
 	if hours >= 24:
 		var days := hours / 24
-		return "%dd" % days if g.lang == "en" else "%d天" % days
+		return g.tf("ui.countdown_days_fmt", days)
 	var minutes := (remaining % 3600) / 60
-	return "%dh%02dm" % [hours, minutes] if g.lang == "en" else "%d时%02d分" % [hours, minutes]
+	return g.tf("ui.countdown_hours_mins_fmt", [hours, minutes])
 
 func _quest_section(title: String, list_name: String, reset_at: int) -> Control:
 	var section := VBoxContainer.new()
@@ -827,7 +851,7 @@ func _quest_section(title: String, list_name: String, reset_at: int) -> Control:
 	var spacer := Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(spacer)
-	head.add_child(g._label(g.tf("ui.quests_daily_reset", _format_countdown(reset_at)), 9, g.MUTED))
+	head.add_child(g._label(g.tf("ui.quests_daily_reset", _format_countdown(reset_at)), 10, g.MUTED))
 
 	var quests: Array = g.profile.get(list_name, [])
 	for entry in quests:
@@ -928,7 +952,8 @@ func _account_panel() -> Control:
 	var provider := SpiritSave.account_provider(g.profile)
 	var status_text := g.t("ui.auth_status_guest")
 	if is_linked:
-		status_text = g.tf("ui.auth_status_linked", "Apple" if provider == "apple" else "Google")
+		var provider_label: String = "Apple" if provider == "apple" else ("Google" if provider == "google" else g.t("ui.auth_provider_email"))
+		status_text = g.tf("ui.auth_status_linked", provider_label)
 	var acc_status_lbl := g._label(status_text, 10, g.JADE if is_linked else Color("e09c48"), HORIZONTAL_ALIGNMENT_LEFT, true)
 	acc_status_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	names.add_child(acc_status_lbl)
@@ -5960,7 +5985,7 @@ func _bestiary_section() -> Control:
 	var total_kills: int = 0
 	if g.profile.get("bestiary_kills") is Dictionary:
 		for k in g.profile.bestiary_kills: total_kills += int(g.profile.bestiary_kills[k])
-	texts.add_child(g._label(g.t("ui.bestiary_sub") + (" (%d)" % total_kills), 9, g.MUTED))
+	texts.add_child(g._label(g.t("ui.bestiary_sub") + (" (%d)" % total_kills), 10, g.MUTED))
 
 	var open_btn := g._button(g.t("ui.bestiary_open"), show_bestiary_modal, Color("9a3412"), Vector2(90, 44))
 	open_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -6153,6 +6178,7 @@ func show_card_fusion_modal() -> void:
 				"shield": _card_base_stat(c1_data, "shield") + _card_base_stat(c2_data, "shield"),
 				"draw": maxi(_card_base_stat(c1_data, "draw"), _card_base_stat(c2_data, "draw")),
 				"effects": combined_effects,
+				"exhaust": bool(c1_data.get("exhaust", false)) or bool(c2_data.get("exhaust", false)),
 				"rarity": "Rare",
 			}
 			var prev_lang: String = g.lang

@@ -158,6 +158,7 @@ func create(seed: int, encounter: Dictionary, deck: Array, player_health: int, u
 		"phoenix_rebirth_used": false,
 		"five_elements_cycle_history": [],
 		"heavenly_roots_proc_turn": 0,
+		"bestiary_kills": (hero_bonuses.get("bestiary_kills") as Dictionary).duplicate() if hero_bonuses.get("bestiary_kills") is Dictionary else {},
 	}
 	if state.destiny_boons.has("alchemical_physique"):
 		state.player.shield += 4
@@ -282,6 +283,8 @@ func create(seed: int, encounter: Dictionary, deck: Array, player_health: int, u
 		if unique_elems.size() >= 4:
 			draw_bonus += 1
 	var open_draw: int = 5 + draw_bonus + (1 if _has_relic("cursedTome") else 0)
+	if fam_stg >= 2:
+		open_draw += 1
 	if state.get("destiny_boons", []).has("starlight_transmutation"):
 		open_draw += 1
 	if state.get("pagoda_soul_pacts", []).has("taishang_detachment"):
@@ -317,6 +320,13 @@ func _has_relic(id: String) -> bool:
 
 func _has_resonance(id: String) -> bool:
 	return state.get("relic_resonances", []).has(id)
+
+func _has_bestiary_mastery(enemy: Dictionary) -> bool:
+	var bk: Variant = state.get("bestiary_kills", {})
+	if not (bk is Dictionary):
+		return false
+	var mid: String = str(enemy.get("art_key", enemy.get("art", "")))
+	return not mid.is_empty() and int((bk as Dictionary).get(mid, 0)) >= 5
 
 func _is_burn_immune(enemy: Dictionary) -> bool:
 	var m: Variant = enemy.get("mechanics", {})
@@ -575,6 +585,8 @@ func cast_ultimate(target_index: int = 0) -> bool:
 	return true
 
 func _emit_card_played(card_id: String, rune: String, target_index: int, dealt: int) -> bool:
+	state.current_playing_affix = ""
+	state.current_card_id = ""
 	emit_signal("event", "card", {"card": card_id, "rune": rune, "target": target_index, "damage": dealt})
 	return true
 
@@ -589,11 +601,12 @@ func _discard_played_instance(hand_index: int, instance: Dictionary, card: Dicti
 	# gone, it comes back to hand at the start of next turn (see end_turn()'s drain of
 	# boomerang_queue). No shipped card combines this with exhaust:true; a card marking both
 	# would be a content error, not something this needs to arbitrate.
-	if card.get("boomerang", false) and not card.exhaust:
+	var is_exhaust: bool = bool(card.get("exhaust", false))
+	if card.get("boomerang", false) and not is_exhaust:
 		state.boomerang_queue.append(instance)
-	elif rune == "cycle" and not card.exhaust:
+	elif rune == "cycle" and not is_exhaust:
 		state.draw.push_front(instance)
-	elif card.exhaust:
+	elif is_exhaust:
 		state.exhaust.append(instance)
 		if allow_boons and state.get("destiny_boons", []).has("pure_mind"):
 			state.player.health = mini(state.player.max_health, state.player.health + 2)
@@ -765,7 +778,7 @@ func play(hand_index: int, target_index := -1) -> bool:
 	if card.cost >= 2 and _has_relic("swiftBoots") and not bool(state.get("swift_boots_used", false)):
 		state.energy += 1
 		state.swift_boots_used = true
-	if card.exhaust and _has_relic("soulLantern"):
+	if bool(card.get("exhaust", false)) and _has_relic("soulLantern"):
 		state.soul_lantern_pending = int(state.get("soul_lantern_pending", 0)) + 1
 	if _has_relic("jadePendant"):
 		var el: String = str(card.get("element", ""))
@@ -1373,6 +1386,8 @@ func _resolve_effects(card: Dictionary, target_index: int, bonus: int, scale: fl
 					var target_mult: float = dmg_mult
 					if int(state.enemies[index].get("poison", 0)) > 0 and _has_relic("serpentFang"):
 						target_mult *= 1.35
+					if _has_bestiary_mastery(state.enemies[index]):
+						target_mult *= 1.05
 					var hit := _damage_enemy(index, maxi(1, int(round(amount * execute * critical * target_mult))) + flame_bonus, card.get("special","") == "pierce" or state.equipment.has("stoneSpear"))
 					dealt += hit
 					if state.phase != "player": break
@@ -1913,72 +1928,200 @@ func _living_count() -> int:
 		if enemy.health > 0: result += 1
 	return result
 
-func preview_card_damage(hand_index: int, target_index: int) -> int:
-	if state.phase != "player" or hand_index < 0 or hand_index >= state.hand.size(): return 0
-	if target_index < 0 or target_index >= state.enemies.size(): return 0
+func preview_card_damage_breakdown(card: Dictionary, target_index: int) -> Dictionary:
+	var empty_res: Dictionary = {"damage": 0, "blocked": 0, "lethal": false, "is_attack": false}
+	if state == null or state.is_empty() or state.get("phase", "") != "player":
+		return empty_res
+	if target_index < 0 or target_index >= state.enemies.size():
+		return empty_res
 	var enemy: Dictionary = state.enemies[target_index]
-	if enemy.health <= 0: return 0
-	var instance: Dictionary = state.hand[hand_index]
-	var card: Dictionary = content.card(instance.card_id)
-	if card.is_empty() or not _is_attack(card): return 0
-	var rune: String = state.runes.get(card.id, "")
-	var bonus := int(state.upgrades.get(card.id, 0))
+	if int(enemy.get("health", 0)) <= 0:
+		return empty_res
+	if card.is_empty() or not _is_attack(card):
+		return empty_res
+	# Mirror Shield (Chapter 50, phase 2): first card played each turn is negated outright.
+	if bool(state.get("mirror_shield_active", false)) and not bool(state.get("mirror_shield_consumed", false)):
+		return {"damage": 0, "blocked": 0, "lethal": false, "is_attack": true}
+
+	var enemy_mech: Dictionary = enemy.get("mechanics", {}) if enemy.get("mechanics") is Dictionary else {}
+	var frost_armor: int = int(enemy_mech.get("frost_armor", 0))
+	var dodge_every: int = int(enemy_mech.get("dodge_every", 0))
+	var has_obsidian: bool = _has_relic("obsidianIdol")
+	var has_bastion_res: bool = _has_resonance("res_bastion_unbreakable")
+	var has_chaos_titan: bool = _has_resonance("res_chaos_titan")
+	var has_chaos_prism: bool = _has_relic("chaosPrism")
+	var has_hex_zhen: bool = str(state.get("active_hexagram", "")) == "hex_zhen" and int(state.get("turn", 1)) <= 2
+	var metal_root: int = int(state.get("spiritual_roots", {}).get("metal", 1))
+	var sim := {
+		"hp": int(enemy.get("health", 0)),
+		"shield": int(enemy.get("shield", 0)),
+		"vuln": int(enemy.get("vulnerable", 0)),
+		"hits": int(enemy.get("hits", 0)),
+		"burn": int(enemy.get("burn", 0)),
+		"hp_lost": 0,
+		"blocked": 0,
+	}
+
+	var sim_hit := func(raw_amt: int, is_pierce: bool) -> int:
+		if int(sim.hp) <= 0:
+			return 0
+		var amt: int = raw_amt
+		if has_hex_zhen and not is_pierce:
+			amt += 3
+		sim.hits = int(sim.hits) + 1
+		if dodge_every > 0 and int(sim.hits) % dodge_every == 0:
+			return 0
+		if frost_armor > 0:
+			amt = maxi(1, amt - frost_armor)
+		if int(sim.vuln) > 0:
+			amt = int(round(amt * 1.5)) + (2 if has_chaos_titan else 0) + (metal_root - 1 if metal_root > 1 else 0)
+		var old_shield: int = int(sim.shield)
+		var absorbed: int = 0 if is_pierce else mini(old_shield, amt)
+		sim.shield = old_shield - absorbed
+		sim.blocked = int(sim.blocked) + absorbed
+		if has_obsidian and old_shield > 0 and int(sim.shield) == 0 and not is_pierce:
+			var sh_dmg: int = 16 if has_bastion_res else 8
+			var shatter_dealt: int = mini(maxi(0, int(sim.hp)), sh_dmg)
+			sim.hp = maxi(0, int(sim.hp) - shatter_dealt)
+			sim.hp_lost = int(sim.hp_lost) + shatter_dealt
+		var dealt: int = mini(maxi(0, int(sim.hp)), maxi(0, amt - absorbed))
+		sim.hp = maxi(0, int(sim.hp) - dealt)
+		sim.hp_lost = int(sim.hp_lost) + dealt
+		return dealt
+
+	# Pre-effect triggers in exact play() order (before _resolve_effects)
+	var next_cards_played: int = int(state.get("cards_played_this_turn", 0)) + 1
+	if state.get("destiny_boons", []).has("avatar_of_thunder") and next_cards_played == 3 and _smart_target() == target_index:
+		sim_hit.call(5, true)
+
+	var cur_weather: String = str(state.get("weather_affix", ""))
+	var card_el: String = str(card.get("element", "")).to_lower()
+	if cur_weather == "thunderstorm" and card_el in ["thunder", "lightning", "storm", "metal"]:
+		sim_hit.call(3, true)
+
+	if _has_relic("stormOrb") and int(state.get("storm_orb_counter", 0)) + 1 >= 4 and int(sim.hp) > 0:
+		sim.vuln = int(sim.vuln) + 1
+
+	var next_atk_count: int = int(state.get("turn_attack_count", 0)) + 1
+	if cur_weather == "thunder" and next_atk_count == 3:
+		sim_hit.call(8, true)
+
+	# Deterministic bonuses & multipliers
+	var cid: String = str(card.get("id", ""))
+	var rune: String = str(state.get("runes", {}).get(cid, ""))
+	var bonus: int = int(state.get("upgrades", {}).get(cid, 0))
 	bonus += int(state.player.get("strength", 0))
-	if state.player.focus > 0: bonus += 3 * state.player.focus
-	if not state.first_attack:
+	if int(state.get("astral_metal_bonus", 0)) > 0:
+		bonus += int(state.astral_metal_bonus)
+	if int(state.player.get("burn", 0)) > 0 and _has_relic("cinderBand"):
+		bonus += 3
+	if int(state.player.get("focus", 0)) > 0:
+		bonus += 3 * int(state.player.focus)
+	var is_first_atk: bool = not bool(state.get("first_attack", false))
+	var burn_immune: bool = _is_burn_immune(enemy)
+	if is_first_atk:
 		if state.equipment.has("emberBlade"):
 			bonus += [3, 5, 7, 10][clampi(_equip_tier("emberBlade"), 0, 3)]
-		if _has_relic("starShard"): bonus += 2
-		if state.get("boons", []).has("boon_spirit_surge"): bonus += 4
+		if _has_relic("starShard"):
+			bonus += 2
+		if _has_resonance("res_star_flame") and not burn_immune:
+			sim.burn = int(sim.burn) + 2
+		if state.get("boons", []).has("boon_spirit_surge"):
+			bonus += 4
 		bonus += int(state.get("hero_bonuses", {}).get("first_attack_bonus", 0))
 		bonus += int(state.inscr_bonuses.get("atk", 0))
+		if str(state.get("deck_archetype", "")) == "archetype_fire" and not burn_immune:
+			sim.burn = int(sim.burn) + 1
 	if state.equipment.has("stoneSpear"):
 		bonus += [0, 1, 2, 4][clampi(_equip_tier("stoneSpear"), 0, 3)]
-	var resonance := int(state.elements.get(card.get("element", ""), 0)) if rune == "resonance" else 0
-	var total_dealt := 0
-	var temp_shield: int = enemy.shield
-	var temp_hp: int = enemy.health
-	var pierce: bool = card.get("special", "") == "pierce" or state.equipment.has("stoneSpear")
-	var player_weak_mult: float = 0.75 if int(state.player.get("weak", 0)) > 0 else 1.0
+	var resonance: int = int(state.elements.get(card.get("element", ""), 0)) if rune == "resonance" else 0
+	var total_bonus: int = bonus + resonance
+	var surge_bonus: int = 3 if str(state.get("card_branches", {}).get(cid, "")) == "surge" else 0
+	if state.get("destiny_boons", []).has("convergence_of_all"):
+		surge_bonus += state.get("elements", {}).size()
 
-	for effect in card.effects:
-		if effect.operation != "damage": continue
-		var amount := maxi(1, int(round((effect.amount + bonus + resonance) * 1.0)))
-		var execute := 1.5 if rune == "execute" and temp_hp <= enemy.max_health * 0.25 else 1.0
-		var critical := 2 if card.get("special", "") == "critical" else 1
-		var hit_amount := maxi(1, int(round(amount * execute * critical * player_weak_mult)))
-		if int(enemy.get("vulnerable", 0)) > 0:
-			hit_amount = int(round(hit_amount * 1.5)) + (2 if _has_resonance("res_chaos_titan") else 0)
-		if int(enemy.mechanics.get("frost_armor", 0)) > 0: hit_amount = maxi(1, hit_amount - int(enemy.mechanics.frost_armor))
-		var absorbed := 0 if pierce else mini(temp_shield, hit_amount)
-		temp_shield -= absorbed
-		var dealt := mini(temp_hp, hit_amount - absorbed)
-		temp_hp -= dealt
-		total_dealt += dealt
+	var sim_def_played: bool = bool(state.get("defense_played_this_turn", false)) or _is_defense_card(card)
+	var dmg_mult: float = float(state.get("modifier", {}).get("player_dmg_mult", 1.0))
+	if int(state.player.get("weak", 0)) > 0:
+		dmg_mult *= 0.75
+	if state.get("pagoda_soul_pacts", []).has("ten_thousand_swords") and not sim_def_played:
+		dmg_mult *= 2.0
+	if state.get("destiny_boons", []).has("sword_heart") and next_atk_count <= 1:
+		dmg_mult *= 1.5
+	if int(state.get("turn", 1)) == 1 and _has_relic("celestialBell"):
+		dmg_mult *= 1.25
+	var target_mult: float = dmg_mult
+	if int(enemy.get("poison", 0)) > 0 and _has_relic("serpentFang"):
+		target_mult *= 1.35
+	if _has_bestiary_mastery(enemy):
+		target_mult *= 1.05
 
-	if rune == "echo":
-		for effect in card.effects:
-			if effect.operation != "damage": continue
-			var amount := maxi(1, int(round((effect.amount + bonus + resonance) * 0.5)))
-			var execute := 1.5 if rune == "execute" and temp_hp <= enemy.max_health * 0.25 else 1.0
-			var critical := 2 if card.get("special", "") == "critical" else 1
-			var hit_amount := maxi(1, int(round(amount * execute * critical * player_weak_mult)))
-			if int(enemy.get("vulnerable", 0)) > 0:
-				hit_amount = int(round(hit_amount * 1.5)) + (2 if _has_resonance("res_chaos_titan") else 0)
-			if int(enemy.mechanics.get("frost_armor", 0)) > 0: hit_amount = maxi(1, hit_amount - int(enemy.mechanics.frost_armor))
-			var absorbed := 0 if pierce else mini(temp_shield, hit_amount)
-			temp_shield -= absorbed
-			var dealt := mini(temp_hp, hit_amount - absorbed)
-			temp_hp -= dealt
-			total_dealt += dealt
+	var has_set_flame: bool = state.get("rune_sets", []).has("set_flame")
+	var is_awakened_strike: bool = cid == "strike" and _is_card_awakened("strike")
+	var sp: String = str(card.get("special", ""))
+	var pierce: bool = sp == "pierce" or state.equipment.has("stoneSpear")
+	var is_crit_card: bool = sp == "critical"
+	var max_hp_val: int = int(enemy.get("max_health", 1))
+	var card_upgrade: int = int(state.get("upgrades", {}).get(cid, 0))
+	var has_flame_boon: bool = state.get("boons", []).has("boon_flame_affinity")
+	var astral_fire: int = int(state.get("astral_fire_burn", 0))
 
-	return total_dealt
+	var sim_pass := func(scale: float) -> void:
+		for effect in card.get("effects", []):
+			if int(sim.hp) <= 0:
+				break
+			var op: String = str(effect.get("operation", ""))
+			if op == "damage":
+				var amount: int = maxi(1, int(round((int(effect.get("amount", 0)) + total_bonus + surge_bonus) * scale)))
+				if is_awakened_strike:
+					amount += 3
+				var execute: float = 1.5 if rune == "execute" and int(sim.hp) <= max_hp_val * 0.25 else 1.0
+				var critical: int = 2 if is_crit_card else 1
+				var flame_bonus: int = 3 if has_set_flame and int(sim.burn) > 0 else 0
+				var hit_raw: int = maxi(1, int(round(amount * execute * critical * target_mult))) + flame_bonus
+				var hit: int = sim_hit.call(hit_raw, pierce)
+				if hit > 0 and has_chaos_prism and int(sim.hp) > 0:
+					sim.vuln = int(sim.vuln) + 1
+			elif op == "status" and str(effect.get("target", "")) == "opponent":
+				var st_amt: int = maxi(1, int(round((int(effect.get("amount", 0)) + card_upgrade + surge_bonus) * scale)))
+				var st_name: String = str(effect.get("status", ""))
+				if st_name == "vulnerable":
+					sim.vuln = int(sim.vuln) + st_amt
+				elif st_name == "burn" and not burn_immune:
+					var b_amt: int = st_amt + (2 if has_flame_boon else 0) + maxi(0, astral_fire)
+					sim.burn = int(sim.burn) + b_amt
+
+	# Hit passes: Main (1.0), Echo (0.5), Shadow Clone (1.0)
+	sim_pass.call(1.0)
+	if rune == "echo" and int(sim.hp) > 0:
+		sim_pass.call(0.5)
+	if rune == "burning" and not burn_immune and int(sim.hp) > 0:
+		sim.burn = int(sim.burn) + 2
+	if bool(state.get("shadow_clone_active", false)) and sp != "shadow_clone" and int(sim.hp) > 0:
+		sim_pass.call(1.0)
+
+	return {
+		"damage": int(sim.hp_lost),
+		"blocked": int(sim.blocked),
+		"lethal": int(sim.hp) <= 0,
+		"is_attack": true,
+	}
+
+func preview_card_damage(hand_index: int, target_index: int) -> int:
+	if state == null or state.is_empty() or state.get("phase", "") != "player":
+		return 0
+	if hand_index < 0 or hand_index >= state.hand.size():
+		return 0
+	var card: Dictionary = content.card(str(state.hand[hand_index].card_id))
+	return int(preview_card_damage_breakdown(card, target_index).get("damage", 0))
 
 func is_lethal(hand_index: int, target_index: int) -> bool:
-	if target_index < 0 or target_index >= state.enemies.size(): return false
-	var enemy: Dictionary = state.enemies[target_index]
-	if enemy.health <= 0: return false
-	return preview_card_damage(hand_index, target_index) >= enemy.health
+	if state == null or state.is_empty() or state.get("phase", "") != "player":
+		return false
+	if hand_index < 0 or hand_index >= state.hand.size():
+		return false
+	var card: Dictionary = content.card(str(state.hand[hand_index].card_id))
+	return bool(preview_card_damage_breakdown(card, target_index).get("lethal", false))
 
 func effective_enemy_intent_breakdown(enemy: Dictionary) -> Dictionary:
 	var intent: Dictionary = enemy.get("intent", {})

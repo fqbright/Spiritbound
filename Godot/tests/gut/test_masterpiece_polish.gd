@@ -65,8 +65,8 @@ func test_evaluate_deck_archetype():
 	game.profile = SpiritSave.defaults(content)
 	var shop_deck := ShopDeckScreen.new(game)
 
-	# Fire deck
-	var fire_deck := ["cinder_slash", "samadhiFire", "foxfire", "defend", "strike"]
+	# Fire deck (3 collectible fire cards; Starter cards are excluded from archetype scoring)
+	var fire_deck := ["cinder_slash", "samadhiFire", "emberClaw", "defend", "strike"]
 	var fire_arch: Dictionary = shop_deck._evaluate_deck_archetype(fire_deck)
 	assert_eq(fire_arch.icon, "▲", "Fire deck produces clean Xianxia fire glyph")
 	assert_eq(str(fire_arch.get("icon_path", "")), "res://assets/icons/rune_burning.png", "Fire deck exposes painted icon_path")

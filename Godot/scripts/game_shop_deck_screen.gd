@@ -1569,6 +1569,8 @@ func _evaluate_deck_archetype(p_deck: Array) -> Dictionary:
 	var counts := {"fire": 0, "poison": 0, "stone": 0, "thunder": 0, "gale": 0, "water": 0}
 	for cid in p_deck:
 		var c := g.content.card(cid)
+		if str(c.get("rarity", "")) == "Starter":
+			continue
 		var el: String = str(c.get("element", "")).to_lower()
 		if el == "wind":
 			el = "gale"
@@ -1631,6 +1633,8 @@ func _calc_preset_archetype(p_deck: Array) -> String:
 	var counts := {"fire": 0, "frost": 0, "water": 0, "thunder": 0, "gale": 0, "stone": 0, "poison": 0}
 	for cid in p_deck:
 		var c := g.content.card(cid)
+		if str(c.get("rarity", "")) == "Starter":
+			continue
 		var el: String = str(c.get("element", "")).to_lower()
 		if el in counts:
 			counts[el] += 1
@@ -1731,43 +1735,55 @@ func _render_archetype_synergy_compass(parent: Control) -> Control:
 	if parent == null or not is_instance_valid(parent): return null
 	var deck: Array = g.profile.deck if (g.profile and g.profile.get("deck") is Array) else []
 	var counts := {"fire": 0, "water": 0, "frost": 0, "thunder": 0, "gale": 0, "stone": 0, "poison": 0, "void": 0, "spirit": 0}
+	var stance_counts := {"fire": 0, "water": 0, "frost": 0, "thunder": 0, "gale": 0, "stone": 0, "poison": 0, "void": 0, "spirit": 0}
 	for cid in deck:
 		var c := g.content.card(cid)
 		var el: String = str(c.get("element", "")).to_lower()
+		var mapped_el: String = ""
 		if el in counts:
-			counts[el] += 1
+			mapped_el = el
 		elif el == "ice":
-			counts["frost"] += 1
+			mapped_el = "frost"
 		elif el == "wind":
-			counts["gale"] += 1
+			mapped_el = "gale"
+		if not mapped_el.is_empty():
+			counts[mapped_el] += 1
+			if str(c.get("rarity", "")) != "Starter":
+				stance_counts[mapped_el] += 1
 
 	var water_frost: int = counts["frost"] + counts["water"]
-	var thunder_gale: int = counts["thunder"] + counts["gale"]
 	var fire_cnt: int = counts["fire"]
 	var stone_cnt: int = counts["stone"]
 	var poison_cnt: int = counts["poison"]
 	var void_cnt: int = counts["void"]
 
+	var st_water_frost: int = stance_counts["frost"] + stance_counts["water"]
+	var st_thunder_gale: int = stance_counts["thunder"] + stance_counts["gale"]
+	var st_fire_cnt: int = stance_counts["fire"]
+	var st_stone_cnt: int = stance_counts["stone"]
+	var st_poison_cnt: int = stance_counts["poison"]
+	var st_void_cnt: int = stance_counts["void"]
+
 	var top_type := "balanced"
 	var max_cnt := 0
 
-	if fire_cnt > max_cnt:
-		max_cnt = fire_cnt
+	if st_fire_cnt > max_cnt:
+		max_cnt = st_fire_cnt
 		top_type = "fire"
-	if water_frost > max_cnt:
-		max_cnt = water_frost
+	if st_water_frost > max_cnt:
+		max_cnt = st_water_frost
 		top_type = "frost"
-	if thunder_gale > max_cnt:
-		max_cnt = thunder_gale
+	if st_thunder_gale > max_cnt:
+		max_cnt = st_thunder_gale
 		top_type = "thunder"
-	if stone_cnt > max_cnt:
-		max_cnt = stone_cnt
+	if st_stone_cnt > max_cnt:
+		max_cnt = st_stone_cnt
 		top_type = "stone"
-	if poison_cnt > max_cnt:
-		max_cnt = poison_cnt
+	if st_poison_cnt > max_cnt:
+		max_cnt = st_poison_cnt
 		top_type = "poison"
-	if void_cnt > max_cnt:
-		max_cnt = void_cnt
+	if st_void_cnt > max_cnt:
+		max_cnt = st_void_cnt
 		top_type = "void"
 
 	if max_cnt < 3:
@@ -2561,11 +2577,18 @@ func _deck_card_tile(card: Dictionary, owned: int) -> Control:
 
 	return tile
 
+func _close_card_detail_modal() -> void:
+	if g.overlay == null: return
+	var existing: Node = g.overlay.get_node_or_null("CardDetailModal")
+	if existing != null:
+		if existing.get_parent(): existing.get_parent().remove_child(existing)
+		existing.queue_free()
+
 func _show_card_detail_modal(card: Dictionary) -> void:
 	if g.overlay == null: return
+	_close_card_detail_modal()
 	var modal := g._modal_dialog("CardDetailModal", func():
-		var ex: Node = g.overlay.get_node_or_null("CardDetailModal")
-		if ex: ex.queue_free()
+		_close_card_detail_modal()
 	)
 
 	var center := CenterContainer.new()
@@ -2574,7 +2597,7 @@ func _show_card_detail_modal(card: Dictionary) -> void:
 	modal.add_child(center)
 
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(330, 520)
+	panel.custom_minimum_size = Vector2(330, 540)
 	var accent := g._card_color(card)
 	panel.add_theme_stylebox_override("panel", g._panel(Color("0f1f26"), 16, accent))
 	center.add_child(panel)
@@ -2585,6 +2608,7 @@ func _show_card_detail_modal(card: Dictionary) -> void:
 	panel.add_child(pad)
 
 	var vbox := VBoxContainer.new()
+	vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vbox.add_theme_constant_override("separation", 8)
 	pad.add_child(vbox)
 
@@ -2594,11 +2618,24 @@ func _show_card_detail_modal(card: Dictionary) -> void:
 	title_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title_lbl)
 
-	var close_btn := g._button("✕", func(): modal.queue_free(), Color("1c333a"), Vector2(44, 44))
+	var close_btn := g._button("✕", func(): _close_card_detail_modal(), Color("1c333a"), Vector2(44, 44))
 	close_btn.name = "CardDetailCloseBtn"
 	close_btn.size_flags_horizontal = Control.SIZE_SHRINK_END
 	head.add_child(close_btn)
 	vbox.add_child(head)
+
+	var scroll := TouchScrollContainer.new()
+	scroll.name = "CardDetailScroll"
+	scroll.allow_vertical = true
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vbox.add_child(scroll)
+
+	var body_vbox := VBoxContainer.new()
+	body_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body_vbox.add_theme_constant_override("separation", 8)
+	scroll.add_child(body_vbox)
 
 	var art_box := CenterContainer.new()
 	var art_frame := Panel.new()
@@ -2628,7 +2665,7 @@ func _show_card_detail_modal(card: Dictionary) -> void:
 	cost_badge.position = Vector2(4, 4)
 	art_frame.add_child(cost_badge)
 	art_box.add_child(art_frame)
-	vbox.add_child(art_box)
+	body_vbox.add_child(art_box)
 
 	var info_row := HBoxContainer.new()
 	info_row.add_theme_constant_override("separation", 6)
@@ -2638,10 +2675,10 @@ func _show_card_detail_modal(card: Dictionary) -> void:
 	cost_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cost_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	info_row.add_child(cost_lbl)
-	vbox.add_child(info_row)
+	body_vbox.add_child(info_row)
 
 	var desc_lbl := g._label(g._card_description(card), 11, Color("cbd5e1"), HORIZONTAL_ALIGNMENT_LEFT, true)
-	vbox.add_child(desc_lbl)
+	body_vbox.add_child(desc_lbl)
 
 	var branch_box := PanelContainer.new()
 	branch_box.add_theme_stylebox_override("panel", g._panel(Color("162c35"), 8, Color("20404a")))
@@ -2685,7 +2722,7 @@ func _show_card_detail_modal(card: Dictionary) -> void:
 		var affix_lbl := g._label(g.tf("ui.card_detail_affix_fmt", [a_name, a_desc]), 10, Color("7dd3fc"), HORIZONTAL_ALIGNMENT_LEFT, true)
 		affix_lbl.name = "CardDetailAffixLabel"
 		b_vbox.add_child(affix_lbl)
-	vbox.add_child(branch_box)
+	body_vbox.add_child(branch_box)
 
 	var act_row := HBoxContainer.new()
 	act_row.add_theme_constant_override("separation", 8)
@@ -2697,7 +2734,7 @@ func _show_card_detail_modal(card: Dictionary) -> void:
 
 	var minus_btn := g._button(g.t("ui.card_detail_remove_btn"), func():
 		_deck_change(card.id, -1)
-		modal.queue_free()
+		_close_card_detail_modal()
 		_show_card_detail_modal(card)
 	, Color("593b32"), Vector2(68, 44))
 	minus_btn.name = "DetailMinusBtn"
@@ -2706,18 +2743,31 @@ func _show_card_detail_modal(card: Dictionary) -> void:
 
 	var plus_btn := g._button(g.t("ui.card_detail_add_btn"), func():
 		_deck_change(card.id, 1)
-		modal.queue_free()
+		_close_card_detail_modal()
 		_show_card_detail_modal(card)
 	, Color("245247"), Vector2(68, 44))
 	plus_btn.name = "DetailPlusBtn"
 	plus_btn.disabled = in_deck >= owned or g.profile.deck.size() >= 25
 	act_row.add_child(plus_btn)
-	vbox.add_child(act_row)
+	body_vbox.add_child(act_row)
+
+	var is_curse_card: bool = str(card.get("kind", "")).to_lower() == "curse" or str(card.get("rarity", "")).to_lower() == "curse"
+	if owned > 0 and not is_curse_card:
+		var has_affix: bool = not affix_id.is_empty() and SpiritContent.CARD_AFFIXES.has(affix_id)
+		var temper_btn := g._button(g.t("ui.temper_affix_reroll_btn") if has_affix else g.t("ui.temper_affix_btn"), func():
+			_request_temper_affix(card, func():
+				_close_card_detail_modal()
+				_show_card_detail_modal(card)
+			)
+		, Color("163d4f") if has_affix else Color("173442"), Vector2(0, 44))
+		temper_btn.name = "TemperAffixBtn_%s" % card.id
+		temper_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		temper_btn.add_theme_color_override("font_color", Color("7dd3fc"))
+		body_vbox.add_child(temper_btn)
 
 	var foil_btn := g._button("✦ " + g.t("ui.foil_inscribed_tag") if is_foil else "✦ " + g.t("ui.foil_btn_short"), func():
 		_request_foil_reforge(card, func():
-			if modal != null and is_instance_valid(modal):
-				modal.queue_free()
+			_close_card_detail_modal()
 			_show_card_detail_modal(card)
 		)
 	, Color("3d2c0b") if is_foil else Color("1e2a30"), Vector2(0, 44))
@@ -2725,7 +2775,94 @@ func _show_card_detail_modal(card: Dictionary) -> void:
 	foil_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if is_foil:
 		foil_btn.add_theme_color_override("font_color", Color("ffd700"))
-	vbox.add_child(foil_btn)
+	body_vbox.add_child(foil_btn)
+
+func _request_temper_affix(card: Dictionary, on_confirmed: Callable = Callable()) -> void:
+	var dust_cost := 30
+	var cur_dust: int = int(g.profile.get("spirit_dust", 0))
+	if cur_dust < dust_cost:
+		g._toast(g.tf("ui.temper_affix_need_dust_fmt", dust_cost), Color("ff8a8a"))
+		return
+	if g.overlay == null:
+		return
+	var close_confirm := func():
+		if g.overlay == null: return
+		var ex: Node = g.overlay.get_node_or_null("TemperAffixConfirmModal")
+		if ex != null:
+			if ex.get_parent(): ex.get_parent().remove_child(ex)
+			ex.queue_free()
+	close_confirm.call()
+	var confirm_modal := g._modal_dialog("TemperAffixConfirmModal", close_confirm)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	confirm_modal.add_child(center)
+
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(316, 0)
+	panel.add_theme_stylebox_override("panel", g._panel(Color("112028"), 14, Color("38bdf8")))
+	center.add_child(panel)
+
+	var pad := MarginContainer.new()
+	for s in ["left", "right"]: pad.add_theme_constant_override("margin_%s" % s, 16)
+	for s in ["top", "bottom"]: pad.add_theme_constant_override("margin_%s" % s, 14)
+	panel.add_child(pad)
+
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 12)
+	pad.add_child(col)
+
+	col.add_child(g._label(g.t("ui.temper_affix_confirm_title"), 16, Color("7dd3fc"), HORIZONTAL_ALIGNMENT_CENTER))
+	var card_name: String = g.content.text(card.nameKey, g.lang)
+	col.add_child(g._label(g.tf("ui.temper_affix_confirm_desc_fmt", [dust_cost, card_name]), 11, g.TEXT, HORIZONTAL_ALIGNMENT_CENTER, true))
+
+	var btn_row := HBoxContainer.new()
+	btn_row.add_theme_constant_override("separation", 10)
+	var cancel_btn := g._button(g.t("ui.cancel"), close_confirm, Color("1c333a"), Vector2(0, 44))
+	cancel_btn.name = "TemperAffixCancelBtn"
+	cancel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_row.add_child(cancel_btn)
+
+	var ok_btn := g._button(g.t("ui.temper_affix_confirm_btn"), func():
+		close_confirm.call()
+		_apply_temper_affix(card, dust_cost)
+		if on_confirmed.is_valid():
+			on_confirmed.call()
+	, Color("164e63"), Vector2(0, 44))
+	ok_btn.name = "TemperAffixConfirmBtn"
+	ok_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_row.add_child(ok_btn)
+	col.add_child(btn_row)
+
+func _apply_temper_affix(card: Dictionary, dust_cost: int = 30) -> void:
+	var cur_dust: int = int(g.profile.get("spirit_dust", 0))
+	if cur_dust < dust_cost:
+		g._toast(g.tf("ui.temper_affix_need_dust_fmt", dust_cost), Color("ff8a8a"))
+		return
+	if not (g.profile.get("card_affixes") is Dictionary):
+		g.profile["card_affixes"] = {}
+	var cid: String = str(card.get("id", ""))
+	var cur_affix: String = str(g.profile.card_affixes.get(cid, ""))
+	var candidates: Array[String] = []
+	for k in SpiritContent.CARD_AFFIXES.keys():
+		var ks: String = str(k)
+		if ks != cur_affix:
+			candidates.append(ks)
+	if candidates.is_empty():
+		for k in SpiritContent.CARD_AFFIXES.keys():
+			candidates.append(str(k))
+	if candidates.is_empty():
+		return
+	var picked: String = candidates[randi() % candidates.size()]
+	g.profile.spirit_dust = cur_dust - dust_cost
+	g.profile.card_affixes[cid] = picked
+	SpiritSave.write(g.profile)
+	var info: Dictionary = SpiritContent.CARD_AFFIXES[picked]
+	var a_name: String = str(info.get("prefix_en" if g.lang == "en" else "prefix_zh", picked)).strip_edges()
+	if a_name.ends_with("·"):
+		a_name = a_name.substr(0, a_name.length() - 1)
+	var a_desc: String = str(info.get("desc_en" if g.lang == "en" else "desc_zh", ""))
+	g._toast(g.tf("ui.temper_affix_success_toast", [a_name, a_desc]), Color("7dd3fc"))
 
 func _request_foil_reforge(card: Dictionary, on_confirmed: Callable = Callable()) -> void:
 	if not (g.profile.get("foil_cards") is Array):
@@ -3331,8 +3468,9 @@ func _build_rune_tab(list: VBoxContainer) -> void:
 			actions.add_child(socket_btn)
 
 func _close_reforge_modal() -> void:
-	if g.overlay.has_node("ReforgeModal"):
+	if g.overlay != null and g.overlay.has_node("ReforgeModal"):
 		var existing: Node = g.overlay.get_node("ReforgeModal")
+		if existing.get_parent(): existing.get_parent().remove_child(existing)
 		existing.queue_free()
 
 func show_reforge_modal(item_id: String) -> void:
@@ -3360,6 +3498,7 @@ func show_reforge_modal(item_id: String) -> void:
 	panel.add_child(pad)
 
 	var vbox := VBoxContainer.new()
+	vbox.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	vbox.add_theme_constant_override("separation", 10)
 	pad.add_child(vbox)
 
@@ -3367,6 +3506,7 @@ func show_reforge_modal(item_id: String) -> void:
 
 func _populate_reforge_modal(vbox: VBoxContainer, item: Dictionary) -> void:
 	for ch in vbox.get_children():
+		vbox.remove_child(ch)
 		ch.queue_free()
 
 	var tier: int = int(g.profile.get("equipment_tiers", {}).get(item.id, 0))
@@ -3389,13 +3529,26 @@ func _populate_reforge_modal(vbox: VBoxContainer, item: Dictionary) -> void:
 	header_row.add_child(close_btn)
 	vbox.add_child(header_row)
 
+	var scroll := TouchScrollContainer.new()
+	scroll.name = "ReforgeModalScroll"
+	scroll.allow_vertical = true
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	vbox.add_child(scroll)
+
+	var body_col := VBoxContainer.new()
+	body_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body_col.add_theme_constant_override("separation", 10)
+	scroll.add_child(body_col)
+
 	# 2. Currency bar (Gold & Spirit Dust) — same designed icons as the HUD, not ◈/✧ glyphs.
 	var currency_row := HBoxContainer.new()
 	currency_row.add_theme_constant_override("separation", 14)
 	currency_row.alignment = BoxContainer.ALIGNMENT_BEGIN
 	currency_row.add_child(g._currency_amount("gold", int(g.profile.gold), 20, g.GOLD, 12))
 	currency_row.add_child(g._currency_amount("dust", int(g.profile.spirit_dust), 20, Color("80d6ff"), 12))
-	vbox.add_child(currency_row)
+	body_col.add_child(currency_row)
 
 	# 3. Item Card Showcase
 	var item_box := PanelContainer.new()
@@ -3421,7 +3574,7 @@ func _populate_reforge_modal(vbox: VBoxContainer, item: Dictionary) -> void:
 
 	var cur_desc: String = g.content.equip_detail_tiered(item, tier, g.lang)
 	item_info.add_child(g._label(cur_desc, 10, g.JADE, HORIZONTAL_ALIGNMENT_LEFT, true))
-	vbox.add_child(item_box)
+	body_col.add_child(item_box)
 
 	# 4. Reforge Section (进阶重铸)
 	var reforge_box := PanelContainer.new()
@@ -3443,7 +3596,7 @@ func _populate_reforge_modal(vbox: VBoxContainer, item: Dictionary) -> void:
 		var next_desc: String = g.content.equip_detail_tiered(item, tier + 1, g.lang)
 
 		reforge_col.add_child(g._label(g.tf("ui.reforge_next_tier", "【%s】" % next_tier_str), 10, g.content.equip_tier_color(tier + 1), HORIZONTAL_ALIGNMENT_LEFT))
-		reforge_col.add_child(g._label(next_desc, 9, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+		reforge_col.add_child(g._label(next_desc, 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
 		var cost_lbl := g._label(g.tf("ui.reforge_cost_fmt", [gold_cost, dust_cost]), 10, g.GOLD if (g.profile.gold >= gold_cost and g.profile.spirit_dust >= dust_cost) else Color("ff7373"), HORIZONTAL_ALIGNMENT_LEFT)
 		reforge_col.add_child(cost_lbl)
@@ -3466,7 +3619,7 @@ func _populate_reforge_modal(vbox: VBoxContainer, item: Dictionary) -> void:
 		reforge_col.add_child(up_btn)
 	else:
 		reforge_col.add_child(g._label(g.t("ui.reforge_maxed"), 11, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER))
-	vbox.add_child(reforge_box)
+	body_col.add_child(reforge_box)
 
 	# 5. Inscriptions Section (灵纹洗练)
 	var inscribe_box := PanelContainer.new()
@@ -3495,14 +3648,14 @@ func _populate_reforge_modal(vbox: VBoxContainer, item: Dictionary) -> void:
 			if slot_idx < current_inscriptions.size():
 				var aff: Dictionary = current_inscriptions[slot_idx]
 				var aff_txt: String = g.content.inscription_text(aff, g.lang)
-				var aff_lbl := g._label(g.t("ui.inscribe_affix_prefix") + aff_txt, 10, Color("78e9ff"), HORIZONTAL_ALIGNMENT_LEFT)
+				var aff_lbl := g._label(g.t("ui.inscribe_affix_prefix") + aff_txt, 10, Color("78e9ff"), HORIZONTAL_ALIGNMENT_LEFT, true)
 				slot_pad.add_child(aff_lbl)
 			else:
-				var empty_lbl := g._label(g.t("ui.inscribe_empty"), 9, Color("4a6870"), HORIZONTAL_ALIGNMENT_LEFT)
+				var empty_lbl := g._label(g.t("ui.inscribe_empty"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true)
 				slot_pad.add_child(empty_lbl)
 		else:
 			var lock_tier_str: String = g.content.equip_tier_name(slot_idx + 1, g.lang)
-			var lock_lbl := g._label(g.tf("ui.inscribe_slot_locked", lock_tier_str), 9, Color("35454a"), HORIZONTAL_ALIGNMENT_LEFT)
+			var lock_lbl := g._label(g.tf("ui.inscribe_slot_locked", lock_tier_str), 10, Color("8aa2aa"), HORIZONTAL_ALIGNMENT_LEFT, true)
 			slot_pad.add_child(lock_lbl)
 		inscribe_col.add_child(slot_box)
 
@@ -3510,7 +3663,7 @@ func _populate_reforge_modal(vbox: VBoxContainer, item: Dictionary) -> void:
 	var insc_gold: int = int(inscribe_cost.get("gold", 30))
 	var insc_dust: int = int(inscribe_cost.get("dust", 10))
 
-	var insc_cost_lbl := g._label(g.tf("ui.inscribe_cost_fmt", [insc_gold, insc_dust]), 9, g.GOLD if (g.profile.gold >= insc_gold and g.profile.spirit_dust >= insc_dust) else Color("ff7373"), HORIZONTAL_ALIGNMENT_LEFT)
+	var insc_cost_lbl := g._label(g.tf("ui.inscribe_cost_fmt", [insc_gold, insc_dust]), 10, g.GOLD if (g.profile.gold >= insc_gold and g.profile.spirit_dust >= insc_dust) else Color("ff7373"), HORIZONTAL_ALIGNMENT_LEFT)
 	inscribe_col.add_child(insc_cost_lbl)
 
 	var can_inscribe: bool = unlocked_slots > 0 and g.profile.gold >= insc_gold and g.profile.spirit_dust >= insc_dust
@@ -3534,7 +3687,7 @@ func _populate_reforge_modal(vbox: VBoxContainer, item: Dictionary) -> void:
 	inscribe_btn.disabled = not can_inscribe
 	inscribe_col.add_child(inscribe_btn)
 
-	vbox.add_child(inscribe_box)
+	body_col.add_child(inscribe_box)
 
 func _show_card_inscribe_modal(selected_card_id: String = "") -> void:
 	if g.overlay == null: return
