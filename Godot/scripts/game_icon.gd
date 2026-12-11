@@ -55,6 +55,7 @@ func _draw() -> void:
 		"drop": _draw_drop_body(s)
 		"eye": _draw_eye_body(s)
 		"mist": _draw_mist_body(s)
+		"elixir": _draw_elixir_body(s)
 		_: _draw_sword_body(s)
 	if not flourish.is_empty(): _draw_mark(flourish, s, Vector2(s, s) / 2.0, s * 0.34)
 
@@ -299,6 +300,20 @@ func _draw_profile_body(s: float) -> void:
 		c + Vector2(0.28, 0.34) * s,
 	])
 	draw_colored_polygon(torso, icon_color)
+
+# Xianxia jade elixir gourd (calabash silhouette with stopper, silk waist tie, and glint).
+func _draw_elixir_body(s: float) -> void:
+	var c := Vector2(s, s) / 2.0
+	# Stopper neck cap
+	draw_rect(Rect2(c + Vector2(-0.09, -0.44) * s, Vector2(0.18, 0.10) * s), icon_color.lightened(0.2))
+	# Upper gourd bulb
+	draw_circle(c + Vector2(0.0, -0.20) * s, s * 0.16, icon_color)
+	# Lower gourd belly
+	draw_circle(c + Vector2(0.0, 0.16) * s, s * 0.27, icon_color)
+	# Silk waist cinch between bulbs
+	draw_line(c + Vector2(-0.15, -0.05) * s, c + Vector2(0.15, -0.05) * s, Color("dab56e"), maxf(1.2, s * 0.08))
+	# Subtle jade specular glint on lower belly
+	draw_circle(c + Vector2(-0.08, 0.09) * s, s * 0.06, Color(1.0, 1.0, 1.0, 0.65))
 
 # Crisp vector padlock silhouette: semicircular shackle + solid body + keyhole cutout
 func _draw_lock_body(s: float) -> void:

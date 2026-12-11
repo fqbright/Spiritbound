@@ -351,7 +351,7 @@ func test_camp_celestial_icon_and_challenges_dock_signifiers() -> void:
 		if cel_icon != null:
 			assert_not_null(cel_icon.texture, "[%s] CelestialTimeIcon has valid texture" % lang_code)
 
-		# 2. Challenges 4 section-jump buttons have "▾ " prefix, fit width, and highlight on press
+		# 2. Challenges 4 section-jump buttons have "◈ " prefix, fit width, and highlight on press
 		game.show_challenges()
 		await _settle_frames(2)
 
@@ -362,8 +362,8 @@ func test_camp_celestial_icon_and_challenges_dock_signifiers() -> void:
 			assert_not_null(btn, "[%s] ChallengeDock_%s exists" % [lang_code, band_id])
 			if btn != null:
 				dock_btns[band_id] = btn
-				assert_true(btn.text.begins_with("▾ "),
-					"[%s] ChallengeDock_%s begins with '▾ ': '%s'" % [lang_code, band_id, btn.text])
+				assert_true(btn.text.begins_with("◈ "),
+					"[%s] ChallengeDock_%s begins with '◈ ': '%s'" % [lang_code, band_id, btn.text])
 				var fs: int = btn.get_theme_font_size("font_size")
 				assert_eq(fs, 11, "[%s] ChallengeDock_%s font size is 11pt" % [lang_code, band_id])
 				if game.font_cjk != null and btn.size.x > 0.0:

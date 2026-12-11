@@ -20,7 +20,33 @@ holding a phone. Nothing here would have failed a headless test — a 26-pixel-t
 Thresholds are borrowed, not invented: 44x44 pt is Apple's HIG minimum for a hit target; 4.5:1 and
 3.0:1 are WCAG 2.1 AA for normal and large text.
 
-## Measured state (Milestone #031 — 16 screens × 2 locales = 32 audits)
+## Measured state (Milestone #032 — 16 screens × 2 locales = 32 audits)
+
+Milestone #032 completed flagship polish across all four pillars while preserving a spotless **0-defect** bilingual audit across all 32 screens (0 touch<44pt, 0 clipped/overflow, 0 low contrast, 0 truncated, 0 `≤ 9pt` nodes, and −42 `10pt` nodes uplifted to `11pt`): prevented overcap Spirit Jade waste in `can_recharge_stamina_with_jade()` / `recharge_stamina_with_jade()` (`cur <= STAMINA_OVERCAP_MAX - gain_stamina`) with disabled `BTN_BORDER_SLATE` styling and differentiated error toasts across Treasury & Stamina modals, unified all 7 legacy `体力` keys to `灵力` while separating Combat Energy (`能量`) in `qi_pill.desc_zh`, centralized Season Pass level/XP math in `SpiritContent.season_pass_level_for_xp()`/`season_pass_xp_in_level()`, hardened Season Pass tier/bulk claims with level & fail-closed `PurchaseService.has_premium()` guards + 0-claimable no-op + slate disabled `SeasonPassClaimAllBtn`, guarded `_claim_compendium_milestone()` against live discovery percentage, and unified `CombatPillModal` / `CombatQuickPillConfirmModal` with live stock re-validation & accurate `pill_used` event payloads (`healed == 0` under `no_heal`); showcased all 5 hand-painted `battle_arena_0..4.jpg` illustrations at `0.78`/`0.72` alpha (`0.14` tint, `0.12` terrain wash) with `BattleTopHudScrim` & `BattleBottomHandScrim`, reframed Battle Hero/Fox Tail/Pouch/Familiar/SidePanel with zero overlap, added Xianxia `GameIcon("elixir")` on `QuickPouchIcon`, centered `PlayerAwakeningAura.pivot_offset`, and layered Camp `HeroSpotlightSceneBg` + `HeroSpotlightVignette`; removed duplicate `battle_victory` fanfare in `RewardsScreen` & Tribulation ceremony, locked `TONAL_SFX` to exact `pitch_scale == 1.0`, exempted `attack_heavy` from pentatonic octave scaling while removing jitter from `card_play`/`attack_slash` combo ladders, cleaned up `battle_tension_music` on battle-to-battle stream switches, added shutdown-safe `play_sfx_delayed()` and wired complete economy/combat SFX plus single-fire locked buttons (`sfx_error.wav` only); rebuilt `DeckElementScrollWrap` as a zero-shift `HBoxContainer` with fixed gutters, unified `BTN_ACTIVE_JADE` + `BTN_BORDER_SLATE` borders across Battle/Rewards/Camp/Codex, added WCAG AA `ChapterPlaqueBackdrop`, softened guest `HeaderLoginBtn`, switched `ChallengeDock_*` to `"◈ "`, added 2-line Codex milestone reward previews, and uplifted key body copy from `10pt` to `11pt`.
+
+| Screen | `zh-Hans` touch<44 | `en` touch<44 | cut off / overflow | low contrast | truncated | `≤ 9pt` nodes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 01 map | 0 | 0 | 0 | 0 | 0 | 0 |
+| 02 battle | 0 | 0 | 0 | 0 | 0 | 0 |
+| 03 rewards | 0 | 0 | 0 | 0 | 0 | 0 |
+| 04 shop | 0 | 0 | 0 | 0 | 0 | 0 |
+| 05 deck | 0 | 0 | 0 | 0 | 0 | 0 |
+| 06 camp | 0 | 0 | 0 | 0 | 0 | 0 |
+| 07 treasury | 0 | 0 | 0 | 0 | 0 | 0 |
+| 08 codex | 0 | 0 | 0 | 0 | 0 | 0 |
+| 09 challenges | 0 | 0 | 0 | 0 | 0 | 0 |
+| 10 title | 0 | 0 | 0 | 0 | 0 | 0 |
+| 11 account setup | 0 | 0 | 0 | 0 | 0 | 0 |
+| 12 settings modal | 0 | 0 | 0 | 0 | 0 | 0 |
+| 13 season pass | 0 | 0 | 0 | 0 | 0 | 0 |
+| 14 deck expanded | 0 | 0 | 0 | 0 | 0 | 0 |
+| 15 loadout equipment | 0 | 0 | 0 | 0 | 0 | 0 |
+| 16 loadout runes | 0 | 0 | 0 | 0 | 0 | 0 |
+| **total (32 audits)** | **0** | **0** | **0** | **0** | **0** | **0** |
+
+Font-size distribution across all 32 audits: **0** nodes at ≤ 9pt, **774** at 10pt, **357** at 11pt, **787** at 12pt+.
+
+## Historical measured state (Milestone #031 — 16 screens × 2 locales = 32 audits)
 
 Milestone #031 delivered flagship launch polish across all four pillars while preserving a spotless **0-defect** bilingual audit across all 32 screens (0 touch<44pt, 0 clipped/overflow, 0 low contrast, 0 truncated, 0 `≤ 9pt` nodes): separated `phoenixMail` (`phoenix_mail_used`) and `phoenixFeather` (`phoenix_feather_used`) revive flags while preserving `phoenix_used` backwards compatibility; added `STAMINA_OVERCAP_MAX := 150` guard in `recharge_stamina_with_jade()` and disabled both `TreasuryRechargeStaminaBtn` and `StaminaRechargeBtn` at cap with localized `ui.stamina_recharge_at_cap`; routed `HandCard._on_touch_down()` and `_toggle_haptics()` through `_haptic()` (zero raw `Input.vibrate_handheld()` outside `_haptic()`); unified Boss Phase 2 music trigger parity via `_is_boss_enemy()` + `_sync_combat_audio_dynamics()` (including `boss_phase_transition`, `damage_dealt`, and `CombatUndoBtn` rollback); added reusable `_bind_scroll_safe_tap()` on Deck card tiles and Map `ChapterPlaque`; re-synthesized `battle_tension_drums.wav` via `Godot/tools/fix_audio_m31.py` (`-25.00 dBFS` RMS, `99.5%` spectral energy in 150–2400 Hz, `0.000000` loop jump, `6.6–8.7 dB` acoustic tuck below all 5 `battle_stage_0..4.wav` tracks with Low-HP at `base_db - 4.5`) and applied 15 ms zero-crossing half-cosine tail fades across all 24 SFX WAVs (16 repaired to `0.00000` end amplitude) plus complete semantic SFX coverage across Shop, Crafting, Treasury, and Loadout; generated 5 distinct horizon-grounded Xianxia portrait battle arenas (`battle_arena_0..4.jpg`) and localized calligraphic wordmarks (`spiritbound_logo_zh.png` with vermilion seal stamp + `spiritbound_logo_en.png` without legacy subtext) plus circular Title/Account medallions; refined Battle `FamiliarCompanion` (`x=[154..198]` with inset icon + high-contrast dark ink-jade `FamiliarChargePill`) cleanly separated from `PlayerSidePanel` (`x=[204..364]`), enlarged Deck tiles to `176×304` (`CardInfoBox` at `y=152`, smooth `GradientTexture2D` ink-wash scrim), unified Shop painted badges + muted antique-gold/deep-jade borders + `BTN_PRIMARY_LACQUER` CTAs + Camp bust-cropped `AtlasTexture` hero thumbnails with `HeroQuickRimHalo`; shifted `kind.*`/`element.*` to Title Case with unclipped `<= 41.5px` 10pt battle fan labels, added `DeckElementScrollWrap` left/right ink-fade chevron hints, and grouped secondary Title auth actions inside a calm dark ink-glass `TitleAccountTray`.
 

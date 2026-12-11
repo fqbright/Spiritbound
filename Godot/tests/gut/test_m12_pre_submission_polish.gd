@@ -313,12 +313,10 @@ func test_hud_and_locked_badge_polish() -> void:
 
 		var quick_btn: Button = game.root.find_child("CombatQuickPouchBtn", true, false) as Button
 		assert_not_null(quick_btn, "[%s] CombatQuickPouchBtn exists" % lang_code)
-		var q_paths: Array[String] = []
-		_collect_texture_paths(quick_btn, q_paths)
-		var has_stamina_icon := false
-		for qp in q_paths:
-			if "hud_stamina.png" in qp: has_stamina_icon = true
-		assert_true(has_stamina_icon, "[%s] CombatQuickPouchBtn uses hud_stamina.png when unused" % lang_code)
+		var q_icon: GameIcon = quick_btn.find_child("QuickPouchIcon", true, false) as GameIcon
+		assert_not_null(q_icon, "[%s] CombatQuickPouchBtn renders vector GameIcon QuickPouchIcon when unused" % lang_code)
+		if q_icon != null:
+			assert_eq(q_icon.kind, "elixir", "[%s] QuickPouchIcon uses Xianxia 'elixir' gourd silhouette" % lang_code)
 		var q_texts: Array[String] = []
 		_collect_texts(quick_btn, q_texts)
 		for qt in q_texts:

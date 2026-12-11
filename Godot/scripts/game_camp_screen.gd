@@ -69,9 +69,9 @@ func _build_compendium_milestones_bar(pct: int) -> Control:
 	pad.add_child(stack)
 
 	var title_row := HBoxContainer.new()
-	title_row.add_child(g._label(g.t("ui.compendium_milestones_title"), 10, g.JADE))
+	title_row.add_child(g._label(g.t("ui.compendium_milestones_title"), 11, g.JADE))
 	var sp := Control.new(); sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL; title_row.add_child(sp)
-	title_row.add_child(g._label("%d%%" % pct, 10, g.GOLD))
+	title_row.add_child(g._label("%d%%" % pct, 11, g.GOLD))
 	stack.add_child(title_row)
 
 	var btns_row := HBoxContainer.new()
@@ -82,20 +82,84 @@ func _build_compendium_milestones_bar(pct: int) -> Control:
 	for target in [50, 80, 100]:
 		var is_claimed: bool = claimed.has(target)
 		var is_ready: bool = pct >= target and not is_claimed
-		var text_str: String = "✓ %d%%" % target if is_claimed else (g.tf("ui.compendium_milestone_btn_fmt", target) if is_ready else "")
-		var btn := g._button(text_str, func(): _claim_compendium_milestone(target), g.GOLD if is_ready else Color("1a352c"), Vector2(0, 44))
+		var is_locked: bool = not is_claimed and not is_ready
+		var gold_reward: int = 200 if target == 50 else (500 if target == 80 else 1000)
+		var xp_reward: int = 100
+		var btn_bg: Color = g.BTN_PRIMARY_LACQUER if is_ready else (g.BTN_ACTIVE_JADE if is_claimed else Color("121d22"))
+		var btn := g._button("", func(): _claim_compendium_milestone(target), btn_bg, Vector2(0, 46))
 		btn.name = "MilestoneBtn_%d" % target
 		btn.disabled = not is_ready
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if not is_claimed and not is_ready:
-			g._apply_locked_button_content(btn, "%d%%" % target, 11, g.MUTED, 11.0)
+		btn.set_meta("locked", is_locked)
+		for st_name in ["normal", "hover", "pressed", "disabled"]:
+			var sb: StyleBox = btn.get_theme_stylebox(st_name)
+			if sb is StyleBoxFlat:
+				var sbf := (sb as StyleBoxFlat).duplicate() as StyleBoxFlat
+				sbf.content_margin_left = 4
+				sbf.content_margin_right = 4
+				if is_ready:
+					sbf.border_color = g.GOLD
+					sbf.set_border_width_all(2 if st_name != "disabled" else 1)
+				elif is_claimed:
+					sbf.border_color = g.JADE
+					sbf.set_border_width_all(1)
+				else:
+					sbf.border_color = g.BTN_BORDER_SLATE
+					sbf.set_border_width_all(1)
+				btn.add_theme_stylebox_override(st_name, sbf)
+
+		var holder := CenterContainer.new()
+		holder.name = "MilestoneContentHolder"
+		holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var content_col := VBoxContainer.new()
+		content_col.alignment = BoxContainer.ALIGNMENT_CENTER
+		content_col.add_theme_constant_override("separation", 0)
+		content_col.custom_minimum_size = Vector2(96.0, 0.0)
+		content_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+		var line1 := HBoxContainer.new()
+		line1.alignment = BoxContainer.ALIGNMENT_CENTER
+		line1.add_theme_constant_override("separation", 3)
+		line1.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if is_locked:
+			line1.add_child(g._lock_icon(11.0, g.MUTED))
+			var l1_lbl := g._label("%d%%" % target, 11, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+			l1_lbl.name = "MilestoneLine1"
+			l1_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			line1.add_child(l1_lbl)
+		elif is_claimed:
+			var l1_lbl := g._label("✓ %d%%" % target, 11, Color("fff5dc"), HORIZONTAL_ALIGNMENT_CENTER)
+			l1_lbl.name = "MilestoneLine1"
+			l1_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			line1.add_child(l1_lbl)
 		else:
-			btn.set_meta("locked", false)
+			var l1_lbl := g._label("%s %d%%" % [g.t("ui.quest_claim"), target], 11, Color("fff5dc"), HORIZONTAL_ALIGNMENT_CENTER)
+			l1_lbl.name = "MilestoneLine1"
+			l1_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			line1.add_child(l1_lbl)
+		content_col.add_child(line1)
+
+		var reward_str: String = g.tf("ui.compendium_milestone_reward_fmt", [gold_reward, xp_reward])
+		var l2_col: Color = Color("fde68a") if is_ready else (Color("b7f4de") if is_claimed else g.MUTED)
+		var l2_lbl := g._label(reward_str, 10, l2_col, HORIZONTAL_ALIGNMENT_CENTER)
+		l2_lbl.name = "MilestoneRewardPreview"
+		l2_lbl.clip_text = true
+		l2_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l2_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		content_col.add_child(l2_lbl)
+
+		holder.add_child(content_col)
+		btn.add_child(holder)
 		btns_row.add_child(btn)
 
 	return bar_panel
 
 func _claim_compendium_milestone(target: int) -> void:
+	if not (target in [50, 80, 100]): return
+	var totals: Vector2i = g._compendium_totals()
+	var pct: int = int(round(100.0 * float(totals.x) / maxf(1.0, float(totals.y))))
+	if pct < target: return
 	var claimed: Array = g.profile.get("compendium_milestones_claimed", []).duplicate()
 	if claimed.has(target): return
 	claimed.append(target)
@@ -105,6 +169,8 @@ func _claim_compendium_milestone(target: int) -> void:
 	if target >= 50:
 		g._grant_mastery_xp(100)
 	SpiritSave.write(g.profile)
+	g.play_sfx("chest_open")
+	g.play_sfx_delayed("coin", 0.16, 0.04, -1.5)
 	g._toast(g.tf("ui.compendium_milestone_toast", target), g.GOLD)
 	show_compendium()
 
@@ -1397,7 +1463,7 @@ func show_challenges() -> void:
 			var b: Button = dock_btns[bid]
 			if not is_instance_valid(b): continue
 			var is_sel: bool = (str(bid) == selected_id)
-			var bg_col: Color = Color("214c57") if is_sel else Color("17363e")
+			var bg_col: Color = g.BTN_ACTIVE_JADE if is_sel else Color("17363e")
 			var border_col: Color = Color(str(dock_accents.get(bid, "284c56"))) if is_sel else Color("284c56")
 			for st_name in ["normal", "hover", "pressed"]:
 				var sb := g._button_style(bg_col, 8, border_col, st_name)
@@ -1406,12 +1472,12 @@ func show_challenges() -> void:
 				sb.content_margin_left = 6
 				sb.content_margin_right = 6
 				b.add_theme_stylebox_override(st_name, sb)
-			b.add_theme_color_override("font_color", g._ink_for(bg_col))
+			b.add_theme_color_override("font_color", Color("fff5dc") if is_sel else g._ink_for(bg_col))
 			b.set_meta("active_band", is_sel)
 	for entry in CHALLENGE_BANDS:
 		var band_id: String = str(entry[0])
 		dock_accents[band_id] = str(entry[2])
-		var band_btn := g._button("▾ " + g.t(str(entry[1])), func():
+		var band_btn := g._button("◈ " + g.t(str(entry[1])), func():
 			_style_dock.call(band_id)
 			var target: Node = list.get_node_or_null("ChallengeBand_%s" % band_id)
 			if target != null: scroll.ensure_control_visible(target)
@@ -1484,6 +1550,7 @@ func _prestige_titles_section() -> Control:
 		var t_name: String = g.t(t_info.key)
 		var on_press := func():
 			if not is_unlocked:
+				g.play_sfx("error", 0.04, -4.0)
 				g._toast(g.t("ui.locked"), g.EMBER)
 				return
 			g.profile["prestige_title"] = t_info.key
@@ -1494,19 +1561,24 @@ func _prestige_titles_section() -> Control:
 		var btn: Button = g._button(
 			btn_txt,
 			on_press,
-			Color("2b1b42") if is_active else (Color("1a1f33") if is_unlocked else Color("14161f")),
-			Vector2(0, 44)
+			g.BTN_ACTIVE_JADE if is_active else (Color("152830") if is_unlocked else Color("121d22")),
+			Vector2(0, 44),
+			"" if not is_unlocked else "button"
 		)
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		for st_name in ["normal", "hover", "pressed", "disabled"]:
 			var sb: StyleBox = btn.get_theme_stylebox(st_name)
 			if sb is StyleBoxFlat:
-				var sbf := sb as StyleBoxFlat
+				var sbf := (sb as StyleBoxFlat).duplicate() as StyleBoxFlat
 				sbf.content_margin_left = 6
 				sbf.content_margin_right = 6
 				if is_active:
 					sbf.border_color = g.GOLD
 					sbf.set_border_width_all(2)
+				else:
+					sbf.border_color = g.BTN_BORDER_SLATE
+					sbf.set_border_width_all(1)
+				btn.add_theme_stylebox_override(st_name, sbf)
 		if not is_unlocked:
 			g._apply_locked_button_content(btn, t_name, 10, g.MUTED, 11.0, 134.0)
 		else:
@@ -1517,8 +1589,8 @@ func _prestige_titles_section() -> Control:
 					t_fs -= 1
 			btn.add_theme_font_size_override("font_size", t_fs)
 		if is_active:
-			btn.add_theme_color_override("font_color", Color("fde68a"))
-			btn.add_theme_color_override("font_hover_color", Color("fef08a"))
+			btn.add_theme_color_override("font_color", Color("fff5dc"))
+			btn.add_theme_color_override("font_hover_color", Color("fff5dc"))
 			btn.add_theme_color_override("font_pressed_color", g.GOLD)
 		title_grid.add_child(btn)
 	vbox.add_child(title_grid)
@@ -2047,6 +2119,31 @@ func _hero_spotlight_section() -> Control:
 	]
 	var spotlight_halo_col: Color = spotlight_realm_colors[spotlight_realm_idx]
 
+	var scene_bg := TextureRect.new()
+	scene_bg.name = "HeroSpotlightSceneBg"
+	scene_bg.texture = g._texture("backgrounds/%s" % g.BATTLE_BACKGROUNDS[spotlight_realm_idx % g.BATTLE_BACKGROUNDS.size()])
+	scene_bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scene_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	scene_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	scene_bg.modulate = Color(0.84, 0.92, 0.90, 0.34)
+	scene_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage_holder.add_child(scene_bg)
+
+	var scene_vig := TextureRect.new()
+	scene_vig.name = "HeroSpotlightVignette"
+	scene_vig.texture = g._get_radial_glow_texture(
+		"hero_spotlight_vignette",
+		Color(0.03, 0.07, 0.09, 0.0),
+		Color(0.03, 0.07, 0.09, 0.28),
+		Color(0.03, 0.07, 0.09, 0.78),
+		96
+	)
+	scene_vig.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scene_vig.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	scene_vig.stretch_mode = TextureRect.STRETCH_SCALE
+	scene_vig.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage_holder.add_child(scene_vig)
+
 	var backdrop_halo := TextureRect.new()
 	backdrop_halo.name = "HeroSpotlightBackdropHalo"
 	backdrop_halo.texture = g._get_radial_glow_texture(
@@ -2155,7 +2252,7 @@ func _hero_spotlight_section() -> Control:
 	var mastery_text := g.tf("ui.mastery_level_fmt", hero_level)
 	if hero_level >= 5: mastery_text += " (MAX)"
 	else: mastery_text += " (%d/%d)" % [hero_xp, max_level_xp]
-	details.add_child(g._label("✦ " + mastery_text, 10, Color("9fd8c9")))
+	details.add_child(g._label("✦ " + mastery_text, 11, Color("9fd8c9")))
 
 	var switch_row := HBoxContainer.new()
 	switch_row.add_theme_constant_override("separation", 6)
@@ -3765,10 +3862,10 @@ func _select_abyss_boon(boon: Dictionary) -> void:
 func _has_claimable_season_pass_reward() -> bool:
 	var sp: Dictionary = g.profile.get("season_pass", {})
 	var xp: int = int(sp.get("xp", 0))
-	var current_lvl: int = clampi(1 + int(xp / 200), 1, 20)
+	var current_lvl: int = SpiritContent.season_pass_level_for_xp(xp)
 	var claimed_free: Array = sp.get("claimed_free", [])
 	var claimed_premium: Array = sp.get("claimed_premium", [])
-	var is_premium: bool = bool(sp.get("is_premium", false))
+	var is_premium: bool = PurchaseService.has_premium(g.profile)
 	for l in range(1, current_lvl + 1):
 		if not claimed_free.has(l): return true
 		if is_premium and not claimed_premium.has(l): return true
@@ -3777,9 +3874,9 @@ func _has_claimable_season_pass_reward() -> bool:
 func _season_pass_banner() -> Control:
 	var sp: Dictionary = g.profile.get("season_pass", {})
 	var xp: int = int(sp.get("xp", 0))
-	var lvl: int = clampi(1 + int(xp / 200), 1, 20)
-	var xp_in_level: int = xp % 200 if lvl < 20 else 200
-	var xp_req: int = 200
+	var lvl: int = SpiritContent.season_pass_level_for_xp(xp)
+	var xp_in_level: int = SpiritContent.season_pass_xp_in_level(xp)
+	var xp_req: int = SpiritContent.SEASON_PASS_XP_PER_LEVEL
 
 	var frame := _split_card_frame("res://assets/banners/banner_season_pass.png", true, Color("0e1c22"), g.GOLD, 106.0)
 	var panel: PanelContainer = frame.panel
@@ -3793,7 +3890,7 @@ func _season_pass_banner() -> Control:
 	progress_row.add_theme_constant_override("separation", 8)
 	var lvl_lbl := g._label(g.tf("ui.season_pass_level_fmt", lvl), 11, g.TEXT)
 	progress_row.add_child(lvl_lbl)
-	var xp_lbl := g._label("%d / %d XP" % [xp_in_level, xp_req], 10, g.JADE)
+	var xp_lbl := g._label("%d / %d XP" % [xp_in_level, xp_req], 11, g.JADE)
 	progress_row.add_child(xp_lbl)
 	left.add_child(progress_row)
 
@@ -3867,23 +3964,45 @@ func _apply_pass_reward(reward: Dictionary) -> Dictionary:
 		}
 	return {"type": rtype, "duplicate": false}
 
-func _claim_season_pass_tier(tier: int, is_premium: bool) -> void:
+func _claim_season_pass_tier_quiet(tier: int, is_premium: bool) -> Dictionary:
+	if tier < 1 or tier > SpiritContent.SEASON_PASS_MAX_LEVEL:
+		return {"claimed": false}
 	var sp: Dictionary = g.profile.get("season_pass", {})
+	var current_lvl: int = SpiritContent.season_pass_level_for_xp(int(sp.get("xp", 0)))
+	if tier > current_lvl:
+		return {"claimed": false}
+	if is_premium and not PurchaseService.has_premium(g.profile):
+		return {"claimed": false}
 	var r := _get_season_pass_rewards(tier)
-	var applied: Dictionary = {}
 	if not is_premium:
-		var claimed_free: Array = sp.get("claimed_free", [])
-		if not claimed_free.has(tier):
-			claimed_free.append(tier)
-			sp.claimed_free = claimed_free
-			applied = _apply_pass_reward(r.free)
+		var claimed_free: Array = sp.get("claimed_free", []).duplicate()
+		if claimed_free.has(tier):
+			return {"claimed": false}
+		claimed_free.append(tier)
+		sp.claimed_free = claimed_free
+		var applied: Dictionary = _apply_pass_reward(r.free)
+		return {"claimed": true, "applied": applied}
 	else:
-		var claimed_premium: Array = sp.get("claimed_premium", [])
-		if not claimed_premium.has(tier):
-			claimed_premium.append(tier)
-			sp.claimed_premium = claimed_premium
-			applied = _apply_pass_reward(r.premium)
+		var claimed_premium: Array = sp.get("claimed_premium", []).duplicate()
+		if claimed_premium.has(tier):
+			return {"claimed": false}
+		claimed_premium.append(tier)
+		sp.claimed_premium = claimed_premium
+		var applied: Dictionary = _apply_pass_reward(r.premium)
+		return {"claimed": true, "applied": applied}
+
+func _claim_season_pass_tier(tier: int, is_premium: bool) -> void:
+	var res: Dictionary = _claim_season_pass_tier_quiet(tier, is_premium)
+	if not bool(res.get("claimed", false)):
+		return
+	var applied: Dictionary = res.get("applied", {})
 	SpiritSave.write(g.profile)
+	var rtype: String = str(applied.get("type", "gold"))
+	if rtype in ["equip", "rune", "card", "relic"]:
+		g.play_sfx("chest_open")
+		g.play_sfx_delayed("coin", 0.16, 0.04, -1.5)
+	else:
+		g.play_sfx("coin", 0.04, -1.5)
 	var dup_toast: String = str(applied.get("toast", ""))
 	if bool(applied.get("duplicate", false)) and not dup_toast.is_empty():
 		g._toast(dup_toast, g.GOLD)
@@ -3893,22 +4012,22 @@ func _claim_season_pass_tier(tier: int, is_premium: bool) -> void:
 
 func _claim_all_season_pass() -> void:
 	var sp: Dictionary = g.profile.get("season_pass", {})
-	var xp: int = int(sp.get("xp", 0))
-	var current_lvl: int = clampi(1 + int(xp / 200), 1, 20)
-	var claimed_free: Array = sp.get("claimed_free", []).duplicate()
-	var claimed_premium: Array = sp.get("claimed_premium", []).duplicate()
-	var is_premium: bool = bool(sp.get("is_premium", false))
+	var current_lvl: int = SpiritContent.season_pass_level_for_xp(int(sp.get("xp", 0)))
+	var has_prem: bool = PurchaseService.has_premium(g.profile)
+	var claimed_count: int = 0
 	for l in range(1, current_lvl + 1):
-		var r := _get_season_pass_rewards(l)
-		if not claimed_free.has(l):
-			claimed_free.append(l)
-			_apply_pass_reward(r.free)
-		if is_premium and not claimed_premium.has(l):
-			claimed_premium.append(l)
-			_apply_pass_reward(r.premium)
-	sp.claimed_free = claimed_free
-	sp.claimed_premium = claimed_premium
+		var f_res: Dictionary = _claim_season_pass_tier_quiet(l, false)
+		if bool(f_res.get("claimed", false)):
+			claimed_count += 1
+		if has_prem:
+			var p_res: Dictionary = _claim_season_pass_tier_quiet(l, true)
+			if bool(p_res.get("claimed", false)):
+				claimed_count += 1
+	if claimed_count == 0:
+		return
 	SpiritSave.write(g.profile)
+	g.play_sfx("chest_open")
+	g.play_sfx_delayed("coin", 0.16, 0.04, -1.5)
 	g._toast(g.t("ui.season_pass_all_claimed_toast"), g.GOLD)
 	show_season_pass()
 
@@ -3964,10 +4083,10 @@ func show_season_pass() -> void:
 
 	var sp: Dictionary = g.profile.get("season_pass", {})
 	var xp: int = int(sp.get("xp", 0))
-	var current_lvl: int = clampi(1 + int(xp / 200), 1, 20)
+	var current_lvl: int = SpiritContent.season_pass_level_for_xp(xp)
 	var claimed_free: Array = sp.get("claimed_free", [])
 	var claimed_premium: Array = sp.get("claimed_premium", [])
-	var is_premium: bool = bool(sp.get("is_premium", false))
+	var is_premium: bool = PurchaseService.has_premium(g.profile)
 
 	# Top summary card: Level + XP + Claim All button
 	var top_card := PanelContainer.new()
@@ -3988,12 +4107,22 @@ func show_season_pass() -> void:
 	top_row.add_child(top_info)
 
 	top_info.add_child(g._label(g.tf("ui.season_pass_level_fmt", current_lvl), 14, g.GOLD))
-	var xp_in_level: int = xp % 200 if current_lvl < 20 else 200
-	top_info.add_child(g._label(g.tf("ui.season_pass_xp_fmt", [xp_in_level, 200]), 10, g.JADE))
+	var xp_in_level: int = SpiritContent.season_pass_xp_in_level(xp)
+	top_info.add_child(g._label(g.tf("ui.season_pass_xp_fmt", [xp_in_level, SpiritContent.SEASON_PASS_XP_PER_LEVEL]), 11, g.JADE))
 
-	var claim_all_btn := g._button(g.t("ui.season_pass_claim_all"), _claim_all_season_pass, g.BTN_PRIMARY_LACQUER, Vector2(108, 44))
+	var has_sp_claimable: bool = _has_claimable_season_pass_reward()
+	var claim_all_btn := g._button(g.t("ui.season_pass_claim_all"), _claim_all_season_pass, g.BTN_PRIMARY_LACQUER if has_sp_claimable else Color("1c2b30"), Vector2(108, 44))
 	claim_all_btn.name = "SeasonPassClaimAllBtn"
-	claim_all_btn.disabled = not _has_claimable_season_pass_reward()
+	claim_all_btn.disabled = not has_sp_claimable
+	if not has_sp_claimable:
+		for st_name in ["normal", "hover", "pressed", "disabled"]:
+			var sb: StyleBox = claim_all_btn.get_theme_stylebox(st_name)
+			if sb is StyleBoxFlat:
+				var sbf := (sb as StyleBoxFlat).duplicate() as StyleBoxFlat
+				sbf.bg_color = Color("1c2b30")
+				sbf.border_color = g.BTN_BORDER_SLATE
+				sbf.set_border_width_all(1)
+				claim_all_btn.add_theme_stylebox_override(st_name, sbf)
 	claim_all_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	top_row.add_child(claim_all_btn)
 	page.add_child(top_card)
@@ -4053,7 +4182,7 @@ func show_season_pass() -> void:
 	list.add_theme_constant_override("separation", 8)
 	scroll.add_child(list)
 
-	for tier in range(1, 21):
+	for tier in range(1, SpiritContent.SEASON_PASS_MAX_LEVEL + 1):
 		list.add_child(_season_pass_tier_row(tier, current_lvl, claimed_free, claimed_premium, is_premium, show_premium_track))
 
 func _season_pass_tier_row(tier: int, current_lvl: int, claimed_free: Array, claimed_premium: Array, is_premium: bool, show_premium_track: bool = true) -> Control:
@@ -4083,11 +4212,11 @@ func _season_pass_tier_row(tier: int, current_lvl: int, claimed_free: Array, cla
 	var free_box := VBoxContainer.new()
 	free_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	free_box.add_theme_constant_override("separation", 2)
-	free_box.add_child(g._label(g.t("ui.season_pass_free"), 10, g.MUTED))
+	free_box.add_child(g._label(g.t("ui.season_pass_free"), 11, g.MUTED))
 	free_box.add_child(g._label(str(r.free.desc), 11, g.TEXT))
 	var free_claimed: bool = claimed_free.has(tier)
 	if free_claimed:
-		free_box.add_child(g._label("✓ " + g.t("ui.season_pass_claimed"), 10, g.JADE))
+		free_box.add_child(g._label("✓ " + g.t("ui.season_pass_claimed"), 11, g.JADE))
 	elif unlocked:
 		var btn_f := g._button(g.t("ui.season_pass_claim"), func(): _claim_season_pass_tier(tier, false), g.BTN_PRIMARY_LACQUER, Vector2(0, 44))
 		btn_f.name = "ClaimFreeTierBtn_%d" % tier
@@ -4102,11 +4231,11 @@ func _season_pass_tier_row(tier: int, current_lvl: int, claimed_free: Array, cla
 		prem_box.name = "SeasonPassPremCol_%d" % tier
 		prem_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		prem_box.add_theme_constant_override("separation", 2)
-		prem_box.add_child(g._label(g.t("ui.season_pass_premium"), 10, g.GOLD))
+		prem_box.add_child(g._label(g.t("ui.season_pass_premium"), 11, g.GOLD))
 		prem_box.add_child(g._label(str(r.premium.desc), 11, Color("ffd794")))
 		var prem_claimed: bool = claimed_premium.has(tier)
 		if prem_claimed:
-			prem_box.add_child(g._label("✓ " + g.t("ui.season_pass_claimed"), 10, g.JADE))
+			prem_box.add_child(g._label("✓ " + g.t("ui.season_pass_claimed"), 11, g.JADE))
 		elif unlocked and is_premium:
 			var btn_p := g._button(g.t("ui.season_pass_claim"), func(): _claim_season_pass_tier(tier, true), Color("9e6b28"), Vector2(0, 44))
 			btn_p.name = "ClaimPremTierBtn_%d" % tier
@@ -5407,7 +5536,7 @@ func _cultivation_realm_section() -> Control:
 	vbox.add_child(row)
 	return panel
 
-func _show_realm_breakthrough_ceremony(realm_idx: int, preview_only: bool = false) -> void:
+func _show_realm_breakthrough_ceremony(realm_idx: int, preview_only: bool = false, play_fanfare: bool = true) -> void:
 	if g.overlay == null: return
 	var modal := g._modal_dialog("BreakthroughCeremonyModal", func():
 		var ex: Node = g.overlay.get_node_or_null("BreakthroughCeremonyModal")
@@ -5545,7 +5674,8 @@ func _show_realm_breakthrough_ceremony(realm_idx: int, preview_only: bool = fals
 	confirm_btn.name = "BreakthroughConfirmBtn"
 	vbox.add_child(confirm_btn)
 
-	g.play_sfx("battle_victory")
+	if play_fanfare:
+		g.play_sfx("battle_victory", 0.0, 0.0)
 	g._haptic("heavy")
 
 	var tw := panel.create_tween()

@@ -2139,20 +2139,49 @@ func show_deck() -> void:
 			kind_chips.add_child(chip)
 		drawer.add_child(kind_chips)
 
-		# 6. Element Filter Chips (compact single-row horizontal scroll with subtle edge fade & chevron cues)
-		var elem_wrap := Control.new()
+		# 6. Element Filter Chips (compact single-row horizontal scroll with non-overlapping zero-shift gutters)
+		var elem_wrap := HBoxContainer.new()
 		elem_wrap.name = "DeckElementScrollWrap"
+		elem_wrap.add_theme_constant_override("separation", 2)
 		elem_wrap.custom_minimum_size = Vector2(0, 48)
 		elem_wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		elem_wrap.clip_contents = true
+
+		var _make_scroll_gutter := func(gutter_name: String, hint_name: String, glyph: String) -> Dictionary:
+			var gutter := Control.new()
+			gutter.name = gutter_name
+			gutter.custom_minimum_size = Vector2(20, 48)
+			gutter.size = Vector2(20, 48)
+			gutter.visible = true
+			gutter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var pill := Panel.new()
+			pill.name = hint_name
+			pill.custom_minimum_size = Vector2(18, 24)
+			pill.size = pill.custom_minimum_size
+			pill.position = Vector2(1.0, 12.0)
+			pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			pill.add_theme_stylebox_override("panel", g._panel(Color("0b191f", 0.92), 8, Color("dab56e", 0.78)))
+			var lbl := g._label(glyph, 11, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+			lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			pill.add_child(lbl)
+			gutter.add_child(pill)
+			return {"gutter": gutter, "hint": pill}
+
+		var left_pack: Dictionary = _make_scroll_gutter.call("DeckElementScrollLeftGutter", "DeckElementScrollHintLeft", "‹")
+		var left_gutter: Control = left_pack["gutter"]
+		var hint_left: Control = left_pack["hint"]
+		hint_left.visible = false
+		elem_wrap.add_child(left_gutter)
 
 		var elem_scroll := TouchScrollContainer.new()
 		elem_scroll.name = "DeckElementScroll"
 		elem_scroll.allow_horizontal = true
 		elem_scroll.allow_vertical = false
 		elem_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		elem_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		elem_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		elem_scroll.custom_minimum_size = Vector2(0, 48)
+		elem_scroll.clip_contents = true
 		var elem_chips := GridContainer.new()
 		elem_chips.name = "DeckElementChips"
 		elem_chips.columns = 9
@@ -2172,7 +2201,7 @@ func show_deck() -> void:
 			var e_id: String = item[0]
 			var e_name: String = item[1]
 			var active: bool = g.deck_filter_element == e_id
-			var chip := g._button(e_name, func(): g.deck_filter_element = e_id; show_deck(), Color("164b46") if active else Color("112226"), Vector2(56, 44))
+			var chip := g._button(e_name, func(): g.deck_filter_element = e_id; show_deck(), g.BTN_ACTIVE_JADE if active else Color("112226"), Vector2(56, 44))
 			chip.name = "DeckElemChip_%s" % e_id
 			chip.add_theme_font_size_override("font_size", 11)
 			if active:
@@ -2190,64 +2219,11 @@ func show_deck() -> void:
 		elem_scroll.add_child(elem_chips)
 		elem_wrap.add_child(elem_scroll)
 
-		# Subtle MOUSE_FILTER_IGNORE horizontal scroll fade & chevron cues
-		var _make_scroll_hint := func(hint_name: String, glyph: String, is_right: bool) -> Control:
-			var hint := Control.new()
-			hint.name = hint_name
-			hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			hint.anchor_top = 0.0
-			hint.anchor_bottom = 1.0
-			if is_right:
-				hint.anchor_left = 1.0
-				hint.anchor_right = 1.0
-				hint.offset_left = -28.0
-				hint.offset_right = 0.0
-			else:
-				hint.anchor_left = 0.0
-				hint.anchor_right = 0.0
-				hint.offset_left = 0.0
-				hint.offset_right = 28.0
-			var fade := TextureRect.new()
-			fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-			fade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			fade.stretch_mode = TextureRect.STRETCH_SCALE
-			fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			var grad := Gradient.new()
-			grad.offsets = PackedFloat32Array([0.0, 1.0])
-			if is_right:
-				grad.colors = PackedColorArray([Color(0.04, 0.09, 0.11, 0.0), Color(0.04, 0.09, 0.11, 0.92)])
-			else:
-				grad.colors = PackedColorArray([Color(0.04, 0.09, 0.11, 0.92), Color(0.04, 0.09, 0.11, 0.0)])
-			var gtex := GradientTexture2D.new()
-			gtex.gradient = grad
-			gtex.fill = GradientTexture2D.FILL_LINEAR
-			gtex.fill_from = Vector2(0.0, 0.5)
-			gtex.fill_to = Vector2(1.0, 0.5)
-			gtex.width = 28
-			gtex.height = 4
-			fade.texture = gtex
-			hint.add_child(fade)
-
-			var pill := Panel.new()
-			pill.custom_minimum_size = Vector2(16, 22)
-			pill.size = pill.custom_minimum_size
-			pill.position = Vector2(10.0 if is_right else 2.0, 12.0)
-			pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			pill.add_theme_stylebox_override("panel", g._panel(Color("0b191f", 0.92), 8, Color("dab56e", 0.75)))
-			var lbl := g._label(glyph, 11, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
-			lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-			lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-			lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			pill.add_child(lbl)
-			hint.add_child(pill)
-			return hint
-
-		var hint_left: Control = _make_scroll_hint.call("DeckElementScrollHintLeft", "‹", false)
-		var hint_right: Control = _make_scroll_hint.call("DeckElementScrollHintRight", "›", true)
-		hint_left.visible = false
+		var right_pack: Dictionary = _make_scroll_gutter.call("DeckElementScrollRightGutter", "DeckElementScrollHintRight", "›")
+		var right_gutter: Control = right_pack["gutter"]
+		var hint_right: Control = right_pack["hint"]
 		hint_right.visible = true
-		elem_wrap.add_child(hint_left)
-		elem_wrap.add_child(hint_right)
+		elem_wrap.add_child(right_gutter)
 
 		var h_bar := elem_scroll.get_h_scroll_bar()
 		var _update_elem_hints := func(_val: float = 0.0) -> void:

@@ -889,11 +889,11 @@ func _run() -> void:
 	await process_frame
 	check(_find_texture_rect_ending_with(game.root, "battle_arena_0.jpg"), "a level-1 battle shows the horizon-grounded Mistwood arena background")
 	var bg_ch0: TextureRect = game.root.find_child("BattleStageBackground", true, false) as TextureRect
-	check(bg_ch0 != null and bg_ch0.modulate.is_equal_approx(Color(Color.WHITE.lerp(game.CHAPTER_TINTS[0], 0.25).r, Color.WHITE.lerp(game.CHAPTER_TINTS[0], 0.25).g, Color.WHITE.lerp(game.CHAPTER_TINTS[0], 0.25).b, 0.48)), "M30: stage 0 battle backdrop applies chapter 0 atmospheric tint at 0.48 alpha")
+	check(bg_ch0 != null and bg_ch0.modulate.is_equal_approx(Color(Color.WHITE.lerp(game.CHAPTER_TINTS[0], 0.14).r, Color.WHITE.lerp(game.CHAPTER_TINTS[0], 0.14).g, Color.WHITE.lerp(game.CHAPTER_TINTS[0], 0.14).b, 0.78)), "M32: stage 0 battle backdrop applies chapter 0 atmospheric tint at 0.78 alpha")
 	game.begin_battle(5)
 	await process_frame
 	var bg_ch1: TextureRect = game.root.find_child("BattleStageBackground", true, false) as TextureRect
-	check(bg_ch1 != null and bg_ch1.modulate.is_equal_approx(Color(Color.WHITE.lerp(game.CHAPTER_TINTS[1], 0.25).r, Color.WHITE.lerp(game.CHAPTER_TINTS[1], 0.25).g, Color.WHITE.lerp(game.CHAPTER_TINTS[1], 0.25).b, 0.48)), "M30: chapter 1 battle backdrop applies chapter 1 atmospheric tint at 0.48 alpha")
+	check(bg_ch1 != null and bg_ch1.modulate.is_equal_approx(Color(Color.WHITE.lerp(game.CHAPTER_TINTS[1], 0.14).r, Color.WHITE.lerp(game.CHAPTER_TINTS[1], 0.14).g, Color.WHITE.lerp(game.CHAPTER_TINTS[1], 0.14).b, 0.78)), "M32: chapter 1 battle backdrop applies chapter 1 atmospheric tint at 0.78 alpha")
 	game.begin_battle(0)
 	await process_frame
 
@@ -2197,7 +2197,30 @@ func _run() -> void:
 	check(game.root.find_child("CompendiumMilestonesBar", true, false) != null, "CompendiumMilestonesBar exists in compendium")
 	check(not game.profile.compendium_milestones_claimed.has(50), "compendium 50% milestone starts unclaimed")
 	game._claim_compendium_milestone(50)
-	check(game.profile.compendium_milestones_claimed.has(50), "compendium 50% milestone is claimed")
+	check(not game.profile.compendium_milestones_claimed.has(50), "M32: compendium 50% milestone cannot be claimed before 50% discovery")
+	var _saved_comp_disc: Dictionary = game.profile.get("compendium_discovered", {}).duplicate(true)
+	if not (game.profile.get("compendium_discovered") is Dictionary):
+		game.profile.compendium_discovered = {}
+	var _disc_cards: Dictionary = game.profile.compendium_discovered.get("cards", {}).duplicate()
+	for _c in game.content.cards:
+		if _c.get("rarity", "") != "Curse":
+			_disc_cards[str(_c.id)] = true
+	game.profile.compendium_discovered["cards"] = _disc_cards
+	var _disc_equip: Dictionary = {}
+	for _e in SpiritContent.EQUIPMENT:
+		_disc_equip[str(_e.id)] = true
+	game.profile.compendium_discovered["equipment"] = _disc_equip
+	var _disc_relics: Dictionary = {}
+	for _r in SpiritContent.RELICS:
+		_disc_relics[str(_r.id)] = true
+	game.profile.compendium_discovered["relics"] = _disc_relics
+	var _disc_bestiary: Dictionary = {}
+	for _en in SpiritContent.ENEMIES:
+		_disc_bestiary[str(_en.name)] = true
+	game.profile.compendium_discovered["bestiary"] = _disc_bestiary
+	game._claim_compendium_milestone(50)
+	check(game.profile.compendium_milestones_claimed.has(50), "compendium 50% milestone is claimed once >= 50% discovered")
+	game.profile.compendium_discovered = _saved_comp_disc
 	check(_find_button_containing(game.root, game.content.ui("ui.compendium_tab_bestiary", game.lang)) != null, "Bestiary tab button exists")
 	game.compendium_tab = "bestiary"
 	game.show_compendium()
