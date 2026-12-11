@@ -20,7 +20,33 @@ holding a phone. Nothing here would have failed a headless test — a 26-pixel-t
 Thresholds are borrowed, not invented: 44x44 pt is Apple's HIG minimum for a hit target; 4.5:1 and
 3.0:1 are WCAG 2.1 AA for normal and large text.
 
-## Measured state (Milestone #028 — 16 screens × 2 locales = 32 audits)
+## Measured state (Milestone #029 — 16 screens × 2 locales = 32 audits)
+
+Milestone #029 elevated audio mixing, tactile UI feedback, grounded battle staging, atmospheric depth across all secondary screens, and mobile layout craft with zero regressions across all 32 bilingual audits: decoupled Music mute from SFX in `play_sfx()`, removed the dead `_play_biome_soundscape()` helper, wired global tactile `button` click SFX via `_bind_touch_guard()` (with `click_sfx=""` on `_tab_bar()` to prevent double-SFX) plus Map dock and Battle interactive HUD buttons; added dual-player A/B music crossfading (`_music_fade_out_player`, `MUSIC_CROSSFADE_SEC = 0.65`, `_music_fade_gen` stranded-loop guard) and `IntroCutscene` bus/volume/mute parity with Settings replay resume; eliminated Boss Phase 2 pitch detuning (`pitch_scale = 1.0`, `+1.0 dB` lift + `-2.5 dB` tension drums), regenerated `battle_tension_drums.wav` with cyclic seam cross-blending and enabled hardware `AudioStreamWAV.LOOP_FORWARD` (`1`, configured via Godot `ResourceImporterWAV` `edit/loop_mode=2`) across all 12 looping BGM/drum WAVs, added `Godot/default_bus_layout.tres` (`Master` with `AudioEffectLimiter`, `Music`, `SFX`), reduced capstone `card_draw` boost to `-0.5 dB`, and removed 7 dead/duplicate legacy WAVs (~26.8 MB saved); rebuilt `_build_player_stage()`, `_setup_battle_background()`, and `_enemy_view()` with a strictly non-negative `z_index` hierarchy (`PlayerContactShadow` + `PlayerGroundAura` for all 4 heroes, `PlayerSpiritOrb` 38px cleanly above `FamiliarCompanion`, `DangerWarningBadge` clearing `FamiliarCompanion`, horizon-grounded `BattleStageBackground` + `BattleArenaStageFloor` replacing the overhead `BattleMapBackground`, and enemy `EnemyContactShadow`/`EnemyPedestalAura` below `MonsterSprite` and all 8 Enemy HUD overlays at `z=4`); unified all 18 full-page secondary screens with `_add_screen_atmosphere()` (replacing Shop's stacked backdrop), grounded Camp's `HeroSpotlightPanel` with `HeroSpotlightBackdropHalo`/`HeroSpotlightContactShadow`/`HeroSpotlightPedestalRing`, switched Dawn/Noon celestial icons to `star.png` with warm gold styling on Noon, and rendered a 36×44 framed `CodexFavCardArt` card thumbnail; harmonized `_tab_bar()` and `DeckToolsDrawer` to an imperial jade (`#164b46`) + antique gold (`#dab56e`) + ivory (`#fff5dc`, 8.94:1 contrast) Xianxia palette, enlarged Deck card tiles to 176×284 (`CardInfoBox` at `y=136`, +28px clear art showcase), raised `SettingsScroll` to `620px` and prioritized Audio + Language + Account + Legal above the fold at `scroll_vertical == 0`, brightened empty Battle pile chips (`0.80` alpha) and Map locked nav contrast (`#9fb5b9`), and clamped `phoenixMail` revive HP to `max_health`.
+
+| Screen | `zh-Hans` touch<44 | `en` touch<44 | cut off / overflow | low contrast | truncated | `≤ 8pt` nodes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 01 map | 0 | 0 | 0 | 0 | 0 | 0 |
+| 02 battle | 0 | 0 | 0 | 0 | 0 | 0 |
+| 03 rewards | 0 | 0 | 0 | 0 | 0 | 0 |
+| 04 shop | 0 | 0 | 0 | 0 | 0 | 0 |
+| 05 deck | 0 | 0 | 0 | 0 | 0 | 0 |
+| 06 camp | 0 | 0 | 0 | 0 | 0 | 0 |
+| 07 treasury | 0 | 0 | 0 | 0 | 0 | 0 |
+| 08 codex | 0 | 0 | 0 | 0 | 0 | 0 |
+| 09 challenges | 0 | 0 | 0 | 0 | 0 | 0 |
+| 10 title | 0 | 0 | 0 | 0 | 0 | 0 |
+| 11 account setup | 0 | 0 | 0 | 0 | 0 | 0 |
+| 12 settings modal | 0 | 0 | 0 | 0 | 0 | 0 |
+| 13 season pass | 0 | 0 | 0 | 0 | 0 | 0 |
+| 14 deck expanded | 0 | 0 | 0 | 0 | 0 | 0 |
+| 15 loadout equipment | 0 | 0 | 0 | 0 | 0 | 0 |
+| 16 loadout runes | 0 | 0 | 0 | 0 | 0 | 0 |
+| **total (32 audits)** | **0** | **0** | **0** | **0** | **0** | **0** |
+
+Font-size distribution across all 32 audits: **0** nodes at ≤ 8pt, **22** nodes at 9pt (unchanged — only the 22 compact 5-card Battle fan card labels; 15 of 16 screens have zero 9pt nodes), **811** at 10pt, **297** at 11pt, **782** at 12pt+.
+
+## Historical measured state (Milestone #028 — 16 screens × 2 locales = 32 audits)
 
 Milestone #028 overhauled the Xianxia music/SFX engine and closed every remaining code-solvable M027 playtest bug and unaudited-surface HIG/WCAG/localization defect: synthesized seamless 120 BPM `battle_tension_drums.wav` plus 7 tactile Xianxia SFX WAVs (`button`, `tab_switch`, `error`, `card_upgrade`, `equip`, `turn_start`, `ultimate`) via `Godot/tools/generate_audio_m28.py`; replaced the detuned Boss/Low-HP overlap in `SpiritGame` with smooth 0.55s Map ↔ Battle ↔ Biome crossfades, `-8.0 dB` BGM headroom, true `-80.0 dB` silence at 0 volume/mute, decoupled Boss Phase 2 (`1.03×` pitch + drums) and Low-HP (`-2.5 dB` duck + drums, never detuned) dynamics, unified `_update_danger_vignette()` Low-HP triggering, and single-SFX Hero & Familiar Ultimates; fixed Fused Card visibility in Deck Builder, Auto-Build inclusion, Curse exclusion, and `content.custom_cards` lifecycle synchronization (`_sync_custom_cards_from_profile()` across `_ready()`, cloud conflicts, and `SpiritAuth` account replacement/deletion); fixed `hex_kan` Water Hexagram case-insensitive matching and EN description; localized Boss Intro Banner mutation badges via `MUTATION_AFFIXES`; centralized all 18 combat player-healing sites through `_heal_player()` with `no_heal` enforcement; enforced Turn-1 `energy_cap` while preserving the 5-card `draw_penalty` opening-hand contract; brought `preview_card_damage_breakdown()` to full parity across `player_shield`, classical `sunder`/`fortify`, Five Elements Cycle, `resonance_bonus`, and special-damage cards (`samadhi_burst`, `shield_slam`, `thousand_blades`, `dual_vaporize`, `dual_magma_molten`); gated Alchemy Pills off in zero-stakes and Lethal Puzzle modes; fixed `relics_all` target (41), `mut_resurrection` `affixes` check, `SpiritSave.defaults()` schema alignment, seeded `affix_echo` RNG, `"Epic"` foil shimmer parity, and Familiar Stage 1 EN copy; localized Battle `_big_card_face()` keyword pills (`kw_label.*`, `≥44pt` HIG hit targets, `10pt` CJK font) and corrected `kw.focus`/`kw.echo`/`kw.poison` tooltips; expanded `ui_audit.gd` to 16 screens × 2 locales (32 audits) by adding `15_loadout_equipment` and `16_loadout_runes` (with WCAG AA `#9eb5bc` unowned contrast and `10pt+` uplift); and uplifted `CombatPillModal` (wrapped `10pt`) and remaining non-fan secondary-modal `9pt` labels to `10pt`.
 

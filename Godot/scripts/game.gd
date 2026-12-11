@@ -120,15 +120,18 @@ var _swipe_tracking := false
 var map_music: AudioStreamPlayer
 var map_music_streams: Array[AudioStream] = []
 var _current_map_biome_idx: int = -1
+var _current_battle_stage_idx: int = -1
 var battle_music: AudioStreamPlayer
 var battle_tension_music: AudioStreamPlayer
+var _music_fade_out_player: AudioStreamPlayer
 var battle_music_streams: Array[AudioStream] = []
 const MUSIC_HEADROOM_DB := -8.0
 const MUSIC_SILENT_DB := -80.0
-const MUSIC_CROSSFADE_SEC := 0.55
+const MUSIC_CROSSFADE_SEC := 0.65
 var _boss_phase_music_active: bool = false
 var _low_hp_tension_active: bool = false
 var _music_fade_tween: Tween = null
+var _music_fade_gen: int = 0
 var _tension_tween: Tween = null
 var sfx_muted := false
 var _shutting_down := false
@@ -152,6 +155,8 @@ var _card_foil_shader: Shader = null
 var _ember_texture: GradientTexture2D = null
 var _terrain_grain_texture: NoiseTexture2D = null
 var _terrain_wash_cache: Dictionary = {}
+var _radial_glow_cache: Dictionary = {}
+var _atmosphere_vignette_tex: GradientTexture2D = null
 var _map_pin_rune_tex: Texture2D = null
 var _card_frame_border_tex: Texture2D = null
 var _card_frame_cache: Dictionary = {}
@@ -1817,9 +1822,20 @@ func _effective_battle_music_db() -> float:
 	var base_db: float = _music_base_db()
 	if base_db <= -79.0:
 		return MUSIC_SILENT_DB
-	return base_db - (2.5 if _low_hp_tension_active else 0.0)
+	if _low_hp_tension_active:
+		return base_db - 2.5
+	if _boss_phase_music_active:
+		return base_db + 1.0
+	return base_db
+
+func _stop_music_fade_out() -> void:
+	if _music_fade_out_player != null and is_instance_valid(_music_fade_out_player):
+		_music_fade_out_player.stop()
+		_music_fade_out_player.volume_db = MUSIC_SILENT_DB
+		_music_fade_out_player.stream = null
 
 func _kill_music_tweens() -> void:
+	_music_fade_gen += 1
 	if _music_fade_tween != null and _music_fade_tween.is_valid():
 		_music_fade_tween.kill()
 	_music_fade_tween = null
@@ -1828,9 +1844,10 @@ func _kill_music_tweens() -> void:
 	_tension_tween = null
 
 func _build_audio() -> void:
-	map_music = AudioStreamPlayer.new(); map_music.volume_db = MUSIC_HEADROOM_DB; add_child(map_music)
-	battle_music = AudioStreamPlayer.new(); battle_music.volume_db = MUSIC_HEADROOM_DB; add_child(battle_music)
-	battle_tension_music = AudioStreamPlayer.new(); battle_tension_music.volume_db = MUSIC_SILENT_DB; add_child(battle_tension_music)
+	map_music = AudioStreamPlayer.new(); map_music.bus = "Music"; map_music.volume_db = MUSIC_HEADROOM_DB; add_child(map_music)
+	battle_music = AudioStreamPlayer.new(); battle_music.bus = "Music"; battle_music.volume_db = MUSIC_HEADROOM_DB; add_child(battle_music)
+	battle_tension_music = AudioStreamPlayer.new(); battle_tension_music.bus = "Music"; battle_tension_music.volume_db = MUSIC_SILENT_DB; add_child(battle_tension_music)
+	_music_fade_out_player = AudioStreamPlayer.new(); _music_fade_out_player.name = "MusicFadeOutPlayer"; _music_fade_out_player.bus = "Music"; _music_fade_out_player.volume_db = MUSIC_SILENT_DB; add_child(_music_fade_out_player)
 	map_music_streams = [
 		load("res://assets/audio/map_biome_0.wav"),
 		load("res://assets/audio/map_biome_1.wav"),
@@ -1839,7 +1856,7 @@ func _build_audio() -> void:
 		load("res://assets/audio/map_biome_4.wav"),
 		load("res://assets/audio/map_biome_5.wav"),
 	]
-	var fallback_map: AudioStream = load("res://assets/audio/map_symphony.wav")
+	var fallback_map: AudioStream = load("res://assets/audio/map_biome_0.wav")
 	for i in range(map_music_streams.size()):
 		if map_music_streams[i] == null:
 			map_music_streams[i] = fallback_map
@@ -1872,6 +1889,7 @@ func _build_audio() -> void:
 func _stop_and_clear_audio() -> void:
 	_shutting_down = true
 	_kill_music_tweens()
+	_stop_music_fade_out()
 	_boss_phase_music_active = false
 	_low_hp_tension_active = false
 	for player in [map_music, battle_music, battle_tension_music]:
@@ -1919,6 +1937,7 @@ func _build_sfx() -> void:
 	for i in range(SFX_POOL_SIZE):
 		var player := AudioStreamPlayer.new()
 		player.name = "SFXPlayer_%d" % i
+		player.bus = "SFX"
 		add_child(player)
 		_sfx_pool.append(player)
 	
@@ -1937,7 +1956,7 @@ func _build_sfx() -> void:
 			_sfx_cache[sfx_name] = load(path)
 
 func play_sfx(sfx_name: String, pitch_range: float = 0.06, volume_db: float = 0.0) -> void:
-	if _shutting_down or muted or sfx_muted: return
+	if _shutting_down or sfx_muted: return
 	var sfx_vol: float = float(profile.get("sfx_volume", 1.0)) if profile != null else 1.0
 	if sfx_vol <= 0.001: return
 	var stream: AudioStream = _sfx_cache.get(sfx_name, null)
@@ -1973,29 +1992,38 @@ func play_sfx(sfx_name: String, pitch_range: float = 0.06, volume_db: float = 0.
 
 func _play_music(battle := false, stage_or_chapter: int = -1) -> void:
 	if _shutting_down: return
+	if battle and not battle_music_streams.is_empty():
+		var pre_stage_idx: int = stage_or_chapter if stage_or_chapter >= 0 else (int(profile.get("position", 0)) % 5 if profile != null else 0)
+		_current_battle_stage_idx = clampi(pre_stage_idx, 0, battle_music_streams.size() - 1)
 	var mus_vol: float = float(profile.get("music_volume", 1.0)) if profile != null else 1.0
 	if muted or mus_vol <= 0.001:
 		_kill_music_tweens()
+		_stop_music_fade_out()
 		for p in [map_music, battle_music, battle_tension_music]:
 			if p != null and is_instance_valid(p):
 				p.volume_db = MUSIC_SILENT_DB
 				p.stop()
 		return
+	_music_fade_gen += 1
+	var fade_gen: int = _music_fade_gen
 	if _music_fade_tween != null and _music_fade_tween.is_valid():
 		_music_fade_tween.kill()
 	_music_fade_tween = null
 	var target_db: float = _music_base_db()
 	if battle:
 		if battle_music_streams.is_empty(): return
-		var stage_idx: int = stage_or_chapter if stage_or_chapter >= 0 else int(profile.get("position", 0)) % 5
+		var stage_idx: int = stage_or_chapter if stage_or_chapter >= 0 else (int(profile.get("position", 0)) % 5 if profile != null else 0)
 		var stream_idx: int = clampi(stage_idx, 0, battle_music_streams.size() - 1)
+		_current_battle_stage_idx = stream_idx
 		var target_stream: AudioStream = battle_music_streams[stream_idx] if battle_music_streams.size() > stream_idx else null
 		var switching_battle_stream: bool = battle_music != null and is_instance_valid(battle_music) and target_stream != null and battle_music.stream != target_stream
 		if switching_battle_stream:
 			_boss_phase_music_active = false
+			_low_hp_tension_active = false
 		var battle_target_db: float = _effective_battle_music_db()
-		var battle_pitch: float = 1.03 if _boss_phase_music_active else 1.0
+		var battle_pitch: float = 1.0
 		if not is_inside_tree():
+			_stop_music_fade_out()
 			if map_music != null and is_instance_valid(map_music):
 				map_music.volume_db = MUSIC_SILENT_DB
 				map_music.stop()
@@ -2005,22 +2033,29 @@ func _play_music(battle := false, stage_or_chapter: int = -1) -> void:
 				battle_music.pitch_scale = battle_pitch
 				battle_music.volume_db = battle_target_db
 			return
-		var has_map_fade: bool = map_music != null and is_instance_valid(map_music) and map_music.playing
 		var has_battle: bool = battle_music != null and is_instance_valid(battle_music)
-		if has_map_fade or has_battle:
+		var same_player_switch: bool = has_battle and battle_music.playing and target_stream != null and battle_music.stream != null and battle_music.stream != target_stream
+		if same_player_switch and _music_fade_out_player != null and is_instance_valid(_music_fade_out_player):
+			var out_pos: float = battle_music.get_playback_position()
+			_music_fade_out_player.stream = battle_music.stream
+			_music_fade_out_player.volume_db = battle_music.volume_db
+			_music_fade_out_player.pitch_scale = battle_music.pitch_scale
+			_music_fade_out_player.play(out_pos)
+		var has_map_fade: bool = map_music != null and is_instance_valid(map_music) and map_music.playing
+		var has_fade_out: bool = _music_fade_out_player != null and is_instance_valid(_music_fade_out_player) and _music_fade_out_player.playing
+		if has_map_fade or has_battle or has_fade_out:
 			var tw := create_tween().set_parallel(true)
 			_music_fade_tween = tw
 			if has_map_fade:
 				tw.tween_property(map_music, "volume_db", MUSIC_SILENT_DB, MUSIC_CROSSFADE_SEC)
-				tw.finished.connect(func():
-					if map_music != null and is_instance_valid(map_music) and map_music.volume_db <= -75.0:
-						map_music.stop()
-				)
 			elif map_music != null and is_instance_valid(map_music):
 				map_music.volume_db = MUSIC_SILENT_DB
+			if has_fade_out:
+				tw.tween_property(_music_fade_out_player, "volume_db", MUSIC_SILENT_DB, MUSIC_CROSSFADE_SEC)
 			if has_battle:
 				battle_music.pitch_scale = battle_pitch
 				if target_stream != null and (battle_music.stream != target_stream or not battle_music.playing):
+					battle_music.stop()
 					battle_music.stream = target_stream
 					battle_music.volume_db = -32.0
 					battle_music.play()
@@ -2028,6 +2063,13 @@ func _play_music(battle := false, stage_or_chapter: int = -1) -> void:
 					battle_music.volume_db = -32.0
 					battle_music.play()
 				tw.tween_property(battle_music, "volume_db", battle_target_db, MUSIC_CROSSFADE_SEC)
+			tw.finished.connect(func():
+				if fade_gen != _music_fade_gen or _shutting_down:
+					return
+				if map_music != null and is_instance_valid(map_music) and map_music.volume_db <= -75.0:
+					map_music.stop()
+				_stop_music_fade_out()
+			)
 	else:
 		_boss_phase_music_active = false
 		_low_hp_tension_active = false
@@ -2042,6 +2084,7 @@ func _play_music(battle := false, stage_or_chapter: int = -1) -> void:
 		elif map_music != null and is_instance_valid(map_music):
 			target_stream = map_music.stream
 		if not is_inside_tree():
+			_stop_music_fade_out()
 			if battle_music != null and is_instance_valid(battle_music):
 				battle_music.pitch_scale = 1.0
 				battle_music.volume_db = MUSIC_SILENT_DB
@@ -2055,10 +2098,18 @@ func _play_music(battle := false, stage_or_chapter: int = -1) -> void:
 				_current_map_biome_idx = biome_idx
 				map_music.volume_db = target_db
 			return
+		var has_map: bool = map_music != null and is_instance_valid(map_music)
+		var same_player_switch: bool = has_map and map_music.playing and target_stream != null and map_music.stream != null and map_music.stream != target_stream
+		if same_player_switch and _music_fade_out_player != null and is_instance_valid(_music_fade_out_player):
+			var out_pos: float = map_music.get_playback_position()
+			_music_fade_out_player.stream = map_music.stream
+			_music_fade_out_player.volume_db = map_music.volume_db
+			_music_fade_out_player.pitch_scale = map_music.pitch_scale
+			_music_fade_out_player.play(out_pos)
 		var has_battle_fade: bool = battle_music != null and is_instance_valid(battle_music) and battle_music.playing
 		var has_tension_fade: bool = battle_tension_music != null and is_instance_valid(battle_tension_music) and battle_tension_music.playing
-		var has_map: bool = map_music != null and is_instance_valid(map_music)
-		if has_battle_fade or has_tension_fade or has_map:
+		var has_fade_out: bool = _music_fade_out_player != null and is_instance_valid(_music_fade_out_player) and _music_fade_out_player.playing
+		if has_battle_fade or has_tension_fade or has_map or has_fade_out:
 			var tw := create_tween().set_parallel(true)
 			_music_fade_tween = tw
 			if battle_music != null and is_instance_valid(battle_music):
@@ -2072,26 +2123,29 @@ func _play_music(battle := false, stage_or_chapter: int = -1) -> void:
 					tw.tween_property(battle_tension_music, "volume_db", MUSIC_SILENT_DB, MUSIC_CROSSFADE_SEC)
 				else:
 					battle_tension_music.volume_db = MUSIC_SILENT_DB
-			if has_battle_fade or has_tension_fade:
-				tw.finished.connect(func():
-					if battle_music != null and is_instance_valid(battle_music) and battle_music.volume_db <= -75.0:
-						battle_music.stop()
-					if battle_tension_music != null and is_instance_valid(battle_tension_music) and battle_tension_music.volume_db <= -75.0:
-						battle_tension_music.stop()
-				)
+			if has_fade_out:
+				tw.tween_property(_music_fade_out_player, "volume_db", MUSIC_SILENT_DB, MUSIC_CROSSFADE_SEC)
 			if has_map:
-				if target_stream != null and map_music.stream != target_stream:
+				if target_stream != null and (map_music.stream != target_stream or not map_music.playing):
+					map_music.stop()
 					map_music.stream = target_stream
 					_current_map_biome_idx = biome_idx
 					map_music.volume_db = -32.0
 					map_music.play()
 				elif not map_music.playing:
-					if target_stream != null:
-						map_music.stream = target_stream
 					_current_map_biome_idx = biome_idx
 					map_music.volume_db = -32.0
 					map_music.play()
 				tw.tween_property(map_music, "volume_db", target_db, MUSIC_CROSSFADE_SEC)
+			tw.finished.connect(func():
+				if fade_gen != _music_fade_gen or _shutting_down:
+					return
+				if battle_music != null and is_instance_valid(battle_music) and battle_music.volume_db <= -75.0:
+					battle_music.stop()
+				if battle_tension_music != null and is_instance_valid(battle_tension_music) and battle_tension_music.volume_db <= -75.0:
+					battle_tension_music.stop()
+				_stop_music_fade_out()
+			)
 
 func _set_boss_phase_music(boosted: bool) -> void:
 	if _boss_phase_music_active == boosted:
@@ -2106,12 +2160,12 @@ func _set_low_hp_tension_audio(enabled: bool) -> void:
 	_refresh_battle_music_dynamics()
 
 func _refresh_battle_music_dynamics() -> void:
-	var target_pitch: float = 1.03 if _boss_phase_music_active else 1.0
+	var target_pitch: float = 1.0
 	var target_battle_db: float = _effective_battle_music_db()
 	var mus_vol: float = float(profile.get("music_volume", 1.0)) if profile != null else 1.0
 	var drums_on: bool = (_low_hp_tension_active or _boss_phase_music_active) and not muted and mus_vol > 0.001 and not _shutting_down
 	var base_db: float = _music_base_db()
-	var target_tension_db: float = (base_db - 1.5 if _low_hp_tension_active else base_db - 4.0) if drums_on else MUSIC_SILENT_DB
+	var target_tension_db: float = (base_db - 1.5 if _low_hp_tension_active else base_db - 2.5) if drums_on else MUSIC_SILENT_DB
 	if _tension_tween != null and _tension_tween.is_valid():
 		_tension_tween.kill()
 	_tension_tween = null
@@ -2235,7 +2289,7 @@ func _button_style(color: Color, radius: int = 10, border: Color = Color.TRANSPA
 			style.content_margin_right = 10
 	return style
 
-func _bind_touch_guard(btn: Button, callback: Callable, slop: float = 14.0) -> void:
+func _bind_touch_guard(btn: Button, callback: Callable, slop: float = 14.0, click_sfx: String = "button") -> void:
 	if not callback.is_valid(): return
 	var state := {
 		"press_start": Vector2.ZERO,
@@ -2267,6 +2321,8 @@ func _bind_touch_guard(btn: Button, callback: Callable, slop: float = 14.0) -> v
 			return
 		if TouchScrollContainer.last_drag_finish_msec > 0 and Time.get_ticks_msec() - TouchScrollContainer.last_drag_finish_msec < 220:
 			return
+		if not click_sfx.is_empty() and not _shutting_down and is_inside_tree():
+			play_sfx(click_sfx, 0.05, -7.0)
 		callback.call()
 	)
 
@@ -2399,6 +2455,83 @@ func _texture(path: String) -> Texture2D:
 func _background(file: String, opacity := .42) -> TextureRect:
 	var image := TextureRect.new(); image.texture = _texture("backgrounds/%s" % file); image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; image.modulate = Color(1,1,1,opacity); image.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); image.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return image
+
+func _get_radial_glow_texture(key: String, inner_color: Color, mid_color: Color, outer_color: Color, size_px: int = 64) -> GradientTexture2D:
+	if _radial_glow_cache.has(key):
+		return _radial_glow_cache[key] as GradientTexture2D
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	grad.colors = PackedColorArray([inner_color, mid_color, outer_color])
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.5)
+	tex.fill_to = Vector2(1.0, 0.5)
+	tex.width = size_px
+	tex.height = size_px
+	_radial_glow_cache[key] = tex
+	return tex
+
+func _get_atmosphere_vignette_texture() -> GradientTexture2D:
+	if _atmosphere_vignette_tex != null:
+		return _atmosphere_vignette_tex
+	var grad := Gradient.new()
+	grad.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	grad.colors = PackedColorArray([
+		Color(0.02, 0.05, 0.07, 0.08),
+		Color(0.02, 0.05, 0.07, 0.36),
+		Color(0.02, 0.05, 0.07, 0.78),
+	])
+	var tex := GradientTexture2D.new()
+	tex.gradient = grad
+	tex.fill = GradientTexture2D.FILL_RADIAL
+	tex.fill_from = Vector2(0.5, 0.42)
+	tex.fill_to = Vector2(1.15, 0.42)
+	tex.width = 128
+	tex.height = 128
+	_atmosphere_vignette_tex = tex
+	return tex
+
+func _add_screen_atmosphere(tint: Color = Color("83e4c1"), bg_file: String = "lantern-marsh-v1.jpg", opacity: float = 0.15) -> Control:
+	if root == null or not is_instance_valid(root):
+		return null
+	var existing: Node = root.get_node_or_null("ScreenAtmosphere")
+	if existing != null and is_instance_valid(existing):
+		_free_node_safe(existing)
+	var atmo := Control.new()
+	atmo.name = "ScreenAtmosphere"
+	atmo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	atmo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(atmo)
+	root.move_child(atmo, 0)
+
+	var base := ColorRect.new()
+	base.name = "AtmoBase"
+	base.color = BG
+	base.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	base.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	atmo.add_child(base)
+
+	var bg := TextureRect.new()
+	bg.name = "AtmoBackdrop"
+	bg.texture = _texture("backgrounds/%s" % bg_file)
+	bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.modulate = Color(tint.r, tint.g, tint.b, clampf(opacity, 0.0, 0.49))
+	atmo.add_child(bg)
+
+	var vignette := TextureRect.new()
+	vignette.name = "AtmoVignette"
+	vignette.texture = _get_atmosphere_vignette_texture()
+	vignette.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	vignette.stretch_mode = TextureRect.STRETCH_SCALE
+	vignette.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	atmo.add_child(vignette)
+
+	return atmo
 
 func _currency_pill(icon_tex: Texture2D, amount: int, color: Color, on_click := Callable()) -> Control:
 	var pill := Button.new()
@@ -2980,13 +3113,6 @@ func begin_lethal_puzzle_battle(puzzle_id: String) -> void:
 	if _camp_screen: _camp_screen.begin_lethal_puzzle_battle(puzzle_id)
 func begin_pagoda_battle(floor: int = 1) -> void:
 	if _camp_screen: _camp_screen.begin_pagoda_battle(floor)
-func _play_biome_soundscape(chapter: int, weather: String = "") -> void:
-	if muted or sfx_muted: return
-	var sfx_name: String = "ambience_wind"
-	if weather == "solar": sfx_name = "ambience_fire"
-	elif weather == "frost": sfx_name = "ambience_frost"
-	elif weather == "spring_rain" or chapter % 3 == 0: sfx_name = "ambience_water"
-	play_sfx(sfx_name, 0.05, -6.0)
 # Computed properties, not plain delegator functions, because ui_smoke.gd reads/advances
 # these as data (game.tutorial_step, game.TUTORIAL_STEPS) rather than calling a method.
 var tutorial_step: int:
@@ -3704,7 +3830,7 @@ func show_settings() -> void:
 	scroll.allow_horizontal = false
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.show_vertical_scrollbar = true
-	var max_h: int = mini(470, vp_h - 140)
+	var max_h: int = mini(620, vp_h - _safe_top() - _safe_bottom() - 130)
 	scroll.custom_minimum_size = Vector2(mini(296, vp_w - 56), max_h)
 	outer.add_child(scroll)
 
@@ -3715,12 +3841,72 @@ func show_settings() -> void:
 
 	var list := VBoxContainer.new()
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 12)
+	list.add_theme_constant_override("separation", 8)
 	list_margin.add_child(list)
 
-	# 1. Account & Cloud Save Option (promoted above the fold for App Store Guideline 5.1.1(v))
+	# 1. Audio / Music & SFX Option (immediate player access above the fold)
+	var audio_box := VBoxContainer.new()
+	audio_box.add_theme_constant_override("separation", 4)
+	audio_box.add_child(_label(t("ui.settings_audio"), 12, TEXT))
+
+	# Music row
+	var music_row := HBoxContainer.new()
+	music_row.add_theme_constant_override("separation", 6)
+	var music_btn := _button(t("ui.settings_audio_on") if not muted else t("ui.settings_audio_off"), func(): _toggle_music_settings(), JADE if not muted else Color("2c333a"), Vector2(80, 44))
+	music_btn.name = "MusicToggleBtn"
+	music_row.add_child(music_btn)
+	var cur_m_vol: float = float(profile.get("music_volume", 1.0)) if not muted else 0.0
+	for m_opt in [1.0, 0.7, 0.4]:
+		var m_active := not muted and is_equal_approx(cur_m_vol, m_opt)
+		var v_btn := _button("%d%%" % int(m_opt * 100), func(): _change_music_volume(m_opt), JADE if m_active else Color("1c333a"), Vector2(44, 44))
+		v_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for st_name in ["normal", "hover", "pressed", "disabled"]:
+			var sb: StyleBox = v_btn.get_theme_stylebox(st_name)
+			if sb is StyleBoxFlat:
+				(sb as StyleBoxFlat).content_margin_left = 4
+				(sb as StyleBoxFlat).content_margin_right = 4
+		music_row.add_child(v_btn)
+	audio_box.add_child(music_row)
+
+	# SFX row
+	var sfx_row := HBoxContainer.new()
+	sfx_row.add_theme_constant_override("separation", 6)
+	var sfx_btn := _button(t("ui.settings_sfx_on") if not sfx_muted else t("ui.settings_sfx_off"), func(): _toggle_sfx_settings(), JADE if not sfx_muted else Color("2c333a"), Vector2(80, 44))
+	sfx_btn.name = "SfxToggleBtn"
+	sfx_row.add_child(sfx_btn)
+	var cur_s_vol: float = float(profile.get("sfx_volume", 1.0)) if not sfx_muted else 0.0
+	for s_opt in [1.0, 0.7, 0.4]:
+		var s_active := not sfx_muted and is_equal_approx(cur_s_vol, s_opt)
+		var v_btn := _button("%d%%" % int(s_opt * 100), func(): _change_sfx_volume(s_opt), JADE if s_active else Color("1c333a"), Vector2(44, 44))
+		v_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		for st_name in ["normal", "hover", "pressed", "disabled"]:
+			var sb: StyleBox = v_btn.get_theme_stylebox(st_name)
+			if sb is StyleBoxFlat:
+				(sb as StyleBoxFlat).content_margin_left = 4
+				(sb as StyleBoxFlat).content_margin_right = 4
+		sfx_row.add_child(v_btn)
+	audio_box.add_child(sfx_row)
+	list.add_child(audio_box)
+
+	# 2. Language Option
+	var lang_box := VBoxContainer.new()
+	lang_box.add_theme_constant_override("separation", 4)
+	lang_box.add_child(_label(t("ui.settings_lang"), 12, TEXT))
+	var lang_row := HBoxContainer.new()
+	lang_row.add_theme_constant_override("separation", 8)
+	var is_zh: bool = lang == "zh-Hans"
+	var zh_btn := _button("简体中文", func(): _change_language("zh-Hans"), JADE if is_zh else Color("1c333a"), Vector2(0, 44))
+	zh_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var en_btn := _button("English", func(): _change_language("en"), JADE if not is_zh else Color("1c333a"), Vector2(0, 44))
+	en_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lang_row.add_child(zh_btn)
+	lang_row.add_child(en_btn)
+	lang_box.add_child(lang_row)
+	list.add_child(lang_box)
+
+	# 3. Account & Cloud Save Option (above the fold for App Store Guideline 5.1.1(v))
 	var account_box := VBoxContainer.new()
-	account_box.add_theme_constant_override("separation", 6)
+	account_box.add_theme_constant_override("separation", 4)
 	account_box.add_child(_label(t("ui.settings_account"), 12, GOLD))
 	account_box.add_child(_label(t("ui.settings_account_desc"), 10, MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
@@ -3825,9 +4011,9 @@ func show_settings() -> void:
 
 	list.add_child(account_box)
 
-	# 2. Legal & Store Compliance Section (above the fold alongside Account)
+	# 4. Legal & Store Compliance Section (above the fold alongside Account)
 	var legal_box := VBoxContainer.new()
-	legal_box.add_theme_constant_override("separation", 6)
+	legal_box.add_theme_constant_override("separation", 4)
 	legal_box.add_child(_label(t("ui.legal_links"), 12, GOLD))
 
 	if PurchaseService.provider_available():
@@ -3868,25 +4054,9 @@ func show_settings() -> void:
 	legal_box.add_child(legal_row)
 	list.add_child(legal_box)
 
-	# 3. Language Option
-	var lang_box := VBoxContainer.new()
-	lang_box.add_theme_constant_override("separation", 6)
-	lang_box.add_child(_label(t("ui.settings_lang"), 12, TEXT))
-	var lang_row := HBoxContainer.new()
-	lang_row.add_theme_constant_override("separation", 8)
-	var is_zh: bool = lang == "zh-Hans"
-	var zh_btn := _button("简体中文", func(): _change_language("zh-Hans"), JADE if is_zh else Color("1c333a"), Vector2(0, 44))
-	zh_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var en_btn := _button("English", func(): _change_language("en"), JADE if not is_zh else Color("1c333a"), Vector2(0, 44))
-	en_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lang_row.add_child(zh_btn)
-	lang_row.add_child(en_btn)
-	lang_box.add_child(lang_row)
-	list.add_child(lang_box)
-
-	# 4. Battle Speed Option
+	# 5. Battle Speed Option
 	var speed_box := VBoxContainer.new()
-	speed_box.add_theme_constant_override("separation", 6)
+	speed_box.add_theme_constant_override("separation", 4)
 	speed_box.add_child(_label(t("ui.settings_speed"), 12, TEXT))
 	var speed_row := HBoxContainer.new()
 	speed_row.add_theme_constant_override("separation", 8)
@@ -3902,50 +4072,6 @@ func show_settings() -> void:
 		speed_row.add_child(sp_btn)
 	speed_box.add_child(speed_row)
 	list.add_child(speed_box)
-
-	# 5. Audio / Music & SFX Option
-	var audio_box := VBoxContainer.new()
-	audio_box.add_theme_constant_override("separation", 6)
-	audio_box.add_child(_label(t("ui.settings_audio"), 12, TEXT))
-
-	# Music row
-	var music_row := HBoxContainer.new()
-	music_row.add_theme_constant_override("separation", 6)
-	var music_btn := _button(t("ui.settings_audio_on") if not muted else t("ui.settings_audio_off"), func(): _toggle_music_settings(), JADE if not muted else Color("2c333a"), Vector2(80, 44))
-	music_btn.name = "MusicToggleBtn"
-	music_row.add_child(music_btn)
-	var cur_m_vol: float = float(profile.get("music_volume", 1.0)) if not muted else 0.0
-	for m_opt in [1.0, 0.7, 0.4]:
-		var m_active := not muted and is_equal_approx(cur_m_vol, m_opt)
-		var v_btn := _button("%d%%" % int(m_opt * 100), func(): _change_music_volume(m_opt), JADE if m_active else Color("1c333a"), Vector2(44, 44))
-		v_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		for st_name in ["normal", "hover", "pressed", "disabled"]:
-			var sb: StyleBox = v_btn.get_theme_stylebox(st_name)
-			if sb is StyleBoxFlat:
-				(sb as StyleBoxFlat).content_margin_left = 4
-				(sb as StyleBoxFlat).content_margin_right = 4
-		music_row.add_child(v_btn)
-	audio_box.add_child(music_row)
-
-	# SFX row
-	var sfx_row := HBoxContainer.new()
-	sfx_row.add_theme_constant_override("separation", 6)
-	var sfx_btn := _button(t("ui.settings_sfx_on") if not sfx_muted else t("ui.settings_sfx_off"), func(): _toggle_sfx_settings(), JADE if not sfx_muted else Color("2c333a"), Vector2(80, 44))
-	sfx_btn.name = "SfxToggleBtn"
-	sfx_row.add_child(sfx_btn)
-	var cur_s_vol: float = float(profile.get("sfx_volume", 1.0)) if not sfx_muted else 0.0
-	for s_opt in [1.0, 0.7, 0.4]:
-		var s_active := not sfx_muted and is_equal_approx(cur_s_vol, s_opt)
-		var v_btn := _button("%d%%" % int(s_opt * 100), func(): _change_sfx_volume(s_opt), JADE if s_active else Color("1c333a"), Vector2(44, 44))
-		v_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		for st_name in ["normal", "hover", "pressed", "disabled"]:
-			var sb: StyleBox = v_btn.get_theme_stylebox(st_name)
-			if sb is StyleBoxFlat:
-				(sb as StyleBoxFlat).content_margin_left = 4
-				(sb as StyleBoxFlat).content_margin_right = 4
-		sfx_row.add_child(v_btn)
-	audio_box.add_child(sfx_row)
-	list.add_child(audio_box)
 
 	# 6. Haptic Feedback Option
 	var haptic_box := VBoxContainer.new()
@@ -4090,8 +4216,13 @@ func show_settings() -> void:
 	intro_box.add_theme_constant_override("separation", 6)
 	intro_box.add_child(_label(t("ui.settings_replay_intro"), 12, TEXT))
 	var replay_intro_btn := _button(t("ui.settings_replay_intro"), func():
+		var in_combat := (combat != null and is_instance_valid(combat) and combat.state != null and str(combat.state.get("phase", "")) != "")
+		var resume_stage: int = _current_battle_stage_idx if in_combat else -1
 		_close_settings()
 		play_intro_cutscene(func():
+			_play_music(in_combat, resume_stage)
+			if in_combat:
+				_refresh_battle_music_dynamics()
 			show_settings()
 		)
 	, Color("17363e"), Vector2(0, 44))
@@ -4318,15 +4449,20 @@ func play_intro_cutscene(on_done: Callable = Callable()) -> IntroCutscene:
 	if old_intro != null:
 		old_intro.queue_free()
 
-	if map_music != null and map_music.playing:
-		map_music.stop()
+	_kill_music_tweens()
+	_stop_music_fade_out()
+	for p in [map_music, battle_music, battle_tension_music]:
+		if p != null and is_instance_valid(p):
+			p.stop()
+			p.volume_db = MUSIC_SILENT_DB
 
 	var cutscene := IntroCutscene.new()
 	cutscene.name = "IntroCutscene"
+	var mus_vol: float = float(profile.get("music_volume", 1.0)) if profile != null else 1.0
 	cutscene.setup(lang, func():
 		if on_done.is_valid():
 			on_done.call()
-	, _safe_top(), font_cjk)
+	, _safe_top(), font_cjk, muted, mus_vol)
 	add_child(cutscene)
 	return cutscene
 
@@ -4637,6 +4773,7 @@ func _toggle_music_settings() -> void:
 	if muted:
 		profile.music_volume = 0.0
 		_kill_music_tweens()
+		_stop_music_fade_out()
 		for p in [map_music, battle_music, battle_tension_music]:
 			if p != null and is_instance_valid(p):
 				p.volume_db = MUSIC_SILENT_DB
@@ -4644,7 +4781,7 @@ func _toggle_music_settings() -> void:
 	else:
 		profile.music_volume = 1.0
 		var in_combat := (combat != null and is_instance_valid(combat) and combat.state != null and str(combat.state.get("phase", "")) != "")
-		_play_music(in_combat)
+		_play_music(in_combat, _current_battle_stage_idx if in_combat else -1)
 		if in_combat:
 			_refresh_battle_music_dynamics()
 	_write_profile_if_progressed()
@@ -4657,6 +4794,7 @@ func _change_music_volume(vol: float) -> void:
 		muted = true
 		profile.music_muted = true
 		_kill_music_tweens()
+		_stop_music_fade_out()
 		for p in [map_music, battle_music, battle_tension_music]:
 			if p != null and is_instance_valid(p):
 				p.volume_db = MUSIC_SILENT_DB
@@ -4664,9 +4802,11 @@ func _change_music_volume(vol: float) -> void:
 	else:
 		muted = false
 		profile.music_muted = false
+		_music_fade_gen += 1
 		if _music_fade_tween != null and _music_fade_tween.is_valid():
 			_music_fade_tween.kill()
 		_music_fade_tween = null
+		_stop_music_fade_out()
 		var base_db: float = _music_base_db()
 		var eff_battle_db: float = _effective_battle_music_db()
 		var in_combat := (combat != null and is_instance_valid(combat) and combat.state != null and str(combat.state.get("phase", "")) != "")
@@ -4677,7 +4817,7 @@ func _change_music_volume(vol: float) -> void:
 			if battle_music != null and is_instance_valid(battle_music):
 				battle_music.volume_db = eff_battle_db
 				if not battle_music.playing:
-					_play_music(true)
+					_play_music(true, _current_battle_stage_idx)
 			_refresh_battle_music_dynamics()
 		else:
 			if battle_music != null and is_instance_valid(battle_music):

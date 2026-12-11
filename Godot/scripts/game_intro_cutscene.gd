@@ -17,12 +17,16 @@ var _audio_player: AudioStreamPlayer
 var _lang := "zh-Hans"
 var _safe_top_px: int = -1
 var _font: Font = null
+var _music_muted: bool = false
+var _music_volume: float = 1.0
 
-func setup(lang_code: String = "zh-Hans", on_done: Callable = Callable(), safe_top_px: int = -1, font: Font = null) -> void:
+func setup(lang_code: String = "zh-Hans", on_done: Callable = Callable(), safe_top_px: int = -1, font: Font = null, music_muted: bool = false, music_volume: float = 1.0) -> void:
 	_lang = lang_code
 	_callback = on_done
 	_safe_top_px = safe_top_px
 	_font = font
+	_music_muted = music_muted
+	_music_volume = music_volume
 
 func _resolve_safe_top() -> int:
 	if _safe_top_px >= 0:
@@ -147,13 +151,17 @@ func _ready() -> void:
 	# 6. High-Fidelity Orchestral Soundtrack
 	_audio_player = AudioStreamPlayer.new()
 	_audio_player.name = "IntroAudioPlayer"
+	_audio_player.bus = "Music"
 	var audio_path := "res://assets/audio/spirit-path-mobile.wav"
 	if not ResourceLoader.exists(audio_path):
-		audio_path = "res://assets/audio/spirit-path-v2.wav"
+		audio_path = "res://assets/audio/map_biome_0.wav"
 	if ResourceLoader.exists(audio_path):
 		_audio_player.stream = load(audio_path)
-		_audio_player.volume_db = -3.0
-		add_child(_audio_player)
+	add_child(_audio_player)
+	if _music_muted or _music_volume <= 0.001 or _audio_player.stream == null:
+		_audio_player.volume_db = SpiritGame.MUSIC_SILENT_DB
+	else:
+		_audio_player.volume_db = SpiritGame.MUSIC_HEADROOM_DB + linear_to_db(clampf(_music_volume, 0.001, 1.0))
 		_audio_player.play()
 
 func _gui_input(event: InputEvent) -> void:

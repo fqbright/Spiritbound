@@ -553,7 +553,7 @@ func show_map() -> void:
 			btn.add_theme_color_override("font_color", g.GOLD)
 		else:
 			btn.text = "\n" + g.t(item[1])
-			btn.add_theme_color_override("font_color", Color(0.65, 0.65, 0.65, 0.7))
+			btn.add_theme_color_override("font_color", Color("9fb5b9"))
 		var s := StyleBoxEmpty.new()
 		var h := StyleBoxFlat.new(); h.bg_color = Color(1,1,1,0.05); h.corner_radius_bottom_left = 26 if i==0 else 0; h.corner_radius_top_left = 26 if i==0 else 0; h.corner_radius_bottom_right = 26 if i==items.size()-1 else 0; h.corner_radius_top_right = 26 if i==items.size()-1 else 0
 		var p := h.duplicate(); p.bg_color = Color(1,1,1,0.1)
@@ -563,8 +563,10 @@ func show_map() -> void:
 		btn.add_theme_stylebox_override("focus", s)
 		btn.pressed.connect(func():
 			if is_unlocked or str(item[0]) == "nav_trial":
+				g.play_sfx("button", 0.05, -7.0)
 				click_action.call()
 			else:
+				g.play_sfx("error", 0.04, -5.0)
 				g._toast(g.t(lock_key), g.MUTED)
 		)
 
@@ -580,7 +582,7 @@ func show_map() -> void:
 		icon.offset_top = 6.0; icon.offset_bottom = 30.0
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		if not is_unlocked:
-			icon.modulate = Color(0.4, 0.4, 0.4, 0.5)
+			icon.modulate = Color(0.72, 0.78, 0.80, 0.85)
 		btn.add_child(icon)
 		if not is_unlocked:
 			var lock_ic := g._lock_icon(12.0, Color("c4d6d9"))

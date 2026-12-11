@@ -117,18 +117,19 @@ func test_dynamic_music_state_machine_and_headless_safety():
 	assert_almost_eq(g.battle_music.volume_db, SpiritGame.MUSIC_HEADROOM_DB, 0.05, "Normal battle music sits at MUSIC_HEADROOM_DB (-8 dB)")
 	assert_almost_eq(g.battle_music.pitch_scale, 1.0, 0.001, "Normal battle music pitch_scale == 1.0")
 
-	# Boss Phase 2 boosts pitch cleanly to 1.03 and enables drums without detuning
+	# Boss Phase 2 keeps pitch at 1.0 (zero detuning), lifts battle mix +1.0 dB, and raises tension drums to -2.5 dB
 	g._set_boss_phase_music(true)
-	assert_almost_eq(g.battle_music.pitch_scale, 1.03, 0.001, "Boss Phase 2 pitch_scale == 1.03")
-	assert_almost_eq(g.battle_tension_music.volume_db, SpiritGame.MUSIC_HEADROOM_DB - 4.0, 0.05, "Boss Phase 2 enables tension drums")
+	assert_almost_eq(g.battle_music.pitch_scale, 1.0, 0.001, "Boss Phase 2 pitch_scale == 1.0 (zero detuning)")
+	assert_almost_eq(g.battle_music.volume_db, SpiritGame.MUSIC_HEADROOM_DB + 1.0, 0.05, "Boss Phase 2 lifts battle music by +1.0 dB")
+	assert_almost_eq(g.battle_tension_music.volume_db, SpiritGame.MUSIC_HEADROOM_DB - 2.5, 0.05, "Boss Phase 2 enables tension drums at -2.5 dB")
 
-	# Low HP + Boss Phase 2 are decoupled: pitch stays 1.03, battle music ducks -2.5 dB, drums rise to -1.5 dB
+	# Low HP + Boss Phase 2 are decoupled: pitch stays 1.0, battle music ducks -2.5 dB, drums rise to -1.5 dB
 	g._set_low_hp_tension_audio(true)
-	assert_almost_eq(g.battle_music.pitch_scale, 1.03, 0.001, "Low HP + Boss Phase 2 keeps pitch at 1.03 (no detune)")
+	assert_almost_eq(g.battle_music.pitch_scale, 1.0, 0.001, "Low HP + Boss Phase 2 keeps pitch at 1.0 (no detune)")
 	assert_almost_eq(g.battle_music.volume_db, g._music_base_db() - 2.5, 0.05, "Low HP ducks battle music by -2.5 dB")
 	assert_almost_eq(g.battle_tension_music.volume_db, g._music_base_db() - 1.5, 0.05, "Low HP raises tension drums")
 
-	# Clearing Boss Phase 2 while Low HP remains active returns pitch to 1.0 (never 0.92!)
+	# Clearing Boss Phase 2 while Low HP remains active keeps pitch at 1.0 (never 0.92!)
 	g._set_boss_phase_music(false)
 	assert_almost_eq(g.battle_music.pitch_scale, 1.0, 0.001, "Low HP alone keeps pitch_scale == 1.0 (never detuned)")
 	assert_almost_eq(g.battle_music.volume_db, g._effective_battle_music_db(), 0.05, "Low HP alone keeps -2.5 dB ducking")
@@ -160,7 +161,7 @@ func test_dynamic_music_state_machine_and_headless_safety():
 	g._toggle_music_settings()
 	assert_false(g.muted, "Unmuting mid-Boss Phase 2 restores music")
 	assert_true(g._boss_phase_music_active, "Unmuting mid-Boss Phase 2 preserves Boss Phase 2 state")
-	assert_almost_eq(g.battle_music.pitch_scale, 1.03, 0.001, "Unmuting mid-Boss Phase 2 preserves 1.03 pitch_scale")
+	assert_almost_eq(g.battle_music.pitch_scale, 1.0, 0.001, "Unmuting mid-Boss Phase 2 preserves 1.0 pitch_scale")
 
 	_cleanup_game(g)
 

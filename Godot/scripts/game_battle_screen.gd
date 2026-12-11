@@ -197,7 +197,15 @@ func _setup_battle_background(encounter: Dictionary, stage_lvl: int) -> void:
 	base_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bg_root.add_child(base_rect)
 
-	# 2. Atmospheric terrain wash (matching map chapter atmosphere)
+	# 2. Primary Horizon-Grounded Xianxia Battle Arena Backdrop
+	var stage_bg := g._background(g.BATTLE_BACKGROUNDS[bg_index], 0.62 if not is_boss else 0.54)
+	stage_bg.name = "BattleStageBackground"
+	var stage_modulate: Color = Color.WHITE.lerp(tint, 0.25)
+	stage_modulate.a = 0.62 if not is_boss else 0.54
+	stage_bg.modulate = stage_modulate
+	bg_root.add_child(stage_bg)
+
+	# 3. Subtle Chapter Atmospheric Terrain Wash
 	var wash_tex := g._get_terrain_wash_texture(ch % g.CHAPTER_TINTS.size())
 	if wash_tex != null:
 		var wash := TextureRect.new()
@@ -207,52 +215,75 @@ func _setup_battle_background(encounter: Dictionary, stage_lvl: int) -> void:
 		wash.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		wash.stretch_mode = TextureRect.STRETCH_SCALE
 		wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		wash.modulate.a = 0.40
+		wash.modulate.a = 0.24
 		bg_root.add_child(wash)
 
-	# 3. Main Map Chapter Artwork (Primary environment background)
-	var map_tex: Texture2D = g._get_chapter_map_texture(ch)
-	if map_tex != null:
-		var map_tile := TextureRect.new()
-		map_tile.name = "BattleMapBackground"
-		map_tile.texture = map_tex
-		map_tile.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		map_tile.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		map_tile.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# 4. Grounded Arena Horizon Mist & Elliptical Stage Floor Shading
+	var arena_floor := Control.new()
+	arena_floor.name = "BattleArenaStageFloor"
+	arena_floor.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	arena_floor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg_root.add_child(arena_floor)
 
-		# Stage Parallax Framing:
-		# Lower stages (Trailhead) look at the bottom trail; Boss stages look toward the summit!
-		var zoom_factor: float = 1.10
-		var target_w: float = g.MAP_WIDTH * zoom_factor
-		var target_h: float = g.BAND_HEIGHT * zoom_factor
-		map_tile.size = Vector2(target_w, target_h)
+	var horizon_mist := TextureRect.new()
+	horizon_mist.name = "ArenaHorizonMist"
+	horizon_mist.texture = g._get_radial_glow_texture(
+		"arena_horizon_mist",
+		Color(0.32, 0.68, 0.60, 0.20),
+		Color(0.14, 0.34, 0.34, 0.11),
+		Color(0.03, 0.08, 0.11, 0.0),
+		128
+	)
+	horizon_mist.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	horizon_mist.stretch_mode = TextureRect.STRETCH_SCALE
+	horizon_mist.position = Vector2(-40.0, 120.0)
+	horizon_mist.size = Vector2(g.MAP_WIDTH + 80.0, 210.0)
+	horizon_mist.modulate = Color.WHITE.lerp(tint, 0.4)
+	horizon_mist.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	arena_floor.add_child(horizon_mist)
 
-		var v_ratio: float = 1.0 - (float(clampi(stage_lvl, 0, 4)) / 4.0)
-		var offset_y: float = -(target_h - g.BAND_HEIGHT) * v_ratio
-		var offset_x: float = -(target_w - g.MAP_WIDTH) * 0.5
-		map_tile.position = Vector2(offset_x, offset_y)
+	var enemy_floor := TextureRect.new()
+	enemy_floor.name = "EnemyArenaFloorShade"
+	enemy_floor.texture = g._get_radial_glow_texture(
+		"arena_floor_shade",
+		Color(0.02, 0.06, 0.08, 0.56),
+		Color(0.02, 0.06, 0.08, 0.24),
+		Color(0.02, 0.06, 0.08, 0.0),
+		96
+	)
+	enemy_floor.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	enemy_floor.stretch_mode = TextureRect.STRETCH_SCALE
+	enemy_floor.position = Vector2(30.0, 240.0)
+	enemy_floor.size = Vector2(330.0, 86.0)
+	enemy_floor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	arena_floor.add_child(enemy_floor)
 
-		var map_modulate: Color = Color.WHITE.lerp(tint, 0.28)
-		map_modulate.a = 0.54 if not is_boss else 0.46
-		map_tile.modulate = map_modulate
-		map_tile.flip_h = false if g._chapter_has_unique_art(ch) else ((ch / 6) % 2 == 1)
-		bg_root.add_child(map_tile)
+	var hero_floor := TextureRect.new()
+	hero_floor.name = "HeroArenaFloorShade"
+	hero_floor.texture = g._get_radial_glow_texture(
+		"arena_floor_shade",
+		Color(0.02, 0.06, 0.08, 0.56),
+		Color(0.02, 0.06, 0.08, 0.24),
+		Color(0.02, 0.06, 0.08, 0.0),
+		96
+	)
+	hero_floor.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	hero_floor.stretch_mode = TextureRect.STRETCH_SCALE
+	hero_floor.position = Vector2(12.0, 428.0)
+	hero_floor.size = Vector2(210.0, 56.0)
+	hero_floor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	arena_floor.add_child(hero_floor)
 
-	# 4. Battle Stage Arena & Ground Ring (Keeps test assertions & provides battle arena floor)
-	var stage_overlay := g._background(g.BATTLE_BACKGROUNDS[bg_index], 0.20 if not is_boss else 0.28)
-	stage_overlay.name = "BattleStageBackground"
-	bg_root.add_child(stage_overlay)
-
-	# 5. Contrast & Readability Vignettes (Protects Card Hand & Top HUD clarity)
-	var top_fade := g._fade_strip(90.0, false)
+	# 5. Contrast & Readability Vignettes (Protects Card Hand & Top HUD clarity >= 4.5:1)
+	var top_fade := g._fade_strip(96.0, false)
 	top_fade.name = "BattleTopVignette"
-	top_fade.modulate = Color(1.0, 1.0, 1.0, 0.75)
+	top_fade.modulate = Color(1.0, 1.0, 1.0, 0.80)
 	bg_root.add_child(top_fade)
 
-	var bottom_fade := g._fade_strip(260.0, true)
+	var bottom_fade := g._fade_strip(268.0, true)
 	bottom_fade.name = "BattleBottomVignette"
-	bottom_fade.position = Vector2(0, g.BAND_HEIGHT - 260.0)
-	bottom_fade.modulate = Color(1.0, 1.0, 1.0, 0.85)
+	bottom_fade.position = Vector2(0, g.BAND_HEIGHT - 268.0)
+	bottom_fade.modulate = Color(1.0, 1.0, 1.0, 0.88)
 	bg_root.add_child(bottom_fade)
 
 	# 6. Biome Weather Particles (Atmospheric floating motes matching map ambience)
@@ -1089,9 +1120,12 @@ func _burn_embers(size: Vector2) -> CPUParticles2D:
 # Reads the current status values straight off the enemy/player dict and attaches whichever
 # visual effects apply — called once per rebuild, so no state to track between frames.
 func _apply_status_fx(unit: Control, sprite: Node2D, sprite_center: Vector2, sprite_radius: float, state: Dictionary) -> void:
+	var back_z: int = maxi(0, sprite.z_index - 1)
+	var front_z: int = sprite.z_index + 1
 	if int(state.get("shield", 0)) > 0:
 		var halo := _status_halo(Vector2.ONE * sprite_radius * 2.3, Color("6fc7ff"), false)
 		halo.position = sprite_center - Vector2.ONE * sprite_radius * 1.15
+		halo.z_index = back_z
 		unit.add_child(halo)
 		unit.move_child(halo, 0)
 		if ResourceLoader.exists("res://assets/vfx/spirit_barrier_ring.png"):
@@ -1102,7 +1136,7 @@ func _apply_status_fx(unit: Control, sprite: Node2D, sprite_center: Vector2, spr
 			var b_scale := b_diameter / 512.0
 			barrier.scale = Vector2(b_scale, b_scale)
 			barrier.position = sprite_center
-			barrier.z_index = 2
+			barrier.z_index = front_z
 			unit.add_child(barrier)
 			var b_pulse := barrier.create_tween().set_loops()
 			b_pulse.tween_property(barrier, "scale", Vector2(b_scale * 1.05, b_scale * 1.05), 1.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -1114,19 +1148,24 @@ func _apply_status_fx(unit: Control, sprite: Node2D, sprite_center: Vector2, spr
 	if int(state.get("vulnerable", 0)) > 0:
 		var halo := _status_halo(Vector2.ONE * sprite_radius * 2.2, Color("ff6a5c"), true)
 		halo.position = sprite_center - Vector2.ONE * sprite_radius * 1.1
+		halo.z_index = back_z
 		unit.add_child(halo)
 		unit.move_child(halo, 0)
 	if int(state.get("burn", 0)) > 0:
 		var embers := _burn_embers(Vector2.ONE * sprite_radius * 2.0)
+		embers.name = "BurnFx"
 		embers.position = sprite_center
+		embers.z_index = front_z
 		unit.add_child(embers)
 	if int(state.get("weak", 0)) > 0:
 		sprite.modulate = Color(0.72, 0.72, 0.78, 1.0)
 	if int(state.get("stun", 0)) > 0:
 		var stars := DizzyStars.new()
+		stars.name = "DizzyStars"
 		stars.custom_minimum_size = Vector2.ONE * sprite_radius * 1.6
 		stars.size = stars.custom_minimum_size
 		stars.position = sprite_center - Vector2(stars.size.x / 2.0, sprite_radius * 1.9)
+		stars.z_index = front_z
 		unit.add_child(stars)
 
 func _enemy_view(index: int, depth_t := 0.0) -> Control:
@@ -1158,6 +1197,7 @@ func _enemy_view(index: int, depth_t := 0.0) -> Control:
 	glow.custom_minimum_size = Vector2(u_width - 4.0, 180.0)
 	glow.size = glow.custom_minimum_size
 	glow.position = Vector2(2.0, 16.0)
+	glow.z_index = 0
 	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	glow.add_theme_stylebox_override("panel", _target_ring(false))
 	glow.visible = g.selected_card >= 0 and enemy.health > 0
@@ -1175,6 +1215,7 @@ func _enemy_view(index: int, depth_t := 0.0) -> Control:
 	seal_lbl.add_theme_constant_override("outline_size", 3)
 	execute_seal.add_child(seal_lbl)
 	execute_seal.position = Vector2(center_x - 16, 50)
+	execute_seal.z_index = 4
 	execute_seal.visible = false
 	unit.add_child(execute_seal)
 
@@ -1187,10 +1228,62 @@ func _enemy_view(index: int, depth_t := 0.0) -> Control:
 	# the sprite drawn inside it shrinks and dims a touch for the "further back" slots.
 	var sprite_side := clampf(u_width - 12.0, 80.0, 155.0) * lerpf(1.0, 0.84, depth_t)
 	var spr_size := Vector2(sprite_side, sprite_side)
+	var feet_y: float = 26.0 + spr_size.y * 0.90
+	var tier: int = int(enemy.get("tier", 1))
+	var element_key: String = str(enemy.get("element", ""))
+
+	# Grounded Contact Shadow (z=0)
+	var shadow_w: float = spr_size.x * 0.78
+	var shadow_h: float = clampf(spr_size.y * 0.18, 16.0, 28.0)
+	var contact_shadow := TextureRect.new()
+	contact_shadow.name = "EnemyContactShadow"
+	contact_shadow.texture = g._get_radial_glow_texture(
+		"unit_contact_shadow",
+		Color(0.01, 0.03, 0.05, 0.72),
+		Color(0.01, 0.03, 0.05, 0.34),
+		Color(0.01, 0.03, 0.05, 0.0),
+		64
+	)
+	contact_shadow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	contact_shadow.stretch_mode = TextureRect.STRETCH_SCALE
+	contact_shadow.size = Vector2(shadow_w, shadow_h)
+	contact_shadow.position = Vector2(center_x - shadow_w * 0.5, feet_y - shadow_h * 0.5)
+	contact_shadow.z_index = 0
+	contact_shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	unit.add_child(contact_shadow)
+
+	# Ground Pedestal Elemental/Tier Aura (z=1)
+	var aura_col := Color("5eead4")
+	if tier >= 4:
+		aura_col = Color("f43f5e")
+	elif tier == 3:
+		aura_col = Color("facc15")
+	elif element_key == "fire":
+		aura_col = Color("ff8c42")
+	elif element_key == "water":
+		aura_col = Color("38bdf8")
+	var ped_w: float = spr_size.x * 0.94
+	var ped_h: float = clampf(spr_size.y * 0.24, 20.0, 34.0)
+	var ped_aura := TextureRect.new()
+	ped_aura.name = "EnemyPedestalAura"
+	ped_aura.texture = g._get_radial_glow_texture(
+		"enemy_ped_%s_%d" % [element_key, tier],
+		Color(aura_col.r, aura_col.g, aura_col.b, 0.36 if tier >= 3 else 0.24),
+		Color(aura_col.r, aura_col.g, aura_col.b, 0.14 if tier >= 3 else 0.08),
+		Color(aura_col.r, aura_col.g, aura_col.b, 0.0),
+		64
+	)
+	ped_aura.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ped_aura.stretch_mode = TextureRect.STRETCH_SCALE
+	ped_aura.size = Vector2(ped_w, ped_h)
+	ped_aura.position = Vector2(center_x - ped_w * 0.5, feet_y - ped_h * 0.5)
+	ped_aura.z_index = 1
+	ped_aura.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	unit.add_child(ped_aura)
+
 	var cell_w: float = float(sprite.texture.get_width()) if sprite.texture else 341.0
 	var cell_h: float = float(sprite.texture.get_height()) if sprite.texture else 341.0
 	var base_scale: float = minf(spr_size.x / cell_w, spr_size.y / cell_h)
-	var tier: int = int(enemy.get("tier", 1))
 	var tier_scale_mult := 1.0
 	match tier:
 		1: tier_scale_mult = 1.08 # Minion
@@ -1203,12 +1296,14 @@ func _enemy_view(index: int, depth_t := 0.0) -> Control:
 	# enemy roughly three times its intended size after any action.
 	sprite.set_meta("base_scale", scale_factor)
 	sprite.position = Vector2(center_x, 26.0 + spr_size.y / 2.0)
+	sprite.z_index = 2
 	_install_enemy_volumetric_shader(sprite, enemy)
 
-	# Tier visual hierarchy: Floating boss crests (vector GameIcon crowns)
+	# Tier visual hierarchy: Floating boss crests (vector GameIcon crowns, z=4)
 	if tier == 3:
 		var crown := g._vector_icon("crown", 18.0, Color("ffd700"), "BossCrownHalo")
 		crown.position = Vector2(center_x - 9.0, 9.0)
+		crown.z_index = 4
 		unit.add_child(crown)
 		var c_tween := crown.create_tween().set_loops()
 		crown.tree_exited.connect(c_tween.kill)
@@ -1217,6 +1312,7 @@ func _enemy_view(index: int, depth_t := 0.0) -> Control:
 	elif tier == 4:
 		var crown := g._vector_icon("grand_crown", 22.0, Color("ffe066"), "BossCrownHalo")
 		crown.position = Vector2(center_x - 11.0, 6.0)
+		crown.z_index = 4
 		unit.add_child(crown)
 		var c_tween := crown.create_tween().set_loops()
 		crown.tree_exited.connect(c_tween.kill)
@@ -1255,6 +1351,7 @@ func _enemy_view(index: int, depth_t := 0.0) -> Control:
 	var intent_w: float = minf(u_width - 8.0, 88.0 if (is_lethal or "×2" in str(intent_style.get("amount_text", ""))) else 72.0)
 	var intent_bg := Panel.new()
 	intent_bg.name = "IntentBanner"
+	intent_bg.z_index = 4
 	intent_bg.custom_minimum_size = Vector2(intent_w, 22.0)
 	intent_bg.size = intent_bg.custom_minimum_size
 	# Depth-staggered (flanking) enemies have their whole unit shifted up by depth_t*26 for
@@ -1317,7 +1414,9 @@ func _enemy_view(index: int, depth_t := 0.0) -> Control:
 	var element: String = enemy.get("element", "")
 	if not element.is_empty():
 		var el_lbl := g._label(g.t("element.%s" % element), 9, Color("8de7e0") if element == "water" else Color("ff9a6d"), HORIZONTAL_ALIGNMENT_CENTER)
+		el_lbl.name = "EnemyElementLabel"
 		el_lbl.position = Vector2(4, 4)
+		el_lbl.z_index = 4
 		unit.add_child(el_lbl)
 
 	var name_prefix := ""
@@ -1334,6 +1433,7 @@ func _enemy_view(index: int, depth_t := 0.0) -> Control:
 	var content_y: float = 26.0 + spr_size.y + 4.0
 	var name_plate := PanelContainer.new()
 	name_plate.name = "EnemyNameplate"
+	name_plate.z_index = 4
 	var np_style := g._panel(Color("09171d", 0.86), 6, Color("1f3b44", 0.65))
 	np_style.content_margin_left = 6
 	np_style.content_margin_right = 6
@@ -1362,6 +1462,7 @@ func _enemy_view(index: int, depth_t := 0.0) -> Control:
 	var hp_bar := g._stat_bar(hp_bar_w, 20.0, int(enemy.health), int(enemy.max_health), Color("c93838"), "%d/%d" % [enemy.health, enemy.max_health], 11, 2)
 	hp_bar.name = "HealthBar"
 	hp_bar.position = Vector2(6.0, content_y + 18.0)
+	hp_bar.z_index = 4
 	unit.add_child(hp_bar)
 
 	var next_y: float = content_y + 40.0
@@ -1373,12 +1474,14 @@ func _enemy_view(index: int, depth_t := 0.0) -> Control:
 		var rage_bar := g._stat_bar(hp_bar_w, 12.0, rage_cur, 100, rage_color, rage_text, 9)
 		rage_bar.name = "BossRageBar"
 		rage_bar.position = Vector2(6.0, next_y)
+		rage_bar.z_index = 4
 		unit.add_child(rage_bar)
 		next_y += 14.0
 
 	var badges := HFlowContainer.new()
 	badges.name = "EnemyBadges"
 	badges.position = Vector2(0.0, next_y)
+	badges.z_index = 4
 	badges.custom_minimum_size = Vector2(u_width, 18.0)
 	badges.size = badges.custom_minimum_size
 	badges.alignment = FlowContainer.ALIGNMENT_CENTER
@@ -1405,20 +1508,39 @@ func _build_player_stage() -> Control:
 	stage.custom_minimum_size = Vector2(366.0, 142.0)
 	stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
-	var player_x := 102.0
+	var player_x := 96.0
 
-	# Mirror of the enemy ring, lit when a card that acts on you is in play.
+	# Mirror of the enemy ring, lit when a card that acts on you is in play. (z=0)
 	var glow := Panel.new()
 	glow.name = "PlayerTargetGlow"
 	glow.custom_minimum_size = Vector2(170.0, 138.0)
 	glow.size = glow.custom_minimum_size
 	glow.position = Vector2(player_x - 85.0, 2.0)
+	glow.z_index = 0
 	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	glow.add_theme_stylebox_override("panel", _target_ring(false))
 	glow.visible = false
 	stage.add_child(glow)
 
-	# Cultivation Realm Formation Aura (Phase 2)
+	# Grounded Contact Shadow for all 4 heroes (z=0)
+	var contact_shadow := TextureRect.new()
+	contact_shadow.name = "PlayerContactShadow"
+	contact_shadow.texture = g._get_radial_glow_texture(
+		"unit_contact_shadow",
+		Color(0.01, 0.03, 0.05, 0.72),
+		Color(0.01, 0.03, 0.05, 0.34),
+		Color(0.01, 0.03, 0.05, 0.0),
+		64
+	)
+	contact_shadow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	contact_shadow.stretch_mode = TextureRect.STRETCH_SCALE
+	contact_shadow.size = Vector2(96.0, 26.0)
+	contact_shadow.position = Vector2(player_x - 48.0, 102.0 - 13.0)
+	contact_shadow.z_index = 0
+	contact_shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage.add_child(contact_shadow)
+
+	# Cultivation Realm Formation Aura (Phase 2, z=1)
 	var r_tier: int = clampi(int(g.profile.get("unlocked", 0)) / 50, 0, 5)
 	if int(g.profile.get("samsara_count", 0)) > 0:
 		r_tier = mini(5, r_tier + int(g.profile.get("samsara_count", 0)))
@@ -1426,10 +1548,10 @@ func _build_player_stage() -> Control:
 	realm_aura.name = "PlayerRealmAura"
 	realm_aura.set("realm_tier", r_tier)
 	realm_aura.position = Vector2(player_x - 60.0, 84.0)
-	realm_aura.z_index = -3
+	realm_aura.z_index = 1
 	stage.add_child(realm_aura)
 
-	# Familiar Companion Battlefield Presence & Awakening Skill
+	# Familiar Companion Battlefield Presence & Awakening Skill (z=5)
 	var fam_btn := Button.new()
 	fam_btn.name = "FamiliarCompanion"
 	var fam_qi: int = int(g.combat.state.get("familiar_qi", 0)) if (g.combat and g.combat.state) else 0
@@ -1438,7 +1560,8 @@ func _build_player_stage() -> Control:
 	fam_btn.tooltip_text = g.t("ui.familiar_ultimate_ready") if can_fam_ult else g.tf("ui.familiar_ult_charge_tooltip", fam_qi)
 	fam_btn.custom_minimum_size = Vector2(44.0, 44.0)
 	fam_btn.size = fam_btn.custom_minimum_size
-	fam_btn.position = Vector2(138.0, 44.0)
+	fam_btn.position = Vector2(138.0, 58.0)
+	fam_btn.z_index = 5
 	var fam_style := g._panel(Color("1e3a40") if can_fam_ult else Color("141e24"), 22, Color("5ffbe2") if can_fam_ult else Color("2a4450"))
 	fam_btn.add_theme_stylebox_override("normal", fam_style)
 	fam_btn.add_theme_stylebox_override("hover", fam_style)
@@ -1474,7 +1597,7 @@ func _build_player_stage() -> Control:
 				g.show_battle()
 		else:
 			g._toast(g.tf("ui.familiar_ult_charge_tooltip", fam_qi), g.JADE)
-			g.play_sfx("button")
+			g.play_sfx("button", 0.05, -7.0)
 			g._haptic("tap")
 	)
 	stage.add_child(fam_btn)
@@ -1493,6 +1616,7 @@ func _build_player_stage() -> Control:
 	pouch_holder.name = "CombatPouchHolder"
 	pouch_holder.add_theme_constant_override("separation", 6)
 	pouch_holder.position = Vector2(4.0, 10.0)
+	pouch_holder.z_index = 5
 	stage.add_child(pouch_holder)
 
 	var pill_used: bool = bool(g.combat.state.get("pill_used_this_combat", false)) if g.combat else false
@@ -1511,7 +1635,10 @@ func _build_player_stage() -> Control:
 	pill_btn.add_theme_stylebox_override("pressed", p_style)
 	pill_btn.add_theme_stylebox_override("disabled", p_style)
 	pill_btn.disabled = pill_locked or available_pill_types.is_empty()
-	pill_btn.pressed.connect(_show_combat_pill_modal)
+	pill_btn.pressed.connect(func():
+		g.play_sfx("button", 0.05, -7.0)
+		_show_combat_pill_modal()
+	)
 	var pill_icon := TextureRect.new()
 	pill_icon.name = "PillPouchIcon"
 	pill_icon.texture = load("res://assets/icons/pouch.png")
@@ -1605,17 +1732,19 @@ func _build_player_stage() -> Control:
 		quick_btn.add_child(q_center)
 		quick_btn.pressed.connect(func():
 			if _pills_allowed_in_current_battle() and not pill_used and not g.resolving and g.combat != null and g.combat.state.phase == "player":
+				g.play_sfx("button", 0.05, -7.0)
 				_show_combat_quick_pill_confirm_modal(quick_pk)
 		)
 		pouch_holder.add_child(quick_btn)
 
-	# Hero Qi-Gauge Awakening Aura (Phase 16)
+	# Hero Qi-Gauge Awakening Aura (Phase 16, z=1)
 	if g.combat and g.combat.can_cast_ultimate():
 		var ult_aura := Panel.new()
 		ult_aura.name = "PlayerAwakeningAura"
 		ult_aura.custom_minimum_size = Vector2(110.0, 110.0)
 		ult_aura.size = ult_aura.custom_minimum_size
 		ult_aura.position = Vector2(player_x - 55.0, 16.0)
+		ult_aura.z_index = 1
 		ult_aura.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var aura_style := g._panel(Color(1.0, 0.85, 0.2, 0.15), 55, Color(1.0, 0.9, 0.35, 0.85))
 		aura_style.border_width_left = 3; aura_style.border_width_right = 3
@@ -1628,31 +1757,28 @@ func _build_player_stage() -> Control:
 		atw.tween_property(ult_aura, "scale", Vector2(0.96, 0.96), 0.7).set_trans(Tween.TRANS_SINE)
 		atw.parallel().tween_property(ult_aura, "modulate:a", 0.95, 0.7).set_trans(Tween.TRANS_SINE)
 
-	# Player Multi-part Rig (Body + Fluffy Ethereal Tail + Floating Foxfire Orb + Ground Aura)
-	# — Fox Spirit only, since the rig assets (fox_body/fox_tail/fox_orb/ground_aura) are
-	# fox-specific art. Every other hero (and Fox Spirit itself if the rig files are ever
-	# missing) falls back to its own real sprite via hero.sprite — this used to be hardcoded
-	# to "fox" regardless of which hero was equipped, so Stone Sentinel/Shadow Stalker/
-	# Miasma Witch players saw a fox in every battle no matter what they'd actually picked.
 	var hero: Dictionary = g.content.hero_class(str(g.profile.hero_class))
 	var hero_sprite_key: String = str(hero.get("sprite", "fox"))
 	var rig_body_path := "res://assets/characters/fox_rig/fox_body.png"
 	var use_fox_rig: bool = (hero_sprite_key == "fox" or hero_sprite_key == "hero_fox_spirit") and ResourceLoader.exists(rig_body_path)
 
-	var sprite := Sprite2D.new()
-	sprite.name = "PlayerSprite"
-	var spr_size := Vector2(108.0, 108.0)
-	var skin_tint: Color = g._active_hero_skin_tint()
-
-	if use_fox_rig:
-		# 1. Ground Aura (soft jade qi formation under feet)
+	# Ground Aura (breathing jade/elemental formation under feet for ALL 4 heroes, z=1)
+	var ground_aura_path := "res://assets/characters/fox_rig/ground_aura.png"
+	if ResourceLoader.exists(ground_aura_path):
 		var aura := Sprite2D.new()
 		aura.name = "PlayerGroundAura"
-		aura.texture = load("res://assets/characters/fox_rig/ground_aura.png")
+		aura.texture = load(ground_aura_path)
 		aura.position = Vector2(player_x, 102.0)
 		var aura_base_scale := Vector2(0.25, 0.16)
 		aura.scale = aura_base_scale
-		aura.z_index = -2
+		aura.z_index = 1
+		var hero_cls_id: String = str(g.profile.get("hero_class", "fox_spirit"))
+		if hero_cls_id == "stone_sentinel":
+			aura.modulate = Color("f5d08a")
+		elif hero_cls_id == "shadow_stalker":
+			aura.modulate = Color("a78bfa")
+		elif hero_cls_id == "miasma_witch":
+			aura.modulate = Color("6ee7b7")
 		stage.add_child(aura)
 		var aura_tween := aura.create_tween().set_loops()
 		aura_tween.tween_property(aura, "scale", aura_base_scale * 1.08, 1.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -1660,7 +1786,14 @@ func _build_player_stage() -> Control:
 		aura_tween.tween_property(aura, "scale", aura_base_scale * 0.94, 1.2).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		aura_tween.parallel().tween_property(aura, "modulate:a", 0.55, 1.2).set_trans(Tween.TRANS_SINE)
 
-		# 2. Majestic Spirit Fox Tails (Behind body with secondary lag sway)
+	var sprite := Sprite2D.new()
+	sprite.name = "PlayerSprite"
+	sprite.z_index = 3
+	var spr_size := Vector2(108.0, 108.0)
+	var skin_tint: Color = g._active_hero_skin_tint()
+
+	if use_fox_rig:
+		# 2. Majestic Spirit Fox Tails (Behind body, in front of ground aura, z=2)
 		var tail := Sprite2D.new()
 		tail.name = "PlayerTail"
 		tail.texture = load("res://assets/characters/fox_rig/fox_tail.png")
@@ -1669,7 +1802,7 @@ func _build_player_stage() -> Control:
 		var tail_scale := Vector2(tail_scale_val, tail_scale_val)
 		tail.scale = tail_scale
 		tail.position = Vector2(player_x, 44.0)
-		tail.z_index = -1
+		tail.z_index = 2
 		tail.modulate = skin_tint
 		tail.set_meta("base_scale", tail_scale)
 		stage.add_child(tail)
@@ -1692,7 +1825,7 @@ func _build_player_stage() -> Control:
 		tail_sway.tween_method(func(rot: float): if is_instance_valid(tail_spring): tail_spring.target_rot_offset = rot, -4.5, 4.5, 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		tail_sway.tween_method(func(rot: float): if is_instance_valid(tail_spring): tail_spring.target_rot_offset = rot, 4.5, -4.5, 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
-		# 3. Main Body Sprite
+		# 3. Main Body Sprite (z=3)
 		sprite.texture = load(rig_body_path)
 		# Target on-screen size (~114px) from the texture's own current width
 		var scale_factor: float = 114.0 / float(sprite.texture.get_width())
@@ -1711,27 +1844,26 @@ func _build_player_stage() -> Control:
 		body_tween.tween_property(sprite, "position:y", 54.0, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		body_tween.parallel().tween_property(sprite, "scale", Vector2(scale_factor * 1.015, scale_factor * 0.98), 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
-		# 4. Floating Foxfire Spirit Flame Orb (Forefront asymmetric Lissajous hover)
+		# 4. Floating Foxfire Spirit Flame Orb (38px diameter, cleanly above FamiliarCompanion, z=4)
 		var orb := Sprite2D.new()
 		orb.name = "PlayerSpiritOrb"
 		orb.texture = load("res://assets/characters/fox_rig/fox_orb.png")
-		# Target on-screen size (~52px) from the texture's own current width
-		var orb_scale_val: float = 52.0 / float(orb.texture.get_width())
+		var orb_scale_val: float = 38.0 / float(orb.texture.get_width())
 		var orb_scale := Vector2(orb_scale_val, orb_scale_val)
 		orb.scale = orb_scale
-		var base_orb_pos := Vector2(player_x + 50.0, 24.0)
+		var base_orb_pos := Vector2(player_x + 30.0, 18.0)
 		orb.position = base_orb_pos
-		orb.z_index = 1
+		orb.z_index = 4
 		orb.set_meta("base_pos", base_orb_pos)
 		stage.add_child(orb)
 		sprite.set_meta("rig_orb", orb)
 
 		var orb_x := orb.create_tween().set_loops()
-		orb_x.tween_property(orb, "position:x", base_orb_pos.x + 5.0, 1.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-		orb_x.tween_property(orb, "position:x", base_orb_pos.x - 5.0, 1.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		orb_x.tween_property(orb, "position:x", base_orb_pos.x + 4.0, 1.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		orb_x.tween_property(orb, "position:x", base_orb_pos.x - 4.0, 1.8).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 		var orb_y := orb.create_tween().set_loops()
-		orb_y.tween_property(orb, "position:y", base_orb_pos.y - 6.0, 1.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		orb_y.tween_property(orb, "position:y", base_orb_pos.y - 4.0, 1.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		orb_y.tween_property(orb, "position:y", base_orb_pos.y + 4.0, 1.3).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 		var orb_rot := orb.create_tween().set_loops()
@@ -1777,6 +1909,7 @@ func _build_player_stage() -> Control:
 	var hp_bar := g._stat_bar(hp_bar_w, 21.0, int(g.combat.state.player.health), max_hp, Color("1e7e57"), "%s ♥ %d/%d" % [g.content.hero_name(hero, g.lang), g.combat.state.player.health, max_hp], 11, 2)
 	hp_bar.name = "PlayerHealthBar"
 	hp_bar.position = Vector2(14.0, 107.0)
+	hp_bar.z_index = 5
 	stage.add_child(hp_bar)
 
 	var incoming: int = g.combat.total_incoming_damage()
@@ -1786,7 +1919,8 @@ func _build_player_stage() -> Control:
 		danger_badge.name = "DangerWarningBadge"
 		danger_badge.custom_minimum_size = Vector2(104.0, 20.0)
 		danger_badge.size = danger_badge.custom_minimum_size
-		danger_badge.position = Vector2(player_x - 52.0, 82.0)
+		danger_badge.position = Vector2(32.0, 82.0)
+		danger_badge.z_index = 5
 		danger_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var d_style := g._panel(Color(0.85, 0.15, 0.15, 0.95), 9, Color("ffc2c2"))
 		d_style.border_width_left = 1; d_style.border_width_right = 1
@@ -1807,10 +1941,11 @@ func _build_player_stage() -> Control:
 		d_tw.tween_property(danger_badge, "modulate:a", 0.55, 0.4).set_trans(Tween.TRANS_SINE)
 		d_tw.tween_property(danger_badge, "modulate:a", 1.0, 0.4).set_trans(Tween.TRANS_SINE)
 
-	# Player side panel for Equipment, Relics & Combat Statuses (arranged vertically in at most 4 columns)
+	# Player side panel for Equipment, Relics & Combat Statuses (arranged vertically in at most 4 columns, z=5)
 	var side_panel := HBoxContainer.new()
 	side_panel.name = "PlayerSidePanel"
 	side_panel.position = Vector2(184.0, 10.0)
+	side_panel.z_index = 5
 	side_panel.custom_minimum_size = Vector2(176.0, 122.0)
 	side_panel.size = side_panel.custom_minimum_size
 	side_panel.add_theme_constant_override("separation", 4)
@@ -1903,6 +2038,7 @@ func _build_player_stage() -> Control:
 	inspect_btn.flat = true
 	inspect_btn.focus_mode = Control.FOCUS_NONE
 	inspect_btn.position = Vector2(184.0, 10.0)
+	inspect_btn.z_index = 5
 	inspect_btn.custom_minimum_size = Vector2(176.0, 122.0)
 	inspect_btn.size = Vector2(176.0, 122.0)
 	var empty_inspect_sb := StyleBoxEmpty.new()
@@ -1910,7 +2046,10 @@ func _build_player_stage() -> Control:
 	inspect_btn.add_theme_stylebox_override("hover", empty_inspect_sb)
 	inspect_btn.add_theme_stylebox_override("pressed", empty_inspect_sb)
 	inspect_btn.add_theme_stylebox_override("focus", empty_inspect_sb)
-	inspect_btn.pressed.connect(_show_combat_effects_modal)
+	inspect_btn.pressed.connect(func():
+		g.play_sfx("button", 0.05, -7.0)
+		_show_combat_effects_modal()
+	)
 	if has_inspectable_effects:
 		var occupied_w: float = 0.0
 		for col_idx in col_widths.size():
@@ -1945,14 +2084,14 @@ func _pile_chip(count: int, caption: String, number_color: Color, on_tap: Callab
 	chip.custom_minimum_size = chip_size
 	chip.size = chip.custom_minimum_size
 	chip.mouse_filter = Control.MOUSE_FILTER_PASS if on_tap.is_valid() else Control.MOUSE_FILTER_IGNORE
-	var chip_style := g._panel(Color("0c1a1f"), 10, Color("1f404d"))
+	var chip_style := g._panel(Color("0a171c", 0.94) if count == 0 else Color("0c1a1f"), 10, Color("2b5362") if count == 0 else Color("1f404d"))
 	chip_style.shadow_color = Color(0, 0, 0, 0.35)
 	chip_style.shadow_size = 2
 	chip_style.shadow_offset = Vector2(0, 1)
 	chip.add_theme_stylebox_override("panel", chip_style)
 
 	if count == 0:
-		chip.modulate = Color(1.0, 1.0, 1.0, 0.55)
+		chip.modulate = Color(1.0, 1.0, 1.0, 0.80)
 	else:
 		if count >= 20:
 			var layer2 := Panel.new()
@@ -2366,6 +2505,7 @@ func _apply_threat_warning_ring(unit: Control, enemy: Dictionary) -> Panel:
 	if threat_ring == null:
 		threat_ring = Panel.new()
 		threat_ring.name = "ThreatWarningRing"
+		threat_ring.z_index = 1
 		var ring_w: float = unit.size.x + 8.0
 		var ring_h: float = (unit.size.y if unit.size.y > 0 else 235.0) + 8.0
 		threat_ring.custom_minimum_size = Vector2(ring_w, ring_h)
@@ -3381,7 +3521,7 @@ func _animate_card_draw_in(tile: HandCard, stagger_index: int) -> void:
 	if tile.card_data:
 		is_cap = bool(tile.card_data.get("is_capstone", false)) or SpiritContent.CAPSTONE_CARD_IDS.has(str(tile.card_data.id))
 	if is_cap:
-		g.play_sfx("card_draw", 0.02, 2.5)
+		g.play_sfx("card_draw", 0.02, -0.5)
 		g._haptic("tap")
 	else:
 		g.play_sfx("card_draw", 0.08, -3.0)
@@ -3920,10 +4060,9 @@ func _flash_screen_bloom() -> void:
 func _update_battle_parallax(delta_drag: Vector2) -> void:
 	var bg_root := g.root.get_node_or_null("BattleBackgroundHolder") if (g.root and is_instance_valid(g.root)) else null
 	if bg_root == null: return
-	var map_bg := bg_root.get_node_or_null("BattleMapBackground") as Control
-	if map_bg:
-		var base_x: float = -(map_bg.size.x - g.MAP_WIDTH) * 0.5
-		map_bg.position.x = base_x + clampf(delta_drag.x * 0.03, -8.0, 8.0)
+	var stage_floor := bg_root.get_node_or_null("BattleArenaStageFloor") as Control
+	if stage_floor:
+		stage_floor.position.x = clampf(delta_drag.x * 0.02, -5.0, 5.0)
 	var wash := bg_root.get_node_or_null("BattleTerrainWash") as Control
 	if wash:
 		wash.position.x = clampf(delta_drag.x * 0.015, -4.0, 4.0)
@@ -3931,11 +4070,10 @@ func _update_battle_parallax(delta_drag: Vector2) -> void:
 func _reset_battle_parallax() -> void:
 	var bg_root := g.root.get_node_or_null("BattleBackgroundHolder") if (g.root and is_instance_valid(g.root)) else null
 	if bg_root == null: return
-	var map_bg := bg_root.get_node_or_null("BattleMapBackground") as Control
-	if map_bg:
-		var base_x: float = -(map_bg.size.x - g.MAP_WIDTH) * 0.5
-		var tw := map_bg.create_tween()
-		tw.tween_property(map_bg, "position:x", base_x, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	var stage_floor := bg_root.get_node_or_null("BattleArenaStageFloor") as Control
+	if stage_floor:
+		var tw := stage_floor.create_tween()
+		tw.tween_property(stage_floor, "position:x", 0.0, 0.25).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	var wash := bg_root.get_node_or_null("BattleTerrainWash") as Control
 	if wash:
 		var tw := wash.create_tween()
