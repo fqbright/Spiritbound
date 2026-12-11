@@ -5,6 +5,7 @@ class_name CampScreen
 # why. `g` is the live SpiritGame instance; every reference to shared state or another
 # screen's function goes through it.
 var g: SpiritGame
+var _season_pass_tx_in_flight: bool = false
 
 const CARD_FUSION_GOLD_COST := 60
 const CARD_FUSION_DUST_COST := 20
@@ -2612,7 +2613,7 @@ func _world_event_section() -> Control:
 func begin_world_event_battle() -> void:
 	g._ensure_world_event_current()
 	var period: int = int(g.profile.world_event_record.get("period", 0))
-	g.in_world_event = true
+	g._battle_screen.prepare_battle_session("world_event")
 	var enc: Dictionary = g.content.world_event_encounter(period, int(g.profile.unlocked))
 	g.current_stage = 0
 	g.active_modifier = g.content.world_event_modifier(period)
@@ -2625,8 +2626,6 @@ func begin_world_event_battle() -> void:
 	if g._mark_discovered("bestiary", str(enc.name)):
 		g._grant_bestiary_discovery_bonus(enc)
 	g.pre_battle_health = 60
-	g.advancing_to_reward = false
-	g.selected_card = -1
 	g.show_battle()
 	g._maybe_end_turn()
 
@@ -2985,7 +2984,7 @@ func begin_boss_rush_battle() -> void:
 	# Every full cycle back through the same set of bosses ramps health/damage further, so the
 	# mode stays a real test instead of a static loop once a player has beaten every boss once.
 	var loop: int = (floor_num - 1) / boss_indices.size()
-	g.in_boss_rush = true
+	g._battle_screen.prepare_battle_session("boss_rush")
 	g.current_stage = idx
 	var seed := g._battle_seed()
 	g.active_modifier = {
@@ -3001,8 +3000,6 @@ func begin_boss_rush_battle() -> void:
 	if g._mark_discovered("bestiary", str(g.content.encounters[idx].name)):
 		g._grant_bestiary_discovery_bonus(g.content.encounters[idx])
 	g.pre_battle_health = 60
-	g.advancing_to_reward = false
-	g.selected_card = -1
 	g.show_battle()
 	g._maybe_end_turn()
 
@@ -3089,7 +3086,7 @@ func begin_curse_run_battle() -> void:
 	if m.is_empty():
 		g._toast(g.t("ui.curse_run_choose"))
 		return
-	g.in_curse_run = true
+	g._battle_screen.prepare_battle_session("curse_run")
 	var floor_num: int = int(curse_run.get("floors", {}).get(selected, 1))
 	g.current_stage = 0
 	var enc: Dictionary = g.content.abyss_encounter(floor_num)
@@ -3119,8 +3116,6 @@ func begin_curse_run_battle() -> void:
 	if g._mark_discovered("bestiary", str(enc.name)):
 		g._grant_bestiary_discovery_bonus(enc)
 	g.pre_battle_health = 60
-	g.advancing_to_reward = false
-	g.selected_card = -1
 	g.show_battle()
 	g._maybe_end_turn()
 
@@ -3168,7 +3163,7 @@ func _sandbox_section() -> Control:
 	return panel
 
 func begin_sandbox_battle(stage: int) -> void:
-	g.in_sandbox = true
+	g._battle_screen.prepare_battle_session("sandbox")
 	g.current_stage = clampi(stage, 0, mini(int(g.profile.unlocked), g.content.encounters.size() - 1))
 	var seed := g._battle_seed()
 	g.active_modifier = {}
@@ -3180,14 +3175,12 @@ func begin_sandbox_battle(stage: int) -> void:
 	g.combat.create(seed, g.content.encounters[g.current_stage], g.profile.deck, 60, g.profile.upgrades, equipped, g.profile.card_runes, g.active_modifier, g.profile.relics, g._current_hero_mastery_bonuses(false), g.profile.equipment_tiers, g.profile.equipment_inscriptions, g.profile.get("card_branches", {}))
 	g.battle_log = BattleLog.new()
 	g.combat.event.connect(g._combat_event)
-	g.advancing_to_reward = false
-	g.selected_card = -1
 	g.show_battle()
 	g._maybe_end_turn()
 
 func begin_abyss_battle() -> void:
 	g._maybe_show_tutorial("abyss")
-	g.in_abyss = true
+	g._battle_screen.prepare_battle_session("abyss")
 	var floor_num: int = int(g.profile.get("abyss_floor", 1))
 	var enc: Dictionary = g.content.abyss_encounter(floor_num)
 	g.current_stage = 0
@@ -3202,15 +3195,13 @@ func begin_abyss_battle() -> void:
 	if g._mark_discovered("bestiary", str(enc.name)):
 		g._grant_bestiary_discovery_bonus(enc)
 	g.pre_battle_health = 60
-	g.advancing_to_reward = false
-	g.selected_card = -1
 	g.show_battle()
 	g._maybe_end_turn()
 
 func begin_phantom_arena() -> void:
 	g._ensure_phantom_arena_current()
 	var arena: Dictionary = g.profile.get("phantom_arena", {})
-	g.in_phantom_arena = true
+	g._battle_screen.prepare_battle_session("phantom_arena")
 	var enc: Dictionary = g.content.phantom_arena_encounter(int(g.profile.unlocked), int(arena.get("wins_today", 0)))
 	g.current_stage = 0
 	g.active_modifier = {}
@@ -3223,8 +3214,6 @@ func begin_phantom_arena() -> void:
 	if g._mark_discovered("bestiary", str(enc.name)):
 		g._grant_bestiary_discovery_bonus(enc)
 	g.pre_battle_health = 60
-	g.advancing_to_reward = false
-	g.selected_card = -1
 	g.show_battle()
 	g._maybe_end_turn()
 
@@ -3233,7 +3222,7 @@ func begin_phantom_arena() -> void:
 # own comment for the full design rationale. Otherwise identical to begin_phantom_arena() above:
 # the player's own real deck/relics/equipment/mastery, only the opponent Encounter differs.
 func begin_ghost_arena_battle() -> void:
-	g.in_ghost_arena = true
+	g._battle_screen.prepare_battle_session("ghost_arena")
 	var ghost: Dictionary = g.ghost_arena_target
 	var enc: Dictionary = g.content.ghost_arena_encounter(str(ghost.get("name", g.t("ui.default_player_name"))), str(ghost.get("character_id", "fox")), str(ghost.get("category", "abyss")), int(ghost.get("score", 1)))
 	# Carried onto ghost_arena_target (rather than recomputed from category+score again) so
@@ -3256,8 +3245,6 @@ func begin_ghost_arena_battle() -> void:
 	# by checking what that call actually does, the same way AGENTS.md's own economy traps got
 	# caught: read the function before assuming its name matches its safety.
 	g.pre_battle_health = 60
-	g.advancing_to_reward = false
-	g.selected_card = -1
 	g.show_battle()
 	g._maybe_end_turn()
 
@@ -3432,7 +3419,7 @@ func begin_daily_trial() -> void:
 	g._maybe_show_tutorial("daily_trial")
 	g._ensure_daily_trial_current()
 	if int(g.profile.daily_trial_record.stage) >= SpiritContent.DAILY_TRIAL_STAGES: return
-	g.in_daily_trial = true
+	g._battle_screen.prepare_battle_session("daily_trial")
 	var day: int = int(g.profile.daily_trial_record.day)
 	var stage_num: int = int(g.profile.daily_trial_record.stage) + 1
 	var enc: Dictionary = g.content.daily_trial_encounter(stage_num)
@@ -3449,8 +3436,6 @@ func begin_daily_trial() -> void:
 	if g._mark_discovered("bestiary", str(enc.name)):
 		g._grant_bestiary_discovery_bonus(enc)
 	g.pre_battle_health = 60
-	g.advancing_to_reward = false
-	g.selected_card = -1
 	g.show_battle()
 	g._maybe_end_turn()
 
@@ -3460,7 +3445,7 @@ func begin_daily_challenge() -> void:
 func begin_weekly_challenge() -> void:
 	g._ensure_weekly_challenge_current()
 	if int(g.profile.weekly_challenge_record.stage) >= SpiritContent.WEEKLY_CHALLENGE_STAGES: return
-	g.in_weekly_challenge = true
+	g._battle_screen.prepare_battle_session("weekly_challenge")
 	var week: int = int(g.profile.weekly_challenge_record.week)
 	var stage_num: int = int(g.profile.weekly_challenge_record.stage) + 1
 	var enc: Dictionary = g.content.weekly_challenge_encounter(stage_num)
@@ -3476,8 +3461,6 @@ func begin_weekly_challenge() -> void:
 	if g._mark_discovered("bestiary", str(enc.name)):
 		g._grant_bestiary_discovery_bonus(enc)
 	g.pre_battle_health = 60
-	g.advancing_to_reward = false
-	g.selected_card = -1
 	g.show_battle()
 	g._maybe_end_turn()
 
@@ -3695,11 +3678,16 @@ func _claim_all_season_pass() -> void:
 	show_season_pass()
 
 func _buy_season_pass() -> void:
+	if _season_pass_tx_in_flight:
+		return
+	_season_pass_tx_in_flight = true
+	var gen: int = g.screen_generation
 	# Purchase gate (Docs/LAUNCH_READINESS.md Section 2). The unlock decision is not made here:
 	# PurchaseService sends the receipt to the verify-purchase Edge Function and only a verified
 	# answer flips is_premium. No provider wired / no network / server says no all mean "locked".
 	g._toast(g.t("ui.season_pass_purchase_pending"), g.MUTED)
 	var res: Dictionary = await PurchaseService.purchase(g.profile, g)
+	_season_pass_tx_in_flight = false
 	if bool(res.get("verified", false)) and PurchaseService.has_premium(g.profile):
 		g._toast(g.t("ui.season_pass_purchase_success"), g.GOLD)
 	elif str(res.get("error", "")) == "no_provider":
@@ -3708,21 +3696,28 @@ func _buy_season_pass() -> void:
 		g._toast(g.t("ui.season_pass_purchase_auth_required"), g.EMBER)
 	else:
 		g._toast(g.t("ui.season_pass_purchase_failed"), g.EMBER)
-	show_season_pass()
+	if g.screen_generation == gen and g.is_inside_tree():
+		show_season_pass()
 
 func _restore_season_pass() -> void:
+	if _season_pass_tx_in_flight:
+		return
+	_season_pass_tx_in_flight = true
+	var gen: int = g.screen_generation
 	# Re-derives the entitlement from account state (stored receipt re-verified, or the server's
 	# own record on a fresh install) instead of trusting local state. Also revokes on an
 	# authoritative "you don't own this" answer, so a refund doesn't leave the track open.
 	g._toast(g.t("ui.season_pass_purchase_pending"), g.MUTED)
 	var res: Dictionary = await PurchaseService.restore(g.profile, g)
+	_season_pass_tx_in_flight = false
 	if PurchaseService.has_premium(g.profile):
 		g._toast(g.t("ui.season_pass_restore_done"), g.GOLD)
 	elif str(res.get("error", "")) == "no_provider":
 		g._toast(g.t("ui.season_pass_purchase_unavailable"), g.EMBER)
 	else:
 		g._toast(g.t("ui.season_pass_restore_none"), g.MUTED)
-	show_season_pass()
+	if g.screen_generation == gen and g.is_inside_tree():
+		show_season_pass()
 
 func show_season_pass() -> void:
 	g._clear(); g._play_music(false)
@@ -4798,12 +4793,12 @@ func _meridian_cultivation_section() -> Control:
 	summary_row.add_theme_constant_override("separation", 10)
 
 	var stat_parts: Array = []
-	if int(m_bonuses.max_hp) > 0: stat_parts.append("+%d HP" % int(m_bonuses.max_hp))
-	if int(m_bonuses.shield_start) > 0: stat_parts.append("+%d 盾" % int(m_bonuses.shield_start) if g.lang == "zh-Hans" else "+%d Shield" % int(m_bonuses.shield_start))
-	if int(m_bonuses.first_attack_bonus) > 0: stat_parts.append("+%d 攻" % int(m_bonuses.first_attack_bonus) if g.lang == "zh-Hans" else "+%d Atk" % int(m_bonuses.first_attack_bonus))
-	if int(m_bonuses.strength_start) > 0: stat_parts.append("+%d 力" % int(m_bonuses.strength_start) if g.lang == "zh-Hans" else "+%d Str" % int(m_bonuses.strength_start))
-	if int(m_bonuses.draw_turn1) > 0: stat_parts.append("+%d 抽" % int(m_bonuses.draw_turn1) if g.lang == "zh-Hans" else "+%d Draw" % int(m_bonuses.draw_turn1))
-	if int(m_bonuses.energy_turn1) > 0: stat_parts.append("+%d 灵" % int(m_bonuses.energy_turn1) if g.lang == "zh-Hans" else "+%d Energy" % int(m_bonuses.energy_turn1))
+	if int(m_bonuses.max_hp) > 0: stat_parts.append(g.tf("ui.meridian_stat_hp_fmt", int(m_bonuses.max_hp)))
+	if int(m_bonuses.shield_start) > 0: stat_parts.append(g.tf("ui.meridian_stat_shield_fmt", int(m_bonuses.shield_start)))
+	if int(m_bonuses.first_attack_bonus) > 0: stat_parts.append(g.tf("ui.meridian_stat_atk_fmt", int(m_bonuses.first_attack_bonus)))
+	if int(m_bonuses.strength_start) > 0: stat_parts.append(g.tf("ui.meridian_stat_str_fmt", int(m_bonuses.strength_start)))
+	if int(m_bonuses.draw_turn1) > 0: stat_parts.append(g.tf("ui.meridian_stat_draw_fmt", int(m_bonuses.draw_turn1)))
+	if int(m_bonuses.energy_turn1) > 0: stat_parts.append(g.tf("ui.meridian_stat_energy_fmt", int(m_bonuses.energy_turn1)))
 
 	var summary_text := ""
 	if stat_parts.is_empty():
@@ -5100,7 +5095,7 @@ func begin_tribulation_battle() -> void:
 		"adds": 0,
 		"background": 4
 	}
-	g.in_sandbox = true
+	g._battle_screen.prepare_battle_session("sandbox")
 	g.current_stage = 0
 	g.active_modifier = {"is_tribulation": true}
 	g.combat = SpiritCombat.new(g.content)
@@ -5108,8 +5103,6 @@ func begin_tribulation_battle() -> void:
 	g.combat.create(g._battle_seed(), enc, g.profile.deck, 60, g.profile.upgrades, equipped, g.profile.card_runes, g.active_modifier, g.profile.relics, g._current_hero_mastery_bonuses(), g.profile.equipment_tiers, g.profile.equipment_inscriptions, g.profile.get("card_branches", {}))
 	g.battle_log = BattleLog.new()
 	g.combat.event.connect(g._combat_event)
-	g.advancing_to_reward = false
-	g.selected_card = -1
 	g.show_battle()
 	g._maybe_end_turn()
 
@@ -5117,7 +5110,7 @@ func begin_lethal_puzzle_battle(puzzle_id: String) -> void:
 	var p: Dictionary = g.content.lethal_puzzle(puzzle_id)
 	if p.is_empty(): return
 	var enc: Dictionary = g.content.lethal_puzzle_encounter(p)
-	g.in_sandbox = true
+	g._battle_screen.prepare_battle_session("sandbox")
 	g.current_stage = 0
 	g.active_modifier = {
 		"is_puzzle": true,
@@ -5132,8 +5125,6 @@ func begin_lethal_puzzle_battle(puzzle_id: String) -> void:
 	g.combat.state.energy = int(p.get("energy", 3))
 	g.battle_log = BattleLog.new()
 	g.combat.event.connect(g._combat_event)
-	g.advancing_to_reward = false
-	g.selected_card = -1
 	g.show_battle()
 	g._maybe_end_turn()
 
@@ -5362,7 +5353,7 @@ func _lethal_puzzles_section() -> Control:
 
 func begin_pagoda_battle(floor: int = 1) -> void:
 	var enc: Dictionary = g.content.pagoda_encounter(floor)
-	g.in_sandbox = true
+	g._battle_screen.prepare_battle_session("sandbox")
 	g.current_stage = 0
 	g.active_modifier = {"is_pagoda": true, "pagoda_floor": floor}
 	g.combat = SpiritCombat.new(g.content)
@@ -5370,8 +5361,6 @@ func begin_pagoda_battle(floor: int = 1) -> void:
 	g.combat.create(g._battle_seed(), enc, g.profile.deck, 60, g.profile.upgrades, equipped, g.profile.card_runes, g.active_modifier, g.profile.relics, g._current_hero_mastery_bonuses(), g.profile.equipment_tiers, g.profile.equipment_inscriptions, g.profile.get("card_branches", {}))
 	g.battle_log = BattleLog.new()
 	g.combat.event.connect(g._combat_event)
-	g.advancing_to_reward = false
-	g.selected_card = -1
 	g.show_battle()
 	g._maybe_end_turn()
 
@@ -5589,7 +5578,7 @@ func _show_soul_pacts_modal() -> void:
 		list_box.add_child(card_p)
 
 func begin_training_dummy_battle() -> void:
-	g.in_sandbox = true
+	g._battle_screen.prepare_battle_session("sandbox")
 	g.current_stage = 0
 	var seed := g._battle_seed()
 	g.active_modifier = {"is_training_dummy": true}
@@ -5609,8 +5598,6 @@ func begin_training_dummy_battle() -> void:
 	g.combat.create(seed, dummy_enc, g.profile.deck, 60, g.profile.upgrades, equipped, g.profile.card_runes, g.active_modifier, g.profile.relics, g._current_hero_mastery_bonuses(false), g.profile.equipment_tiers, g.profile.equipment_inscriptions, g.profile.get("card_branches", {}))
 	g.battle_log = BattleLog.new()
 	g.combat.event.connect(g._combat_event)
-	g.advancing_to_reward = false
-	g.selected_card = -1
 	g.show_battle()
 	g._maybe_end_turn()
 

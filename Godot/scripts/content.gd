@@ -2057,13 +2057,15 @@ const PHANTOM_CULTIVATORS = [
 
 func phantom_arena_encounter(unlocked: int, seed_idx: int = 0) -> Dictionary:
 	var phantom: Dictionary = PHANTOM_CULTIVATORS[abs(seed_idx) % PHANTOM_CULTIVATORS.size()]
-	var effective_stage := clampi(unlocked, 1, 250)
+	var chapter: int = clampi(int(maxi(0, unlocked) / 5) + 1, 1, 50)
+	var factor: float = _chapter_factor(chapter)
 	return {
-		"chapter": 102, "level": effective_stage,
-		"health": 35 + effective_stage * 12,
-		"damage": 6 + int(effective_stage * 1.5),
-		"reward": 40 + effective_stage * 5,
+		"chapter": 102, "level": chapter,
+		"health": maxi(35, int(round(46.0 * factor))),
+		"damage": maxi(6, int(round(5.8 * factor))),
+		"reward": int(round(40.0 + float(chapter) * 8.0)),
 		"name": phantom.name, "name_en": phantom.name_en, "art": phantom.art,
+		"art_key": phantom.art,
 		"mechanics": phantom.mechanics,
 		"adds": 0,
 		"background": 2
@@ -2359,13 +2361,15 @@ func world_event_for_period(period: int) -> Dictionary:
 
 func world_event_encounter(period: int, unlocked: int) -> Dictionary:
 	var ev: Dictionary = world_event_for_period(period)
-	var effective_stage := clampi(unlocked, 1, 250)
+	var chapter: int = clampi(int(maxi(0, unlocked) / 5) + 1, 1, 50)
+	var factor: float = _chapter_factor(chapter)
 	return {
-		"chapter": 103, "level": effective_stage,
-		"health": 40 + effective_stage * 13,
-		"damage": 7 + int(effective_stage * 1.6),
-		"reward": 45 + effective_stage * 5,
+		"chapter": 103, "level": chapter,
+		"health": maxi(40, int(round(44.0 * factor))),
+		"damage": maxi(6, int(round(5.4 * factor))),
+		"reward": int(round(45.0 + float(chapter) * 8.0)),
 		"name": ui(str(ev.nameKey), "zh-Hans"), "name_en": ui(str(ev.nameKey), "en"), "art": str(ev.art),
+		"art_key": str(ev.art),
 		"mechanics": {},
 		"adds": 0,
 		"background": 3
@@ -4584,7 +4588,31 @@ const UI_TEXT = {
 	"ui.combat_float_poison_fmt": {"zh-Hans":"剧毒 +%d", "en":"POISON +%d"},
 	"ui.combat_poison_on_hit_toast": {"zh-Hans":"染毒：附加 %d 层剧毒！", "en":"Venom Strike: +%d Poison!"},
 	"ui.log_player_poison_fmt": {"zh-Hans":"剧毒造成 %d 点伤害", "en":"Poison dealt %d damage"},
-	"ui.auth_provider_disabled_fmt": {"zh-Hans":"暂未开启 %s 登录服务，请稍后再试或使用其他方式登录。", "en":"%s sign-in is currently unavailable. Please try again later or use another sign-in method."}
+	"ui.auth_provider_disabled_fmt": {"zh-Hans":"暂未开启 %s 登录服务，请稍后再试或使用其他方式登录。", "en":"%s sign-in is currently unavailable. Please try again later or use another sign-in method."},
+	"ui.card_detail_cost_fmt": {"zh-Hans":"灵气: %d", "en":"Cost: %d"},
+	"ui.card_detail_branch_fmt": {"zh-Hans":"✦ 升级分支: %s", "en":"✦ Upgrade Branch: %s"},
+	"ui.card_detail_branch_flow": {"zh-Hans":"【顺流】(灵气消耗 -1)", "en":"[Flow] (-1 Cost)"},
+	"ui.card_detail_branch_surge": {"zh-Hans":"【狂涌】(基础威力 +3)", "en":"[Surge] (+3 Power)"},
+	"ui.card_detail_branch_base": {"zh-Hans":"【未分化 / 基础】", "en":"[Base Form]"},
+	"ui.card_detail_deck_owned_fmt": {"zh-Hans":"卡组: %d / %d", "en":"Deck: %d / %d"},
+	"ui.card_detail_remove_btn": {"zh-Hans":"− 移除", "en":"− Remove"},
+	"ui.card_detail_add_btn": {"zh-Hans":"+ 加入", "en":"+ Add"},
+	"ui.card_detail_inscription_fmt": {"zh-Hans":"✦ 道纹铭刻: %s · %s", "en":"✦ Inscription: %s · %s"},
+	"ui.card_detail_affix_fmt": {"zh-Hans":"✦ 天赋词缀: %s · %s", "en":"✦ Card Affix: %s · %s"},
+	"ui.foil_confirm_title": {"zh-Hans":"金箔淬炼确认", "en":"Confirm Foil Reforge"},
+	"ui.foil_confirm_desc_fmt": {"zh-Hans":"消耗 %d 灵尘为【%s】镀上流光金箔特效？\n（纯视觉典藏效果，消耗不可撤回）", "en":"Spend %d Spirit Dust to forge a shimmering Foil finish for [%s]?\n(Cosmetic upgrade; cannot be undone.)"},
+	"ui.foil_confirm_btn": {"zh-Hans":"确认淬炼", "en":"Forge Foil"},
+	"ui.meridian_stat_hp_fmt": {"zh-Hans":"+%d 生命", "en":"+%d HP"},
+	"ui.meridian_stat_shield_fmt": {"zh-Hans":"+%d 盾", "en":"+%d Shield"},
+	"ui.meridian_stat_atk_fmt": {"zh-Hans":"+%d 攻", "en":"+%d Atk"},
+	"ui.meridian_stat_str_fmt": {"zh-Hans":"+%d 力", "en":"+%d Str"},
+	"ui.meridian_stat_draw_fmt": {"zh-Hans":"+%d 抽", "en":"+%d Draw"},
+	"ui.meridian_stat_energy_fmt": {"zh-Hans":"+%d 灵", "en":"+%d Energy"},
+	"ui.duration_hm_fmt": {"zh-Hans":"%d小时%02d分", "en":"%dh %02dm"},
+	"ui.return_challenges": {"zh-Hans":"返回试炼场", "en":"Return to Challenges"},
+	"ui.ghost_arena_stage_label_fmt": {"zh-Hans":"幻影对决 · %s", "en":"Ghost Duel · %s"},
+	"ui.draft_stage_label_fmt": {"zh-Hans":"轮抽试炼 · %d/%d", "en":"Spirit Draft · %d/%d"},
+	"ui.auto_rest_forage_toast": {"zh-Hans":"篝火搜寻物资 +%d 金币", "en":"Campfire Foraged +%d Gold"}
 }
 
 static func load_game_font() -> Font:
