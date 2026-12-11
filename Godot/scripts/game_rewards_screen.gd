@@ -5,6 +5,10 @@ class_name RewardsScreen
 # why. `g` is the live SpiritGame instance; every reference to shared state or another
 # screen's function goes through it.
 var g: SpiritGame
+var _chest_opened_gen: int = -1
+var _reward_details_gen: int = -1
+var _reward_details_claimed: bool = false
+var _finishing_reward_gen: int = -1
 
 func _init(game: SpiritGame) -> void:
 	g = game
@@ -106,12 +110,20 @@ func show_reward() -> void:
 		_auto_handle_chest(chest, atlas, open)
 
 func _auto_handle_chest(chest: TextureRect, atlas: AtlasTexture, button: Button) -> void:
+	var gen: int = g.screen_generation
+	if not g.is_inside_tree() or g.get_tree() == null: return
 	await g.get_tree().create_timer(g._battle_delay(0.3)).timeout
-	if not g.auto_battle_active or button == null or not is_instance_valid(button): return
+	if g.screen_generation != gen or not g.auto_battle_active or button == null or not is_instance_valid(button) or button.disabled or _chest_opened_gen == gen:
+		return
 	_open_chest(chest, atlas, button)
 
 func _open_chest(chest: TextureRect, atlas: AtlasTexture, button: Button) -> void:
-	button.disabled = true
+	var gen: int = g.screen_generation
+	if _chest_opened_gen == gen:
+		return
+	_chest_opened_gen = gen
+	if button != null and is_instance_valid(button):
+		button.disabled = true
 	g._haptic("heavy")
 	var shake := chest.create_tween()
 	shake.tween_property(chest, "rotation", -0.05, g._battle_delay(0.08))
@@ -119,6 +131,8 @@ func _open_chest(chest: TextureRect, atlas: AtlasTexture, button: Button) -> voi
 	shake.tween_property(chest, "rotation", -0.03, g._battle_delay(0.07))
 	shake.tween_property(chest, "rotation", 0.0, g._battle_delay(0.07))
 	await shake.finished
+	if g.screen_generation != gen or chest == null or not is_instance_valid(chest):
+		return
 
 	atlas.region.position.x = atlas.atlas.get_width() / 2.0
 	chest.texture = atlas
@@ -129,7 +143,12 @@ func _open_chest(chest: TextureRect, atlas: AtlasTexture, button: Button) -> voi
 	pop.tween_property(chest, "scale", Vector2(1.12, 1.12), g._battle_delay(0.16))
 	pop.tween_property(chest, "scale", Vector2.ONE, g._battle_delay(0.12))
 	await pop.finished
-	await g.get_tree().create_timer(g._battle_delay(0.25)).timeout
+	if g.screen_generation != gen:
+		return
+	if g.is_inside_tree() and g.get_tree() != null:
+		await g.get_tree().create_timer(g._battle_delay(0.25)).timeout
+	if g.screen_generation != gen:
+		return
 
 	_grant_stage_rewards()
 	g._advance_quest("open_chest", 1)
@@ -307,6 +326,19 @@ func _current_hero_mastery_bonuses(consume_elixirs: bool = true) -> Dictionary:
 # don't live in that array (g.current_stage is left at 0 for both, same placeholder abyss
 # already used before this existed).
 func _current_encounter() -> Dictionary:
+	if g.in_phantom_arena:
+		if g.combat != null and g.combat.state != null and g.combat.state.get("encounter") is Dictionary and not (g.combat.state.encounter as Dictionary).is_empty():
+			return g.combat.state.encounter
+		var arena: Dictionary = g.profile.get("phantom_arena", {})
+		return g.content.phantom_arena_encounter(int(g.profile.unlocked), int(arena.get("wins_today", 0)))
+	if g.in_ghost_arena:
+		if g.combat != null and g.combat.state != null and g.combat.state.get("encounter") is Dictionary and not (g.combat.state.encounter as Dictionary).is_empty():
+			return g.combat.state.encounter
+		var ghost: Dictionary = g.ghost_arena_target
+		return g.content.ghost_arena_encounter(str(ghost.get("name", g.t("ui.default_player_name"))), str(ghost.get("character_id", "fox")), str(ghost.get("category", "abyss")), int(ghost.get("score", 1)))
+	if g.in_sandbox and (bool(g.active_modifier.get("is_pagoda", false)) or bool(g.active_modifier.get("is_tribulation", false)) or bool(g.active_modifier.get("is_puzzle", false)) or bool(g.active_modifier.get("is_training_dummy", false))):
+		if g.combat != null and g.combat.state != null and g.combat.state.get("encounter") is Dictionary and not (g.combat.state.encounter as Dictionary).is_empty():
+			return g.combat.state.encounter
 	if g.in_abyss: return g.content.abyss_encounter(int(g.profile.get("abyss_floor", 1)))
 	if g.in_curse_run:
 		var cr: Dictionary = g.profile.get("curse_run", {})
@@ -329,6 +361,15 @@ func _current_stage_label() -> String:
 		if bool(g.active_modifier.get("is_training_dummy", false)):
 			return g.t("ui.training_dummy_title")
 		return g.tf("ui.sandbox_stage_label_fmt", g.content.stage_name(g.current_stage, g.lang))
+	if g.in_phantom_arena:
+		return g.t("ui.phantom_arena_title")
+	if g.in_ghost_arena:
+		var g_name: String = str(g.ghost_arena_target.get("name", g.t("ui.default_player_name")))
+		return g.tf("ui.ghost_arena_stage_label_fmt", g_name)
+	if g.in_draft_battle:
+		var draft: Dictionary = g.profile.get("draft_arena", {})
+		var bout: int = int(draft.get("wins", 0)) + 1
+		return g.tf("ui.draft_stage_label_fmt", [bout, SpiritContent.DRAFT_WIN_CAP])
 	if g.in_boss_rush: return g.tf("ui.boss_rush_stage_label_fmt", int(g.profile.get("boss_rush_floor", 1)))
 	if g.in_curse_run:
 		var cr: Dictionary = g.profile.get("curse_run", {})
@@ -340,6 +381,17 @@ func _current_stage_label() -> String:
 	if g.in_daily_trial: return g.tf("ui.daily_trial_stage_label_fmt", [int(g.profile.daily_trial_record.get("stage", 0)) + 1, SpiritContent.DAILY_TRIAL_STAGES])
 	if g.in_weekly_challenge: return g.tf("ui.weekly_challenge_stage_label_fmt", [int(g.profile.weekly_challenge_record.get("stage", 0)) + 1, SpiritContent.WEEKLY_CHALLENGE_STAGES])
 	return g.content.stage_name(g.current_stage, g.lang)
+
+func _is_campaign_reward() -> bool:
+	if not (g.pending_rewards is Dictionary):
+		return true
+	if str(g.pending_rewards.get("mode", "campaign")) != "campaign":
+		return false
+	if bool(g.pending_rewards.get("daily_trial", false)): return false
+	if bool(g.pending_rewards.get("weekly_challenge", false)): return false
+	if bool(g.pending_rewards.get("boss_rush", false)): return false
+	if bool(g.pending_rewards.get("phantom_arena", false)): return false
+	return true
 
 func _grant_stage_rewards() -> void:
 	g._record_battle_result(true)
@@ -355,7 +407,7 @@ func _grant_stage_rewards() -> void:
 		g._add_season_xp(50)
 		g.profile.health = 60
 		g._toast(g.tf("ui.phantom_arena_chest_toast", gold_gain), g.GOLD)
-		g.pending_rewards = {"gold": gold_gain, "equipment": "", "rune": "", "relic": "", "phantom_arena": true}
+		g.pending_rewards = {"mode": "phantom_arena", "gold": gold_gain, "equipment": "", "rune": "", "relic": "", "phantom_arena": true}
 		SpiritSave.write(g.profile)
 		return
 	if g.in_ghost_arena:
@@ -366,7 +418,7 @@ func _grant_stage_rewards() -> void:
 		g._add_season_xp(30)
 		g.profile.health = 60
 		g._toast(g.tf("ui.ghost_arena_win_toast", ghost_gold_gain), g.GOLD)
-		g.pending_rewards = {"gold": ghost_gold_gain, "equipment": "", "rune": "", "relic": ""}
+		g.pending_rewards = {"mode": "ghost_arena", "gold": ghost_gold_gain, "equipment": "", "rune": "", "relic": ""}
 		SpiritSave.write(g.profile)
 		return
 	if g.in_draft_battle:
@@ -385,7 +437,7 @@ func _grant_stage_rewards() -> void:
 			g._reset_draft_run()
 		else:
 			g._toast(g.tf("ui.draft_victory_toast", [wins, gold_gain]), g.GOLD)
-		g.pending_rewards = {"gold": gold_gain, "equipment": "", "rune": "", "relic": ""}
+		g.pending_rewards = {"mode": "draft_battle", "gold": gold_gain, "equipment": "", "rune": "", "relic": ""}
 		SpiritSave.write(g.profile)
 		return
 	if g.in_boss_rush:
@@ -396,7 +448,7 @@ func _grant_stage_rewards() -> void:
 		g.profile.boss_rush_floor = br_floor + 1
 		g.profile.boss_rush_record = maxi(int(g.profile.get("boss_rush_record", 0)), br_floor)
 		g.profile.health = 60
-		g.pending_rewards = {"gold": br_gold, "equipment": "", "rune": "", "relic": "", "boss_rush": true, "boss_rush_floor": br_floor}
+		g.pending_rewards = {"mode": "boss_rush", "gold": br_gold, "equipment": "", "rune": "", "relic": "", "boss_rush": true, "boss_rush_floor": br_floor}
 		SpiritSave.write(g.profile)
 		g._advance_quest("win_battles", 1)
 		g._advance_quest("earn_gold", br_gold)
@@ -432,7 +484,7 @@ func _grant_stage_rewards() -> void:
 			g._toast(g.tf("ui.curse_run_badge_toast_fmt", g.content.ui(str(m.get("nameKey", "")), g.lang)), Color(str(m.get("color", "ffffff"))))
 		g.profile.curse_run = curse_run
 		g.profile.health = 60
-		g.pending_rewards = {"gold": gold_gain, "equipment": "", "rune": "", "relic": ""}
+		g.pending_rewards = {"mode": "curse_run", "gold": gold_gain, "equipment": "", "rune": "", "relic": ""}
 		SpiritSave.write(g.profile)
 		g._advance_quest("win_battles", 1)
 		g._advance_quest("earn_gold", gold_gain)
@@ -456,7 +508,7 @@ func _grant_stage_rewards() -> void:
 				g.profile.world_event_record.badges = badges
 				g._toast(g.tf("ui.world_event_badge_toast_fmt", g.content.ui(str(ev.get("nameKey", "")), g.lang)), Color(str(ev.get("color", "ffffff"))))
 		g.profile.health = 60
-		g.pending_rewards = {"gold": we_gold, "equipment": "", "rune": "", "relic": ""}
+		g.pending_rewards = {"mode": "world_event", "gold": we_gold, "equipment": "", "rune": "", "relic": ""}
 		SpiritSave.write(g.profile)
 		g._advance_quest("win_battles", 1)
 		g._advance_quest("earn_gold", we_gold)
@@ -473,7 +525,7 @@ func _grant_stage_rewards() -> void:
 		g.profile.abyss_record = maxi(int(g.profile.get("abyss_record", 0)), floor_num)
 		g._submit_abyss_record(g.profile.abyss_record)
 		g.profile.health = 60
-		g.pending_rewards = {"gold": gold_gain, "equipment": "", "rune": "", "relic": ""}
+		g.pending_rewards = {"mode": "abyss", "gold": gold_gain, "equipment": "", "rune": "", "relic": ""}
 		SpiritSave.write(g.profile)
 		g._advance_quest("win_battles", 1)
 		g._advance_quest("earn_gold", gold_gain)
@@ -517,7 +569,7 @@ func _grant_stage_rewards() -> void:
 					g.profile.gold += bonus_gold
 					g._toast(g.tf("ui.trial_streak_reward_toast", [target, bonus_gold]), g.GOLD)
 			g.profile.daily_trial_record.streak_claimed = streak_claimed
-		g.pending_rewards = {"gold": gold_gain, "equipment": "", "rune": "", "relic": "", "daily_trial": true, "daily_trial_stage": stage_num, "daily_trial_completed": completed}
+		g.pending_rewards = {"mode": "daily_trial", "gold": gold_gain, "equipment": "", "rune": "", "relic": "", "daily_trial": true, "daily_trial_stage": stage_num, "daily_trial_completed": completed}
 		SpiritSave.write(g.profile)
 		g._advance_quest("win_battles", 1)
 		g._advance_quest("earn_gold", gold_gain)
@@ -536,7 +588,7 @@ func _grant_stage_rewards() -> void:
 		var w_completed: bool = w_stage_num >= SpiritContent.WEEKLY_CHALLENGE_STAGES
 		if w_completed:
 			g.profile.weekly_challenge_record.badges = int(g.profile.weekly_challenge_record.get("badges", 0)) + 1
-		g.pending_rewards = {"gold": w_gold_gain, "equipment": "", "rune": "", "relic": "", "weekly_challenge": true, "weekly_challenge_stage": w_stage_num, "weekly_challenge_completed": w_completed}
+		g.pending_rewards = {"mode": "weekly_challenge", "gold": w_gold_gain, "equipment": "", "rune": "", "relic": "", "weekly_challenge": true, "weekly_challenge_stage": w_stage_num, "weekly_challenge_completed": w_completed}
 		SpiritSave.write(g.profile)
 		g._advance_quest("win_battles", 1)
 		g._advance_quest("earn_gold", w_gold_gain)
@@ -563,7 +615,7 @@ func _grant_stage_rewards() -> void:
 	multiplier *= streak_mult
 	var total_gold := int(round(encounter.reward * multiplier))
 	var streak_bonus_gold := int(round(total_gold - (total_gold / streak_mult))) if streak >= 2 else 0
-	g.pending_rewards = {"gold": total_gold, "streak_bonus_gold": streak_bonus_gold, "equipment": "", "rune": "", "relic": ""}
+	g.pending_rewards = {"mode": "campaign", "gold": total_gold, "streak_bonus_gold": streak_bonus_gold, "equipment": "", "rune": "", "relic": ""}
 	g.profile.gold += int(g.pending_rewards.gold)
 	if g.profile.get("relics", []).has("vitalityGourd") and g.combat != null and int(g.combat.state.player.health) >= int(g.combat.state.player.max_health):
 		g.profile["vitality_gourd_hp"] = int(g.profile.get("vitality_gourd_hp", 0)) + 1
@@ -662,6 +714,8 @@ func _grant_stage_rewards() -> void:
 
 func show_reward_details() -> void:
 	g._clear(); g._play_music(false)
+	_reward_details_gen = g.screen_generation
+	_reward_details_claimed = false
 	var page := g._create_page(8)
 	page.add_child(g._label(g.t("ui.battle_won"), 24, g.TEXT, HORIZONTAL_ALIGNMENT_CENTER))
 
@@ -764,19 +818,31 @@ func show_reward_details() -> void:
 		if bool(g.pending_rewards.get("daily_trial_completed", false)):
 			list.add_child(g._label(g.t("ui.daily_trial_complete"), 14, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER, true))
 		list.add_child(g._label(g.tf("ui.daily_trial_progress_reward_fmt", int(g.pending_rewards.get("daily_trial_stage", 0))), 12, g.JADE, HORIZONTAL_ALIGNMENT_CENTER))
-		page.add_child(g._button(g.t("ui.return_map"), _finish_reward, g.EMBER, Vector2(0, 50)))
+		var dt_ret := g._button(g.t("ui.return_challenges"), _finish_reward, g.EMBER, Vector2(0, 50))
+		dt_ret.name = "RewardReturnChallengesBtn"
+		page.add_child(dt_ret)
 		return
 
 	if bool(g.pending_rewards.get("weekly_challenge", false)):
 		if bool(g.pending_rewards.get("weekly_challenge_completed", false)):
 			list.add_child(g._label(g.t("ui.weekly_challenge_complete"), 14, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER, true))
 		list.add_child(g._label(g.tf("ui.weekly_challenge_progress_reward_fmt", int(g.pending_rewards.get("weekly_challenge_stage", 0))), 12, g.JADE, HORIZONTAL_ALIGNMENT_CENTER))
-		page.add_child(g._button(g.t("ui.return_map"), _finish_reward, g.EMBER, Vector2(0, 50)))
+		var wk_ret := g._button(g.t("ui.return_challenges"), _finish_reward, g.EMBER, Vector2(0, 50))
+		wk_ret.name = "RewardReturnChallengesBtn"
+		page.add_child(wk_ret)
 		return
 
 	if bool(g.pending_rewards.get("boss_rush", false)):
 		list.add_child(g._label(g.tf("ui.boss_rush_progress_reward_fmt", int(g.pending_rewards.get("boss_rush_floor", 0))), 12, g.JADE, HORIZONTAL_ALIGNMENT_CENTER))
-		page.add_child(g._button(g.t("ui.return_map"), _finish_reward, g.EMBER, Vector2(0, 50)))
+		var br_ret := g._button(g.t("ui.return_challenges"), _finish_reward, g.EMBER, Vector2(0, 50))
+		br_ret.name = "RewardReturnChallengesBtn"
+		page.add_child(br_ret)
+		return
+
+	if not _is_campaign_reward():
+		var sp_ret := g._button(g.t("ui.return_challenges"), _finish_reward, g.EMBER, Vector2(0, 50))
+		sp_ret.name = "RewardReturnChallengesBtn"
+		page.add_child(sp_ret)
 		return
 
 	list.add_child(g._label(g.t("ui.reward_choose"), 13, g.JADE, HORIZONTAL_ALIGNMENT_CENTER))
@@ -791,6 +857,9 @@ func show_reward_details() -> void:
 		r_tw.tween_property(c_row, "modulate:a", 1.0, 0.22).set_trans(Tween.TRANS_QUAD)
 	var dust_gain := g._apply_hex_dui_spoils(15)
 	var skip_btn := g._button(g.tf("ui.reward_skip_dust", dust_gain), func():
+		if _reward_details_claimed:
+			return
+		_reward_details_claimed = true
 		g.profile.spirit_dust = int(g.profile.get("spirit_dust", 0)) + dust_gain
 		SpiritSave.write(g.profile)
 		g._toast(g.tf("ui.reward_skip_dust_toast", dust_gain), g.GOLD)
@@ -861,8 +930,12 @@ func _rate_prompt_tapped() -> void:
 	SpiritRate.open_review_page()
 
 func _auto_handle_card_reward() -> void:
+	var gen: int = g.screen_generation
+	if not g.is_inside_tree() or g.get_tree() == null: return
 	await g.get_tree().create_timer(g._battle_delay(0.35)).timeout
-	if not g.auto_battle_active: return
+	if g.screen_generation != gen or _reward_details_gen != gen or _reward_details_claimed or not g.auto_battle_active:
+		return
+	_reward_details_claimed = true
 	var options := _get_reward_card_options()
 	var chosen: Dictionary = {}
 	var best_score: float = -99999.0
@@ -966,10 +1039,20 @@ func _reward_card_row(card: Dictionary) -> Control:
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 6)
 	right.add_child(actions)
-	var collect := g._button(g.t("ui.reward_collect"), func(): _collect_card(card), Color("24444b"), Vector2(0, 44))
+	var collect := g._button(g.t("ui.reward_collect"), func():
+		if _reward_details_claimed:
+			return
+		_reward_details_claimed = true
+		_collect_card(card)
+	, Color("24444b"), Vector2(0, 44))
 	collect.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	actions.add_child(collect)
-	var add := g._button(g.t("ui.reward_smart_add"), func(): _smart_add_card(card), Color("2f5c3f"), Vector2(0, 44))
+	var add := g._button(g.t("ui.reward_smart_add"), func():
+		if _reward_details_claimed:
+			return
+		_reward_details_claimed = true
+		_smart_add_card(card)
+	, Color("2f5c3f"), Vector2(0, 44))
 	add.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	actions.add_child(add)
 
@@ -1067,15 +1150,39 @@ func _reward_item(title: String, detail: String, color: Color) -> PanelContainer
 	return panel
 
 func _finish_reward() -> void:
+	var gen: int = g.screen_generation
+	if _finishing_reward_gen == gen:
+		return
+	_finishing_reward_gen = gen
 	SpiritSave.write(g.profile)
+	if not _is_campaign_reward():
+		if g.auto_battle_active:
+			g.auto_battle_active = false
+		SpiritSave.write(g.profile)
+		_finishing_reward_gen = -1
+		g.show_challenges()
+		return
 	if g.auto_battle_active:
 		var next_idx: int = mini(g.current_stage + 1, g.content.encounters.size() - 1)
 		if next_idx >= g.content.encounters.size() - 1 and g.current_stage >= g.content.encounters.size() - 1:
 			g.stop_auto_battle()
+			_finishing_reward_gen = -1
 			g.show_map()
 			return
 		if not g.can_spend_stamina(5):
 			g.stop_auto_battle("stamina")
+			_finishing_reward_gen = -1
+			g.show_map()
+			return
+		if g.is_inside_tree() and g.get_tree() != null:
+			await g.get_tree().create_timer(g._battle_delay(0.35)).timeout
+		if g.screen_generation != gen or not g.auto_battle_active:
+			if _finishing_reward_gen == gen:
+				_finishing_reward_gen = -1
+			return
+		if not g.can_spend_stamina(5):
+			g.stop_auto_battle("stamina")
+			_finishing_reward_gen = -1
 			g.show_map()
 			return
 		g.spend_stamina(5)
@@ -1083,17 +1190,20 @@ func _finish_reward() -> void:
 		g.auto_battle_stats.gold_earned = int(g.auto_battle_stats.get("gold_earned", 0)) + int(g.pending_rewards.get("gold", 0))
 		g.profile.position = next_idx
 		SpiritSave.write(g.profile)
-		await g.get_tree().create_timer(g._battle_delay(0.35)).timeout
+		_finishing_reward_gen = -1
 		var kind := g.get_node_kind(next_idx)
 		if kind in ["event","merchant","rest","bonus"] and not _is_stage_event_claimed(next_idx) and not _is_replay(next_idx):
 			show_event(next_idx, kind)
 		else:
 			g.begin_battle(next_idx)
 		return
+	_finishing_reward_gen = -1
 	g.show_map()
 
 func show_event(index: int, kind: String) -> void:
 	g._clear(); g._play_music(false)
+	if g.pending_rewards is Dictionary and str(g.pending_rewards.get("mode", "campaign")) != "campaign":
+		g.pending_rewards = {}
 	g._back_action = g.show_map
 	var page := g._create_page(12)
 	page.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1430,8 +1540,10 @@ func show_event(index: int, kind: String) -> void:
 		_auto_handle_stage_event(index, kind)
 
 func _auto_handle_stage_event(index: int, kind: String) -> void:
+	var gen: int = g.screen_generation
+	if not g.is_inside_tree() or g.get_tree() == null: return
 	await g.get_tree().create_timer(g._battle_delay(0.40)).timeout
-	if not g.auto_battle_active or _is_stage_event_claimed(index): return
+	if g.screen_generation != gen or not g.auto_battle_active or _is_stage_event_claimed(index): return
 	if kind == "event":
 		g.profile.gold += 50
 		g._advance_quest("earn_gold", 50)
@@ -1448,7 +1560,7 @@ func _auto_handle_stage_event(index: int, kind: String) -> void:
 		_mark_stage_event_claimed(index)
 		SpiritSave.write(g.profile)
 		g._haptic("tap")
-		g._toast(g.t("ui.rest_heal_choice") + " +" + str(heal_val), g.GOLD)
+		g._toast(g.tf("ui.auto_rest_forage_toast", heal_val), g.GOLD)
 	elif kind == "bonus":
 		g.profile.gold += 60
 		g._advance_quest("earn_gold", 60)
@@ -1463,7 +1575,9 @@ func _auto_handle_stage_event(index: int, kind: String) -> void:
 		SpiritSave.write(g.profile)
 		g._haptic("tap")
 		g._toast(g.t("ui.event_opt_potion") + " +25", g.GOLD)
+	if not g.is_inside_tree() or g.get_tree() == null: return
 	await g.get_tree().create_timer(g._battle_delay(0.30)).timeout
+	if g.screen_generation != gen or not g.auto_battle_active: return
 	_finish_reward()
 
 # A turn-by-turn readout of everything combat.gd's `event` signal fired during the just-

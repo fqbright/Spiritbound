@@ -57,12 +57,53 @@ func _apply_difficulty(base: Dictionary, tier_mod: Dictionary) -> Dictionary:
 		merged["detail_en"] = tier_mod.detail_en
 	return merged
 
-func begin_battle(index: int) -> void:
+func _clear_all_mode_flags() -> void:
+	g.in_abyss = false
+	g.in_daily_trial = false
+	g.in_daily_challenge = false
+	g.in_weekly_challenge = false
+	g.in_draft_battle = false
+	g.in_boss_rush = false
+	g.in_curse_run = false
+	g.in_sandbox = false
+	g.in_phantom_arena = false
+	g.in_world_event = false
+	g.in_ghost_arena = false
+
+func is_special_battle_mode() -> bool:
+	return g.in_abyss or g.in_daily_trial or g.in_daily_challenge or g.in_weekly_challenge or g.in_boss_rush or g.in_curse_run or g.in_world_event or g.in_phantom_arena or g.in_ghost_arena or g.in_draft_battle or g.in_sandbox
+
+func prepare_battle_session(active_mode: String = "") -> void:
 	_reset_hitstop()
+	# New battle invalidates any previous one's in-flight coroutines (_resolve_play,
+	# _advance_to_reward, _animate_finishing_blow, _enemy_turn) before they can act on stale state.
+	g.battle_session += 1
 	g.resolving = false
 	auto_stepping = false
-	g.battle_telemetry = {"turns": 1, "dmg_dealt": 0, "dmg_blocked": 0, "card_impact": {}}
+	g.advancing_to_reward = false
+	g.selected_card = -1
+	g._last_hand_size = 0
 	g.last_played_card_id = ""
+	g.battle_telemetry = {"turns": 1, "dmg_dealt": 0, "dmg_blocked": 0, "card_impact": {}}
+	g.active_modifier = {}
+	_last_banner_combat_id = 0
+	_last_banner_turn = -1
+	_clear_all_mode_flags()
+	match active_mode:
+		"abyss": g.in_abyss = true
+		"daily_trial": g.in_daily_trial = true
+		"daily_challenge": g.in_daily_challenge = true
+		"weekly_challenge": g.in_weekly_challenge = true
+		"draft_battle": g.in_draft_battle = true
+		"boss_rush": g.in_boss_rush = true
+		"curse_run": g.in_curse_run = true
+		"sandbox": g.in_sandbox = true
+		"phantom_arena": g.in_phantom_arena = true
+		"world_event": g.in_world_event = true
+		"ghost_arena": g.in_ghost_arena = true
+
+func begin_battle(index: int) -> void:
+	prepare_battle_session("draft_battle" if g.in_draft_battle else "")
 
 	# Keep the map's browsed chapter in sync with whatever stage is actually being fought, so
 	# a map shown before this call (the header hides during battle, but the state persists)
@@ -70,12 +111,6 @@ func begin_battle(index: int) -> void:
 	# right chapter instead of wherever the player last happened to be browsing.
 	g.current_map_chapter = index / 5
 	g.current_stage = index
-	# New battle invalidates any previous one's in-flight _resolve_play() coroutine (see
-	# battle_session's own comment in game.gd) — and resolving is this battle's own fresh
-	# start, never mid-card-resolution, regardless of what a stale coroutine from the last one
-	# might still be about to do.
-	g.battle_session += 1
-	g.resolving = false
 	var seed := g._battle_seed()
 	g.active_modifier = _apply_difficulty(_modifier(seed, index), g.content.difficulty_modifier(int(g.profile.difficulty)))
 	if index % 3 == 1 or g.get_node_kind(index) == "elite":
@@ -93,9 +128,6 @@ func begin_battle(index: int) -> void:
 	if g._mark_discovered("bestiary", str(g.content.encounters[index].name)):
 		g._grant_bestiary_discovery_bonus(g.content.encounters[index])
 	g.pre_battle_health = 60
-	g.advancing_to_reward = false
-	g.selected_card = -1
-	g._last_hand_size = 0
 	show_battle()
 	if index == 0 and not bool(g.profile.get("tutorial_seen", false)):
 		_show_battle_tutorial()
@@ -352,7 +384,9 @@ func show_battle() -> void:
 	top.add_theme_constant_override("separation", 4)
 	top_panel.add_child(top)
 
-	var stage_text: String = "%d-%d %s" % [encounter.chapter, encounter.level, g._current_stage_label()]
+	var stage_text: String = g._current_stage_label()
+	if not is_special_battle_mode() and int(encounter.get("chapter", 1)) <= 50:
+		stage_text = "%d-%d %s" % [int(encounter.get("chapter", 1)), int(encounter.get("level", 1)), stage_text]
 	var stage_fs: int = 12
 	if g.font_cjk:
 		while stage_fs > 9 and g.font_cjk.get_string_size(stage_text, HORIZONTAL_ALIGNMENT_LEFT, -1, stage_fs).x > 134.0:
@@ -4838,6 +4872,8 @@ func _spawn_dissolve_particles(center_pos: Vector2) -> void:
 
 func _animate_finishing_blow(box: Control, sprite: Node2D) -> void:
 	if g.overlay == null: return
+	var session: int = g.battle_session
+	var reduce_motion: bool = bool(g.profile.get("reduce_motion", false))
 	g._haptic("lethal")
 	_shake_screen(14.0, 0.45)
 
@@ -4848,7 +4884,7 @@ func _animate_finishing_blow(box: Control, sprite: Node2D) -> void:
 				is_boss = true
 				break
 
-	if is_boss:
+	if is_boss and not reduce_motion:
 		Engine.time_scale = 0.35
 		var flash := ColorRect.new()
 		flash.name = "BossFinisherFlash"
@@ -4863,6 +4899,8 @@ func _animate_finishing_blow(box: Control, sprite: Node2D) -> void:
 		if g.get_tree():
 			await g.get_tree().create_timer(0.32, true, false, true).timeout
 		Engine.time_scale = 1.0
+		if g.battle_session != session or g.overlay == null or not is_instance_valid(g.overlay):
+			return
 
 	var top_bar := ColorRect.new()
 	top_bar.color = Color("04090c")
@@ -4912,7 +4950,7 @@ func _animate_finishing_blow(box: Control, sprite: Node2D) -> void:
 	b_stack.add_child(b_sub)
 	g.overlay.add_child(banner)
 
-	if sprite:
+	if sprite and is_instance_valid(sprite):
 		_flash_hit(sprite, Color(2.5, 2.5, 2.5))
 
 	var tw := g.create_tween().set_parallel(true)
@@ -4920,20 +4958,23 @@ func _animate_finishing_blow(box: Control, sprite: Node2D) -> void:
 	tw.tween_property(btm_bar, "position:y", 780.0, g._battle_delay(0.2)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	tw.tween_property(banner, "scale", Vector2.ONE, g._battle_delay(0.22)).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(banner, "modulate:a", 1.0, g._battle_delay(0.15))
-	if sprite:
+	if sprite and is_instance_valid(sprite):
 		var base_scale: float = float(sprite.get_meta("base_scale", 1.0))
 		tw.tween_property(sprite, "scale", Vector2.ONE * (base_scale * 1.3), g._battle_delay(0.25))
 
 	await tw.finished
-	await g.get_tree().create_timer(g._battle_delay(0.70)).timeout
-	# This whole function is awaited all the way from _resolve_play(), so it normally only
-	# ever runs while the battle screen it built these nodes onto is still current — but the
-	# still-visible "⌂ leave battle" button from that same screen (show_battle() doesn't
-	# redraw to the win/loss outcome screen until _resolve_play() finishes, well after this
-	# function returns) means a player really can tap away mid-animation and free g.overlay's
-	# children out from under this coroutine. Same class of bug as show_chapter_transition()'s
-	# freed-instance race (game_map_screen.gd) — same fix, checked at every resume point that
-	# still touches these nodes.
+	if g.battle_session != session:
+		if is_instance_valid(top_bar): top_bar.queue_free()
+		if is_instance_valid(btm_bar): btm_bar.queue_free()
+		if is_instance_valid(banner): banner.queue_free()
+		return
+	if g.get_tree():
+		await g.get_tree().create_timer(g._battle_delay(0.70)).timeout
+	if g.battle_session != session:
+		if is_instance_valid(top_bar): top_bar.queue_free()
+		if is_instance_valid(btm_bar): btm_bar.queue_free()
+		if is_instance_valid(banner): banner.queue_free()
+		return
 	if not is_instance_valid(top_bar) or not is_instance_valid(btm_bar) or not is_instance_valid(banner):
 		return
 
@@ -4946,6 +4987,11 @@ func _animate_finishing_blow(box: Control, sprite: Node2D) -> void:
 		out_tw.tween_property(sprite, "modulate:a", 0.0, g._battle_delay(0.25))
 
 	await out_tw.finished
+	if g.battle_session != session:
+		if is_instance_valid(top_bar): top_bar.queue_free()
+		if is_instance_valid(btm_bar): btm_bar.queue_free()
+		if is_instance_valid(banner): banner.queue_free()
+		return
 	if not is_instance_valid(top_bar) or not is_instance_valid(btm_bar) or not is_instance_valid(banner):
 		return
 	top_bar.queue_free()
@@ -4978,6 +5024,7 @@ func _advance_to_reward() -> void:
 	_reset_hitstop()
 	# show_battle can run several times while the win is on screen; only one hand-off.
 	if g.advancing_to_reward: return
+	var session: int = g.battle_session
 	g.advancing_to_reward = true
 	g.play_sfx("battle_victory")
 	var streak: int = int(g.profile.get("win_streak", 0)) + 1
@@ -4989,6 +5036,8 @@ func _advance_to_reward() -> void:
 	SpiritSave.write(g.profile)
 	if g.is_inside_tree() and g.get_tree() != null:
 		await g.get_tree().create_timer(g._battle_delay(0.8)).timeout
+	if g.battle_session != session:
+		return
 	g.advancing_to_reward = false
 	if g.combat == null or g.combat.state.phase != "won": return
 	if g.in_sandbox:
@@ -6431,78 +6480,36 @@ func _leave_battle() -> void:
 	# own "g.resolving = false" line once battle_session no longer matches.
 	g.battle_session += 1
 	g.resolving = false
-	if g.auto_battle_active: g.stop_auto_battle("manual")
-	g.selected_card = -1
-	g.resolving = false
 	auto_stepping = false
-	if g.in_sandbox:
+	g.advancing_to_reward = false
+	g.selected_card = -1
+	g.active_modifier = {}
+	if g.auto_battle_active: g.stop_auto_battle("manual")
+
+	var was_sandbox: bool = g.in_sandbox
+	var was_boss_rush: bool = g.in_boss_rush
+	var was_curse_run: bool = g.in_curse_run
+	var was_world_event: bool = g.in_world_event
+	var was_abyss: bool = g.in_abyss
+	var was_daily_trial: bool = g.in_daily_trial or g.in_daily_challenge
+	var was_phantom_arena: bool = g.in_phantom_arena
+	var was_ghost_arena: bool = g.in_ghost_arena
+	var was_weekly_challenge: bool = g.in_weekly_challenge
+	var was_draft_battle: bool = g.in_draft_battle
+	_clear_all_mode_flags()
+
+	if was_sandbox:
 		# Zero-stakes: profile.health was never touched on the way in, so there is nothing to
 		# restore and nothing worth writing to disk on the way out either.
-		g.in_sandbox = false
-		g.active_modifier = {}
 		g.show_camp()
 		return
-	if g.in_boss_rush:
-		# Same "a loss costs the attempt, not the run" split as Abyss/Daily Trial: the current
-		# bout number stays put so the next attempt re-fights the same boss at the same
-		# escalation, rather than resetting the whole streak.
-		g.in_boss_rush = false
+	if was_boss_rush or was_curse_run or was_world_event or was_abyss or was_daily_trial or was_phantom_arena or was_ghost_arena or was_weekly_challenge:
+		# A loss or early retreat costs the attempt, not the run/floor progress; restore HP and return.
 		g.profile.health = 60
 		SpiritSave.write(g.profile)
 		g.show_camp()
 		return
-	if g.in_curse_run:
-		# Same split again: the selected mutator's floor isn't touched on a loss, so the next
-		# attempt re-fights the same floor instead of losing progress on that mutator.
-		g.in_curse_run = false
-		g.profile.health = 60
-		SpiritSave.write(g.profile)
-		g.show_camp()
-		return
-	if g.in_world_event:
-		# Freely repeatable like Phantom Arena/Sandbox — a loss just restores HP and returns to
-		# camp, nothing to reset since there's no floor/streak state tied to this mode at all.
-		g.in_world_event = false
-		g.profile.health = 60
-		SpiritSave.write(g.profile)
-		g.show_camp()
-		return
-	if g.in_abyss:
-		g.in_abyss = false
-		g.profile.health = 60
-		SpiritSave.write(g.profile)
-		g.show_camp()
-		return
-	if g.in_daily_trial:
-		# A loss (or an early retreat) costs the attempt, not the run: the stage you were on
-		# stays un-cleared so today's next try re-fights it, same "attempt vs. run" split the
-		# comment above already uses for Abyss.
-		g.in_daily_trial = false
-		g.profile.health = 60
-		SpiritSave.write(g.profile)
-		g.show_camp()
-		return
-	if g.in_phantom_arena:
-		g.in_phantom_arena = false
-		g.profile.health = 60
-		SpiritSave.write(g.profile)
-		g.show_camp()
-		return
-	if g.in_ghost_arena:
-		# Freely repeatable like Phantom Arena/Sandbox — a loss just restores HP and returns to
-		# camp, nothing to reset since there's no floor/streak tied to this mode either.
-		g.in_ghost_arena = false
-		g.profile.health = 60
-		SpiritSave.write(g.profile)
-		g.show_camp()
-		return
-	if g.in_weekly_challenge:
-		g.in_weekly_challenge = false
-		g.profile.health = 60
-		SpiritSave.write(g.profile)
-		g.show_camp()
-		return
-	if g.in_draft_battle:
+	if was_draft_battle:
 		# A loss counts against SpiritContent.DRAFT_LOSS_CAP rather than ending the run
 		# outright — same "attempt vs. run" split as Abyss/Daily Trial above — except
 		# reaching the cap does end the run, mirroring DRAFT_WIN_CAP's Grand Champion ending
@@ -6512,7 +6519,6 @@ func _leave_battle() -> void:
 		# stayed stuck true after any loss or retreat, silently swapping every later
 		# battle's deck for the (by-then stale) draft deck — see begin_battle()'s
 		# battle_deck check.
-		g.in_draft_battle = false
 		g.profile.health = 60
 		var draft: Dictionary = g.profile.get("draft_arena", {})
 		var losses: int = int(draft.get("losses", 0)) + 1

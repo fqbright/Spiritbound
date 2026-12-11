@@ -1910,6 +1910,7 @@ func _show_branch_picker(index: int, options: Array[String]) -> void:
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	col.add_child(row)
 
+	var branch_picked := [false]
 	for opt in options:
 		var m: Dictionary = meta.get(opt, {"icon": "star", "col": g.GOLD, "name_key": "", "desc_key": ""})
 		var card := Button.new()
@@ -1965,16 +1966,24 @@ func _show_branch_picker(index: int, options: Array[String]) -> void:
 		# Capture opt by value — GDScript lambdas close over variables, not values.
 		var chosen_kind: String = opt
 		var select_option := func():
+			if branch_picked[0]:
+				return
+			branch_picked[0] = true
 			# Persist choice, dismiss picker, re-render pin, then dispatch.
 			g.make_map_choice(index, chosen_kind)
 			if g.profile.get("relics", []).has("spiritCompass"):
 				g.profile.gold = int(g.profile.get("gold", 0)) + 15
 				g._toast(g.t("ui.branch_picker_compass_gold"), g.GOLD)
-			if backdrop.is_inside_tree(): backdrop.queue_free()
+			if backdrop != null and is_instance_valid(backdrop) and backdrop.is_inside_tree():
+				backdrop.queue_free()
 			# Re-render the map pin so it shows the resolved kind immediately.
 			g.show_map()
+			var gen: int = g.screen_generation
 			# Then dispatch into the chosen node kind.
-			await g.get_tree().create_timer(0.1).timeout
+			if g.is_inside_tree() and g.get_tree() != null:
+				await g.get_tree().create_timer(0.1).timeout
+			if g.screen_generation != gen:
+				return
 			var resolved_kind := g.get_node_kind(index)
 			if resolved_kind in ["event","merchant","rest","bonus"] and not g._is_stage_event_claimed(index):
 				g.show_event(index, resolved_kind)

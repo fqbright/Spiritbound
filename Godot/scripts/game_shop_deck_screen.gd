@@ -2585,7 +2585,7 @@ func _show_card_detail_modal(card: Dictionary) -> void:
 	info_row.add_theme_constant_override("separation", 6)
 	var kind_elem_str := g._kind_element_line(card)
 	info_row.add_child(g._label(kind_elem_str, 12, g.GOLD))
-	var cost_lbl := g._label("灵气: %d" % int(card.cost) if g.lang == "zh-Hans" else "Cost: %d" % int(card.cost), 12, g.EMBER)
+	var cost_lbl := g._label(g.tf("ui.card_detail_cost_fmt", int(card.cost)), 12, g.EMBER)
 	cost_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cost_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	info_row.add_child(cost_lbl)
@@ -2600,18 +2600,13 @@ func _show_card_detail_modal(card: Dictionary) -> void:
 	for s in ["left", "right", "top", "bottom"]: b_pad.add_theme_constant_override("margin_%s" % s, 6)
 	branch_box.add_child(b_pad)
 	var b_vbox := VBoxContainer.new()
-	b_vbox.add_theme_constant_override("separation", 2)
+	b_vbox.add_theme_constant_override("separation", 3)
 	b_pad.add_child(b_vbox)
 
 	var cur_branch: String = str(g.profile.get("card_branches", {}).get(card.id, "base"))
-	var branch_title: String = "✦ 升级分支: " if g.lang == "zh-Hans" else "✦ Upgrade Branch: "
-	if cur_branch == "flow":
-		branch_title += "【顺流】(灵气消耗 -1)" if g.lang == "zh-Hans" else "[Flow] (-1 Cost)"
-	elif cur_branch == "surge":
-		branch_title += "【狂涌】(基础威力 +3)" if g.lang == "zh-Hans" else "[Surge] (+3 Power)"
-	else:
-		branch_title += "【未分化 / 基础】" if g.lang == "zh-Hans" else "[Base Form]"
-	b_vbox.add_child(g._label(branch_title, 10, g.JADE if cur_branch == "flow" else (g.EMBER if cur_branch == "surge" else g.MUTED)))
+	var branch_label_val: String = g.t("ui.card_detail_branch_flow") if cur_branch == "flow" else (g.t("ui.card_detail_branch_surge") if cur_branch == "surge" else g.t("ui.card_detail_branch_base"))
+	var branch_title: String = g.tf("ui.card_detail_branch_fmt", branch_label_val)
+	b_vbox.add_child(g._label(branch_title, 10, g.JADE if cur_branch == "flow" else (g.EMBER if cur_branch == "surge" else g.MUTED), HORIZONTAL_ALIGNMENT_LEFT, true))
 
 	var rune_id: String = str(g.profile.get("card_runes", {}).get(card.id, ""))
 	var r_info: Dictionary = g.content.rune(rune_id) if not rune_id.is_empty() else {}
@@ -2621,17 +2616,37 @@ func _show_card_detail_modal(card: Dictionary) -> void:
 	else:
 		rune_text = g.t("ui.card_detail_rune_empty")
 	b_vbox.add_child(g._label(rune_text, 10, Color("fef08a") if not r_info.is_empty() else g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+
+	var inscr_id: String = str(g.profile.get("card_inscriptions", {}).get(card.id, ""))
+	if not inscr_id.is_empty() and SpiritContent.CARD_INSCRIPTIONS.has(inscr_id):
+		var inscr_info: Dictionary = SpiritContent.CARD_INSCRIPTIONS[inscr_id]
+		var i_name: String = str(inscr_info.get("name_en" if g.lang == "en" else "name_zh", inscr_id))
+		var i_desc: String = str(inscr_info.get("desc_en" if g.lang == "en" else "desc_zh", ""))
+		var inscr_lbl := g._label(g.tf("ui.card_detail_inscription_fmt", [i_name, i_desc]), 10, Color("c4b5fd"), HORIZONTAL_ALIGNMENT_LEFT, true)
+		inscr_lbl.name = "CardDetailInscriptionLabel"
+		b_vbox.add_child(inscr_lbl)
+
+	var affix_id: String = str(g.profile.get("card_affixes", {}).get(card.id, ""))
+	if not affix_id.is_empty() and SpiritContent.CARD_AFFIXES.has(affix_id):
+		var affix_info: Dictionary = SpiritContent.CARD_AFFIXES[affix_id]
+		var a_name: String = str(affix_info.get("prefix_en" if g.lang == "en" else "prefix_zh", affix_id)).strip_edges()
+		if a_name.ends_with("·"):
+			a_name = a_name.substr(0, a_name.length() - 1)
+		var a_desc: String = str(affix_info.get("desc_en" if g.lang == "en" else "desc_zh", ""))
+		var affix_lbl := g._label(g.tf("ui.card_detail_affix_fmt", [a_name, a_desc]), 10, Color("7dd3fc"), HORIZONTAL_ALIGNMENT_LEFT, true)
+		affix_lbl.name = "CardDetailAffixLabel"
+		b_vbox.add_child(affix_lbl)
 	vbox.add_child(branch_box)
 
 	var act_row := HBoxContainer.new()
 	act_row.add_theme_constant_override("separation", 8)
 	var in_deck: int = g.profile.deck.count(card.id)
 	var owned: int = int(g.profile.collection.get(card.id, 0))
-	var count_lbl := g._label("卡组: %d / %d" % [in_deck, owned] if g.lang == "zh-Hans" else "Deck: %d / %d" % [in_deck, owned], 11, g.TEXT)
+	var count_lbl := g._label(g.tf("ui.card_detail_deck_owned_fmt", [in_deck, owned]), 11, g.TEXT)
 	count_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	act_row.add_child(count_lbl)
 
-	var minus_btn := g._button("− 移除" if g.lang == "zh-Hans" else "− Remove", func():
+	var minus_btn := g._button(g.t("ui.card_detail_remove_btn"), func():
 		_deck_change(card.id, -1)
 		modal.queue_free()
 		_show_card_detail_modal(card)
@@ -2640,7 +2655,7 @@ func _show_card_detail_modal(card: Dictionary) -> void:
 	minus_btn.disabled = in_deck <= 0
 	act_row.add_child(minus_btn)
 
-	var plus_btn := g._button("+ 加入" if g.lang == "zh-Hans" else "+ Add", func():
+	var plus_btn := g._button(g.t("ui.card_detail_add_btn"), func():
 		_deck_change(card.id, 1)
 		modal.queue_free()
 		_show_card_detail_modal(card)
@@ -2651,15 +2666,78 @@ func _show_card_detail_modal(card: Dictionary) -> void:
 	vbox.add_child(act_row)
 
 	var foil_btn := g._button("✦ " + g.t("ui.foil_inscribed_tag") if is_foil else "✦ " + g.t("ui.foil_btn_short"), func():
-		_toggle_foil_reforge(card)
-		modal.queue_free()
-		_show_card_detail_modal(card)
+		_request_foil_reforge(card, func():
+			if modal != null and is_instance_valid(modal):
+				modal.queue_free()
+			_show_card_detail_modal(card)
+		)
 	, Color("3d2c0b") if is_foil else Color("1e2a30"), Vector2(0, 44))
 	foil_btn.name = "FoilBtn_%s" % card.id
 	foil_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if is_foil:
 		foil_btn.add_theme_color_override("font_color", Color("ffd700"))
 	vbox.add_child(foil_btn)
+
+func _request_foil_reforge(card: Dictionary, on_confirmed: Callable = Callable()) -> void:
+	if not (g.profile.get("foil_cards") is Array):
+		g.profile.foil_cards = []
+	if g.profile.foil_cards.has(card.id):
+		g._toast(g.t("ui.foil_inscribed_tag"), Color("ffd700"))
+		return
+	var dust_cost := 50
+	var cur_dust: int = int(g.profile.get("spirit_dust", 0))
+	if cur_dust < dust_cost:
+		g._toast(g.tf("ui.foil_need_dust_fmt", dust_cost), Color("ff8a8a"))
+		return
+	if g.overlay == null:
+		return
+	var close_confirm := func():
+		if g.overlay == null: return
+		var ex: Node = g.overlay.get_node_or_null("FoilConfirmModal")
+		if ex != null:
+			if ex.get_parent(): ex.get_parent().remove_child(ex)
+			ex.queue_free()
+	var confirm_modal := g._modal_dialog("FoilConfirmModal", close_confirm)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	confirm_modal.add_child(center)
+
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(316, 0)
+	panel.add_theme_stylebox_override("panel", g._panel(Color("112028"), 14, Color("ffd700")))
+	center.add_child(panel)
+
+	var pad := MarginContainer.new()
+	for s in ["left", "right"]: pad.add_theme_constant_override("margin_%s" % s, 16)
+	for s in ["top", "bottom"]: pad.add_theme_constant_override("margin_%s" % s, 14)
+	panel.add_child(pad)
+
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 12)
+	pad.add_child(col)
+
+	col.add_child(g._label(g.t("ui.foil_confirm_title"), 16, Color("ffd700"), HORIZONTAL_ALIGNMENT_CENTER))
+	var card_name: String = g.content.text(card.nameKey, g.lang)
+	col.add_child(g._label(g.tf("ui.foil_confirm_desc_fmt", [dust_cost, card_name]), 11, g.TEXT, HORIZONTAL_ALIGNMENT_CENTER, true))
+
+	var btn_row := HBoxContainer.new()
+	btn_row.add_theme_constant_override("separation", 10)
+	var cancel_btn := g._button(g.t("ui.cancel"), close_confirm, Color("1c333a"), Vector2(0, 44))
+	cancel_btn.name = "FoilCancelBtn"
+	cancel_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_row.add_child(cancel_btn)
+
+	var ok_btn := g._button(g.t("ui.foil_confirm_btn"), func():
+		close_confirm.call()
+		_toggle_foil_reforge(card)
+		if on_confirmed.is_valid():
+			on_confirmed.call()
+	, Color("6b4c11"), Vector2(0, 44))
+	ok_btn.name = "FoilConfirmBtn"
+	ok_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_row.add_child(ok_btn)
+	col.add_child(btn_row)
 
 func _toggle_foil_reforge(card: Dictionary) -> void:
 	if not g.profile.get("foil_cards") is Array:

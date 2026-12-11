@@ -1257,6 +1257,19 @@ func run() -> void:
 	var p_enc: Dictionary = content.phantom_arena_encounter(20, 0)
 	check(int(p_enc.chapter) == 102, "phantom arena encounter uses chapter 102 sentinel")
 	check(int(p_enc.health) > 0 and int(p_enc.damage) > 0, "phantom arena encounter scales health and damage")
+	check(str(p_enc.get("art_key", "")) == str(p_enc.art), "phantom arena encounter includes art_key matching art")
+	for parity_pt in [[1, 0, 4], [5, 20, 24], [20, 95, 99], [50, 245, 249]]:
+		var p_ch: int = int(parity_pt[0])
+		var p_unl: int = int(parity_pt[1])
+		var p_boss: Dictionary = content.encounters[int(parity_pt[2])]
+		var pa_scaled: Dictionary = content.phantom_arena_encounter(p_unl, 0)
+		var we_scaled: Dictionary = content.world_event_encounter(0, p_unl)
+		check(int(pa_scaled.level) == p_ch and int(we_scaled.level) == p_ch, "M25 Ch %d Phantom Arena & World Event level matches chapter" % p_ch)
+		check(float(pa_scaled.health) <= float(p_boss.health) * 1.6 and float(pa_scaled.damage) <= float(p_boss.damage) * 1.4,
+			"M25 Ch %d Phantom Arena stats (%d HP / %d DMG) stay within chapter boss parity (%d HP / %d DMG)" % [p_ch, int(pa_scaled.health), int(pa_scaled.damage), int(p_boss.health), int(p_boss.damage)])
+		check(float(we_scaled.health) <= float(p_boss.health) * 1.5 and float(we_scaled.damage) <= float(p_boss.damage) * 1.35,
+			"M25 Ch %d World Event stats (%d HP / %d DMG) stay within chapter boss parity (%d HP / %d DMG)" % [p_ch, int(we_scaled.health), int(we_scaled.damage), int(p_boss.health), int(p_boss.damage)])
+		check(str(we_scaled.get("art_key", "")) == str(we_scaled.art), "M25 Ch %d World Event sets art_key" % p_ch)
 
 	# Ghost Arena tests (E4): a real leaderboard row synthesized into a Phantom-Arena-shaped
 	# Encounter (see content.ghost_arena_encounter()'s own comment) rather than a literal replay.

@@ -4606,6 +4606,7 @@ func _run() -> void:
 	await _milestone_014_runtime_and_hud_checks(game)
 	await _milestone_015_checks(game)
 	await _milestone_024_checks(game)
+	await _milestone_025_checks(game)
 	await _ui_readability_checks(game)
 
 	_restore_save()
@@ -6427,6 +6428,53 @@ func _milestone_024_checks(game: Control) -> void:
 
 	game.camp_tab = saved_camp_tab
 	game.deck_search_query = saved_query
+	game.lang = saved_lang
+	game.profile = saved_prof
+
+func _milestone_025_checks(game: Control) -> void:
+	section("== Milestone #025: Special-Mode HUD, Retreat Teardown & Auto-Battle Isolation ==")
+	var saved_lang: String = game.lang
+	var saved_prof: Dictionary = game.profile.duplicate(true)
+
+	game.profile = SpiritSave.defaults(game.content)
+	game.profile.tutorial_seen = true
+	game.profile.tutorials_seen = {"shop_overview": true, "deck_synergies": true, "card_exchange": true, "rest_purify": true, "abyss": true, "daily_trial": true}
+	game.profile.unlocked = 25
+	game.profile.position = 10
+	game.profile.stamina.current = 45
+	game.lang = "en"
+	game.profile.language = "en"
+
+	# 1. Special-mode BattleStageLabel hides sentinel chapters & live encounter resolves cleanly
+	game.begin_phantom_arena()
+	await process_frame
+	var pa_lbl: Label = game.root.find_child("BattleStageLabel", true, false) as Label
+	check(pa_lbl != null and not pa_lbl.text.begins_with("102-") and not pa_lbl.text.contains("1-1"),
+		"M25: Phantom Arena BattleStageLabel hides sentinel 102- and avoids 1-1 fallback (got '%s')" % (pa_lbl.text if pa_lbl else "null"))
+	game.active_modifier["smoke_leak"] = true
+	game._leave_battle()
+	await process_frame
+	check(not game.in_phantom_arena and game.active_modifier.is_empty(), "M25: _leave_battle clears in_phantom_arena and active_modifier")
+
+	# 2. Special-mode win with auto_battle_active never spends Stamina or jumps to Campaign 1-2
+	game.begin_abyss_battle()
+	await process_frame
+	var ab_lbl: Label = game.root.find_child("BattleStageLabel", true, false) as Label
+	check(ab_lbl != null and not ab_lbl.text.begins_with("99-"),
+		"M25: Abyss BattleStageLabel hides sentinel 99- (got '%s')" % (ab_lbl.text if ab_lbl else "null"))
+	game.auto_battle_active = true
+	game.combat.state.phase = "won"
+	game._grant_stage_rewards()
+	game.show_reward_details()
+	await process_frame
+	check(game.root.find_child("RewardReturnChallengesBtn", true, false) != null, "M25: Abyss reward details shows RewardReturnChallengesBtn")
+	check(game.root.find_child("RewardSkipBtn", true, false) == null, "M25: Abyss reward details does not offer campaign 3-card picks")
+	game._finish_reward()
+	await process_frame
+	check(not game.auto_battle_active, "M25: special-mode _finish_reward disables auto_battle_active")
+	check(int(game.profile.stamina.current) == 45, "M25: special-mode _finish_reward spends 0 Stamina")
+	check(int(game.profile.position) == 10, "M25: special-mode _finish_reward preserves profile.position")
+
 	game.lang = saved_lang
 	game.profile = saved_prof
 

@@ -2757,6 +2757,8 @@ func _show_feature_unlock_modal(entry: Dictionary) -> void:
 # comment (game_map_screen.gd) for why composition rather than inheritance, and game.gd's own
 # MapScreen delegator block above for why these keep their original bare names.
 func _modifier(seed: int, stage: int) -> Dictionary: return _battle_screen._modifier(seed, stage)
+func prepare_battle_session(active_mode: String = "") -> void: _battle_screen.prepare_battle_session(active_mode)
+func is_special_battle_mode() -> bool: return _battle_screen.is_special_battle_mode()
 func begin_battle(index: int) -> void: _battle_screen.begin_battle(index)
 func show_battle() -> void: _battle_screen.show_battle()
 func _apply_card_foil(node: CanvasItem, rarity: String, upgraded: bool, is_capstone := false, card_id := "") -> void: _battle_screen._apply_card_foil(node, rarity, upgraded, is_capstone, card_id)
@@ -4770,7 +4772,7 @@ func show_stamina_modal() -> void:
 		var total_rem_sec: int = maxi(0, (max_val - cur - 1) * 300 + rem_sec)
 		var hours: int = total_rem_sec / 3600
 		var mins: int = (total_rem_sec % 3600) / 60
-		var full_time_str: String = ("%d小时%02d分" % [hours, mins]) if lang == "zh-Hans" else ("%dh %02dm" % [hours, mins])
+		var full_time_str: String = tf("ui.duration_hm_fmt", [hours, mins])
 		var full_time_text: String = tf("ui.stamina_full_time", full_time_str)
 		vbox.add_child(_label(full_time_text, 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER))
 
