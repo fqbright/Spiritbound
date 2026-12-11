@@ -349,6 +349,8 @@ func _is_defense_card(card: Dictionary) -> bool:
 	return false
 
 func use_alchemy_pill(pill_id: String) -> bool:
+	if state == null or state.is_empty() or str(state.get("phase", "")) != "player":
+		return false
 	if bool(state.get("pill_used_this_combat", false)):
 		return false
 	var recipe: Dictionary = SpiritContent.ALCHEMY_RECIPES.get(pill_id, {})
@@ -410,26 +412,31 @@ func _roll_intent(enemy: Dictionary) -> Dictionary:
 
 func _execute_intent(enemy_index: int) -> void:
 	var enemy: Dictionary = state.enemies[enemy_index]
-	var intent: Dictionary = enemy.get("intent", {"kind":"attack","amount":enemy.damage})
+	var intent: Dictionary = enemy.get("intent", {})
+	if intent.is_empty():
+		intent = {"kind": "attack", "amount": int(enemy.get("damage", 1))}
 	var kind := str(intent.get("kind", "attack"))
 	match kind:
 		"defend":
-			enemy.shield += int(intent.amount)
-			emit_signal("event","intent",{"enemy":enemy_index,"kind":kind,"amount":int(intent.amount)})
+			var defend_amt: int = int(intent.get("amount", 0))
+			enemy.shield += defend_amt
+			emit_signal("event","intent",{"enemy":enemy_index,"kind":kind,"amount":defend_amt})
 		"empower":
-			enemy.damage += int(intent.amount)
-			emit_signal("event","intent",{"enemy":enemy_index,"kind":kind,"amount":int(intent.amount)})
+			var empower_amt: int = int(intent.get("amount", 0))
+			enemy.damage += empower_amt
+			emit_signal("event","intent",{"enemy":enemy_index,"kind":kind,"amount":empower_amt})
 		"curse":
-			state.player.burn += int(intent.amount)
+			var curse_amt: int = int(intent.get("amount", 0))
+			state.player.burn += curse_amt
 			var curse_id := "decay_blight" if rng.randf() < 0.5 else "void_curse"
 			state.discard.append({"card_id": curse_id})
-			emit_signal("event","intent",{"enemy":enemy_index,"kind":kind,"amount":int(intent.amount),"curse":curse_id})
+			emit_signal("event","intent",{"enemy":enemy_index,"kind":kind,"amount":curse_amt,"curse":curse_id})
 		_:
-			var amount := int(intent.amount)
+			var amount: int = int(intent.get("amount", int(enemy.get("damage", 0))))
 			if kind == "attack_defend": enemy.shield += int(intent.get("shield", 0))
 			# Weak is the counterplay to enrage/damage-scaling mechanics: without it a late
 			# stage's damage growth is unstoppable, no matter how good the deck is.
-			if int(enemy.get("weak", 0)) > 0: amount = maxi(1, int(round(amount * 0.75)))
+			if int(enemy.get("weak", 0)) > 0 and amount > 0: amount = maxi(1, int(round(amount * 0.75)))
 			if int(state.player.get("vulnerable", 0)) > 0 and amount > 0: amount = int(round(amount * 1.5))
 			state.mist_hits += 1
 			if state.equipment.has("mistCloak") and state.mist_hits % 3 == 0:
@@ -468,10 +475,10 @@ func _execute_intent(enemy_index: int) -> void:
 			if taken > 0 and state.equipment.has("thornArmor"):
 				var ta_dmg: int = [2, 4, 6, 9][clampi(_equip_tier("thornArmor"), 0, 3)]
 				ta_dmg += int(state.inscr_bonuses.get("thorns", 0))
-				_damage_enemy(enemy_index, ta_dmg, false)
+				_damage_enemy(enemy_index, ta_dmg, false, false, true)
 				emit_signal("event","equipment",{"id":"thornArmor"})
 			elif taken > 0 and int(state.inscr_bonuses.get("thorns", 0)) > 0:
-				_damage_enemy(enemy_index, int(state.inscr_bonuses.get("thorns", 0)), false)
+				_damage_enemy(enemy_index, int(state.inscr_bonuses.get("thorns", 0)), false, false, true)
 
 func can_undo() -> bool:
 	return state != null and state.has("undo_state") and not state.undo_state.is_empty() and state.phase == "player"
@@ -587,28 +594,33 @@ func _discard_played_instance(hand_index: int, instance: Dictionary, card: Dicti
 	else:
 		state.discard.append(instance)
 
+func effective_card_cost(card: Dictionary) -> int:
+	if card.is_empty(): return 0
+	var actual_cost: int = int(card.get("cost", 0))
+	if state == null or state.is_empty(): return actual_cost
+	var cid: String = str(card.get("id", ""))
+	if state.get("pagoda_soul_pacts", []).has("adamantine_body"):
+		actual_cost += 1
+	var discount: int = int(state.get("next_card_cost_discount", 0))
+	if discount > 0:
+		actual_cost = maxi(0, actual_cost - discount)
+	if str(state.get("card_branches", {}).get(cid, "")) == "flow":
+		actual_cost = maxi(0, actual_cost - 1)
+	if str(state.get("card_affixes", {}).get(cid, "")) == "affix_swift" and int(state.get("turn", 1)) == 1:
+		actual_cost = 0
+	if str(state.get("active_hexagram", "")) == "hex_qian" and bool(state.get("hex_qian_ready", false)) and int(state.get("turn", 1)) == 1:
+		actual_cost = maxi(0, actual_cost - 1)
+	return actual_cost
+
 func play(hand_index: int, target_index := -1) -> bool:
 	if state.phase != "player" or hand_index < 0 or hand_index >= state.hand.size(): return false
 	var instance: Dictionary = state.hand[hand_index]
 	var card := content.card(instance.card_id)
 	if card.is_empty(): return false
-	var actual_cost: int = int(card.cost)
-	if state.get("pagoda_soul_pacts", []).has("adamantine_body"):
-		actual_cost += 1
-	var used_discount := false
-	if int(state.get("next_card_cost_discount", 0)) > 0:
-		var discount: int = int(state.get("next_card_cost_discount", 0))
-		actual_cost = maxi(0, actual_cost - discount)
-		used_discount = true
-	if state.get("card_branches", {}).get(card.id, "") == "flow":
-		actual_cost = maxi(0, actual_cost - 1)
+	var actual_cost: int = effective_card_cost(card)
+	var used_discount: bool = int(state.get("next_card_cost_discount", 0)) > 0
 	var card_affix: String = str(state.get("card_affixes", {}).get(card.id, ""))
-	if card_affix == "affix_swift" and state.turn == 1:
-		actual_cost = 0
-	var used_hex_qian := false
-	if str(state.get("active_hexagram", "")) == "hex_qian" and bool(state.get("hex_qian_ready", false)) and state.turn == 1:
-		actual_cost = maxi(0, actual_cost - 1)
-		used_hex_qian = true
+	var used_hex_qian: bool = str(state.get("active_hexagram", "")) == "hex_qian" and bool(state.get("hex_qian_ready", false)) and int(state.get("turn", 1)) == 1
 	if actual_cost > state.energy: return false
 	# Mirror Shield (Chapter 50, phase 2): the first card played each turn is negated outright.
 	# The card stays in hand and nothing is spent, so the tax is tempo rather than card
@@ -1330,6 +1342,8 @@ func _resolve_effects(card: Dictionary, target_index: int, bonus: int, scale: fl
 				# Curse Run's Glass Cannon/Berserker's Pact mutators (Phase 8) boost outgoing
 				# damage; read once per effect rather than per target since it never changes mid-swing.
 				var dmg_mult: float = float(state.get("modifier", {}).get("player_dmg_mult", 1.0))
+				if int(state.player.get("weak", 0)) > 0:
+					dmg_mult *= 0.75
 				if state.get("pagoda_soul_pacts", []).has("ten_thousand_swords") and not bool(state.get("defense_played_this_turn", false)):
 					dmg_mult *= 2.0
 				if state.get("destiny_boons", []).has("sword_heart") and int(state.get("turn_attack_count", 0)) <= 1:
@@ -1352,7 +1366,7 @@ func _resolve_effects(card: Dictionary, target_index: int, bonus: int, scale: fl
 					var target_mult: float = dmg_mult
 					if int(state.enemies[index].get("poison", 0)) > 0 and _has_relic("serpentFang"):
 						target_mult *= 1.35
-					var hit := _damage_enemy(index, int(round(amount * execute * critical * target_mult)) + flame_bonus, card.get("special","") == "pierce" or state.equipment.has("stoneSpear"))
+					var hit := _damage_enemy(index, maxi(1, int(round(amount * execute * critical * target_mult))) + flame_bonus, card.get("special","") == "pierce" or state.equipment.has("stoneSpear"))
 					dealt += hit
 					if state.phase != "player": break
 					if hit > 0 and _has_relic("chaosPrism") and state.enemies[index].health > 0:
@@ -1416,7 +1430,7 @@ func _resolve_effects(card: Dictionary, target_index: int, bonus: int, scale: fl
 		if state.phase != "player": break
 	return dealt
 
-func _damage_enemy(index: int, amount: int, pierce: bool, is_dot: bool = false) -> int:
+func _damage_enemy(index: int, amount: int, pierce: bool, is_dot: bool = false, is_retaliation: bool = false) -> int:
 	if state.phase != "player": return 0
 	if index < 0 or index >= state.enemies.size(): return 0
 	var enemy: Dictionary = state.enemies[index]
@@ -1500,9 +1514,9 @@ func _damage_enemy(index: int, amount: int, pierce: bool, is_dot: bool = false) 
 				enemy["damage"] = int(enemy.get("damage", 0)) + 4
 				emit_signal("event", "boss_enraged", {"enemy": index, "rage": enemy.rage})
 	var has_thorns_mut: bool = (str(enemy.get("mutation", "")) == "mut_thorns" or (enemy.get("affixes") is Array and enemy.affixes.has("mut_thorns")))
-	if not is_dot and dealt > 0 and (int(enemy.mechanics.get("thorns", 0)) > 0 or has_thorns_mut):
+	if not is_dot and not is_retaliation and dealt > 0 and (int(enemy.mechanics.get("thorns", 0)) > 0 or has_thorns_mut):
 		var t_amt: int = 2 if has_thorns_mut else int(enemy.mechanics.thorns)
-		_damage_player(t_amt)
+		_damage_player(t_amt, false, true)
 		emit_signal("event","thorns",{"enemy":index,"amount":t_amt})
 		if state.phase != "player": return dealt
 	if enemy.health <= 0:
@@ -1576,8 +1590,10 @@ func _trigger_great_boss_phase_2(enemy: Dictionary) -> void:
 			emit_signal("event", "boss_phase", {"chapter": 20, "phase": 2, "name": "寒霜要塞", "name_en": "Glacial Bastion", "desc": "获得25点坚冰护盾，受到攻击伤害减少2点！", "desc_en": "Gains 25 Frost Shield, reduces all incoming damage by 2!"})
 		30:
 			state.player.vulnerable = int(state.player.get("vulnerable", 0)) + 2
-			if state.enemies.size() < 3:
+			if _living_count() < 3:
 				var clone: Dictionary = _enemy("boss_clone", "暗影化身", "Shadow Avatar", "m_s150", maxi(10, int(round(enemy.max_health * 0.35))), maxi(2, int(round(enemy.damage * 0.5))), {})
+				clone["chapter"] = chapter
+				clone["intent"] = _roll_intent(clone)
 				state.enemies.append(clone)
 			emit_signal("event", "boss_phase", {"chapter": 30, "phase": 2, "name": "暗影分身", "name_en": "Shadow Legion", "desc": "召唤暗影化身协助作战，使玩家获得2层易伤！", "desc_en": "Summons a Shadow Clone, inflicts 2 Vulnerable on player!"})
 		40:
@@ -1648,7 +1664,8 @@ func _mech_phase(enemy: Dictionary) -> int:
 	return int(enemy.get("phase", 1))
 
 func _attacks_twice(enemy: Dictionary) -> bool:
-	return bool(enemy.mechanics.get("phase3_double_attack", false)) and _mech_phase(enemy) >= 3
+	var m: Variant = enemy.get("mechanics", {})
+	return m is Dictionary and bool(m.get("phase3_double_attack", false)) and _mech_phase(enemy) >= 3
 
 # Runs at the *end of the player's turn* — inside end_turn(), before any enemy executes its
 # intent, so the player's choices (how many cards they kept, how many they played, whether they
@@ -1689,6 +1706,7 @@ func _apply_boss_player_turn_end() -> void:
 # Runs at the *start of the player's turn* — the tail of end_turn(), alongside the boomerang and
 # reverb drains, so these land after the energy/draw reset and before the player can act.
 func _apply_boss_player_turn_start() -> void:
+	state.mirror_shield_active = false
 	for enemy_index in state.enemies.size():
 		var enemy: Dictionary = state.enemies[enemy_index]
 		if enemy.health <= 0: continue
@@ -1712,9 +1730,9 @@ func _apply_boss_player_turn_start() -> void:
 					state.hand.remove_at(idx)
 					state.exhaust.append(erased)
 		# Mirror Shield (Chapter 50, phase 2): arms the negate, consumed by play().
-		var mirror: bool = bool(m.get("phase2_mirror_shield", false)) and _mech_phase(enemy) >= 2
-		state.mirror_shield_active = mirror
-		if mirror: emit_signal("event","boss_mechanic",{"enemy":enemy_index,"kind":"mirror_shield"})
+		if bool(m.get("phase2_mirror_shield", false)) and _mech_phase(enemy) >= 2:
+			state.mirror_shield_active = true
+			emit_signal("event","boss_mechanic",{"enemy":enemy_index,"kind":"mirror_shield"})
 		# Summon (Chapter 50, phase 1): adds reinforcements on a fixed cadence, capped so a long
 		# fight can't drown the player in bodies the engine never intended to hold.
 		if m.has("summon_every") and int(m.summon_every) > 0 and _mech_phase(enemy) < 2 and state.turn % int(m.summon_every) == 0:
@@ -1735,7 +1753,7 @@ func _most_expensive_hand_index() -> int:
 	return best
 
 func _summon_boss_add(owner_index: int, owner: Dictionary) -> void:
-	if state.enemies.size() >= 3: return
+	if _living_count() >= 3: return
 	var chapter: int = int(state.get("chapter", 1))
 	var add_health: int = maxi(8, int(round(owner.max_health * 0.12)))
 	var add_damage: int = maxi(2, int(round(owner.damage * 0.4)))
@@ -1743,13 +1761,14 @@ func _summon_boss_add(owner_index: int, owner: Dictionary) -> void:
 	add["chapter"] = chapter
 	add["phase"] = 1
 	add["phase3_triggered"] = false
+	add["intent"] = _roll_intent(add)
 	state.enemies.append(add)
 	emit_signal("event","boss_mechanic",{"enemy":owner_index,"kind":"summon","count":1})
 
 # `pierce` bypasses the player's Shield entirely (the readable counterpart to _damage_enemy's
 # own pierce flag) — Chapter 30's revive attack is authored as unavoidable, so it can't be
 # absorbed or it would just be a normal swing.
-func _damage_player(amount: int, pierce := false) -> int:
+func _damage_player(amount: int, pierce := false, is_retaliation := false) -> int:
 	if state.phase != "player": return 0
 	if int(state.get("player_fog_veil", 0)) > 0:
 		state.player_fog_veil -= 1
@@ -1780,10 +1799,10 @@ func _damage_player(amount: int, pierce := false) -> int:
 		if _has_relic("dragonScale"):
 			_draw(1)
 			if state.phase != "player": return dealt
-		if _has_relic("ironThorns"):
+		if not is_retaliation and _has_relic("ironThorns"):
 			var thorn_target := _smart_target()
 			if thorn_target >= 0:
-				_damage_enemy(thorn_target, 3, true)
+				_damage_enemy(thorn_target, 3, true, false, true)
 	return dealt
 
 func _resolve_player_lethal() -> bool:
@@ -1913,13 +1932,14 @@ func preview_card_damage(hand_index: int, target_index: int) -> int:
 	var temp_shield: int = enemy.shield
 	var temp_hp: int = enemy.health
 	var pierce: bool = card.get("special", "") == "pierce" or state.equipment.has("stoneSpear")
+	var player_weak_mult: float = 0.75 if int(state.player.get("weak", 0)) > 0 else 1.0
 
 	for effect in card.effects:
 		if effect.operation != "damage": continue
 		var amount := maxi(1, int(round((effect.amount + bonus + resonance) * 1.0)))
 		var execute := 1.5 if rune == "execute" and temp_hp <= enemy.max_health * 0.25 else 1.0
 		var critical := 2 if card.get("special", "") == "critical" else 1
-		var hit_amount := int(round(amount * execute * critical))
+		var hit_amount := maxi(1, int(round(amount * execute * critical * player_weak_mult)))
 		if int(enemy.get("vulnerable", 0)) > 0:
 			hit_amount = int(round(hit_amount * 1.5)) + (2 if _has_resonance("res_chaos_titan") else 0)
 		if int(enemy.mechanics.get("frost_armor", 0)) > 0: hit_amount = maxi(1, hit_amount - int(enemy.mechanics.frost_armor))
@@ -1935,7 +1955,7 @@ func preview_card_damage(hand_index: int, target_index: int) -> int:
 			var amount := maxi(1, int(round((effect.amount + bonus + resonance) * 0.5)))
 			var execute := 1.5 if rune == "execute" and temp_hp <= enemy.max_health * 0.25 else 1.0
 			var critical := 2 if card.get("special", "") == "critical" else 1
-			var hit_amount := int(round(amount * execute * critical))
+			var hit_amount := maxi(1, int(round(amount * execute * critical * player_weak_mult)))
 			if int(enemy.get("vulnerable", 0)) > 0:
 				hit_amount = int(round(hit_amount * 1.5)) + (2 if _has_resonance("res_chaos_titan") else 0)
 			if int(enemy.mechanics.get("frost_armor", 0)) > 0: hit_amount = maxi(1, hit_amount - int(enemy.mechanics.frost_armor))
@@ -1953,17 +1973,62 @@ func is_lethal(hand_index: int, target_index: int) -> bool:
 	if enemy.health <= 0: return false
 	return preview_card_damage(hand_index, target_index) >= enemy.health
 
+func effective_enemy_intent_breakdown(enemy: Dictionary) -> Dictionary:
+	var intent: Dictionary = enemy.get("intent", {})
+	var kind: String = str(intent.get("kind", ""))
+	var raw: int = int(intent.get("amount", 0))
+	var is_stunned: bool = int(enemy.get("stun", 0)) > 0
+	if (enemy.has("health") and int(enemy.get("health", 0)) <= 0) or is_stunned:
+		return {
+			"kind": kind,
+			"raw": raw,
+			"per_hit": 0,
+			"hits": 0,
+			"total": 0,
+			"stunned": is_stunned,
+			"weak_applied": false,
+			"vuln_applied": false,
+		}
+	if not (kind in ["attack", "attack_defend", "critical"]):
+		return {
+			"kind": kind,
+			"raw": raw,
+			"per_hit": 0,
+			"hits": 0,
+			"total": 0,
+			"stunned": false,
+			"weak_applied": false,
+			"vuln_applied": false,
+		}
+	var per_hit: int = raw
+	var weak_applied: bool = false
+	var vuln_applied: bool = false
+	if int(enemy.get("weak", 0)) > 0 and per_hit > 0:
+		per_hit = maxi(1, int(round(per_hit * 0.75)))
+		weak_applied = true
+	if state != null and state.has("player") and int(state.player.get("vulnerable", 0)) > 0 and per_hit > 0:
+		per_hit = int(round(per_hit * 1.5))
+		vuln_applied = true
+	var hits: int = 2 if _attacks_twice(enemy) else 1
+	var total: int = per_hit * hits
+	return {
+		"kind": kind,
+		"raw": raw,
+		"per_hit": per_hit,
+		"hits": hits,
+		"total": total,
+		"stunned": false,
+		"weak_applied": weak_applied,
+		"vuln_applied": vuln_applied,
+	}
+
+func effective_enemy_intent_damage(enemy: Dictionary) -> int:
+	return int(effective_enemy_intent_breakdown(enemy).get("total", 0))
+
 func total_incoming_damage() -> int:
 	var total := 0
 	for enemy in state.enemies:
-		if enemy.health <= 0: continue
-		var intent: Dictionary = enemy.get("intent", {})
-		var kind: String = str(intent.get("kind", ""))
-		var amount: int = int(intent.get("amount", 0))
-		if kind in ["attack", "attack_defend", "critical"]:
-			if int(enemy.get("weak", 0)) > 0: amount = int(round(amount * 0.75))
-			if int(state.player.get("vulnerable", 0)) > 0: amount = int(round(amount * 1.5))
-			total += amount
+		total += effective_enemy_intent_damage(enemy)
 	return total
 
 func ai_best_play() -> Dictionary:
@@ -1982,7 +2047,9 @@ func ai_best_play() -> Dictionary:
 	for i in state.hand.size():
 		var instance: Dictionary = state.hand[i]
 		var card: Dictionary = content.card(instance.card_id)
-		if card.is_empty() or int(card.cost) > state.energy: continue
+		if card.is_empty(): continue
+		var eff_cost: int = effective_card_cost(card)
+		if eff_cost > state.energy: continue
 
 		var score: float = 0.0
 		var target := -1
@@ -2016,7 +2083,7 @@ func ai_best_play() -> Dictionary:
 		# 3. Powers / Stuns / Buffs
 		if card.get("kind", "") == "Power": score += 25.0
 		if card.get("special", "") == "stun": score += 30.0
-		if int(card.cost) == 0: score += 15.0
+		if eff_cost == 0: score += 15.0
 		if _has_draw_effect(card): score += 12.0
 
 		# 4. Elemental resonance bonus
@@ -2031,7 +2098,7 @@ func ai_best_play() -> Dictionary:
 				score += 10.0
 
 		# Cost efficiency penalty
-		score -= float(card.cost) * 2.5
+		score -= float(eff_cost) * 2.5
 		# Overload (Phase 7): the burst damage above already counted in full, so the AI needs
 		# an explicit counterweight for the next-turn energy debt it's about to take on — same
 		# per-point weight as a normal energy cost, since it's the same resource paid later.
@@ -2046,6 +2113,8 @@ func ai_best_play() -> Dictionary:
 	return {"hand_index": best_idx, "target_index": best_target}
 
 func activate_familiar_ultimate() -> Dictionary:
+	if state == null or state.is_empty() or str(state.get("phase", "")) != "player":
+		return {"ok": false, "reason": "combat_ended"}
 	if int(state.get("familiar_qi", 0)) < 100:
 		return {"ok": false, "reason": "qi_not_full"}
 	state.familiar_qi = 0

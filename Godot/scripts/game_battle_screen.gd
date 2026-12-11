@@ -614,7 +614,7 @@ func show_battle() -> void:
 	var living_indices: Array = []
 	for index in g.combat.state.enemies.size():
 		if g.combat.state.enemies[index].health > 0: living_indices.append(index)
-	var slot_count: int = maxi(1, g.combat.state.enemies.size())
+	var slot_count: int = maxi(1, living_indices.size())
 	var max_w_by_count := 180.0
 	if slot_count == 2:
 		max_w_by_count = 140.0
@@ -709,21 +709,47 @@ func show_battle() -> void:
 			ret_btn.name = "DefeatReturnBtn"
 			page.add_child(ret_btn)
 
-func _intent_style(intent: Dictionary) -> Dictionary:
+func _intent_style(intent: Dictionary, enemy: Dictionary = {}) -> Dictionary:
 	var kind := str(intent.get("kind", "attack"))
 	var amount := int(intent.get("amount", 0))
+	if not enemy.is_empty() and g.combat != null:
+		var bd: Dictionary = g.combat.effective_enemy_intent_breakdown(enemy)
+		if bool(bd.get("stunned", false)):
+			return {
+				"text": "0",
+				"amount_text": "0",
+				"bg": Color(0.14, 0.17, 0.21, 0.80),
+				"border": Color(0.55, 0.62, 0.70, 0.85),
+				"text_color": Color("cbd5e1"),
+				"high_threat": false,
+			}
+		if kind in ["attack", "critical", "attack_defend"]:
+			var per_hit: int = int(bd.get("per_hit", amount))
+			var hits: int = int(bd.get("hits", 1))
+			var eff_total: int = int(bd.get("total", amount))
+			var is_threat_eff := (eff_total >= 15 or (kind == "critical" and eff_total > 0))
+			var hit_txt: String = "%d×2" % per_hit if hits > 1 else str(per_hit)
+			match kind:
+				"critical":
+					return {"text": g.tf("ui.intent_critical", eff_total), "amount_text": hit_txt, "bg": Color(0.42, 0.10, 0.08, 0.72), "border": Color(1.0, 0.60, 0.36, 0.9), "text_color": Color("ffe1c9"), "high_threat": is_threat_eff}
+				"attack_defend":
+					var sh_amt: int = int(intent.get("shield", 0))
+					var ad_txt: String = "%d×2/%d" % [per_hit, sh_amt] if hits > 1 else "%d/%d" % [per_hit, sh_amt]
+					return {"text": g.tf("ui.intent_attack_defend", [eff_total, sh_amt]), "amount_text": ad_txt, "bg": Color(0.28, 0.15, 0.10, 0.72), "border": Color(0.96, 0.70, 0.46, 0.9), "text_color": Color("ffe7d2"), "high_threat": is_threat_eff}
+				_:
+					return {"text": g.tf("ui.intent_attack", eff_total), "amount_text": hit_txt, "bg": Color(0.32, 0.10, 0.07, 0.72), "border": Color(0.96, 0.60, 0.38, 0.9), "text_color": Color("ffe1c9"), "high_threat": is_threat_eff}
 	# "text" (with its symbol) still goes into toasts, which have no room for a drawn icon;
 	# "amount_text" is the plain number the banner shows next to the icon instead.
-	var is_threat := (amount >= 15 or kind == "critical")
+	var is_threat := (amount >= 15 or kind == "critical") if kind in ["attack", "critical", "attack_defend"] else false
 	match kind:
 		"critical":
 			return {"text": g.tf("ui.intent_critical", amount), "amount_text": str(amount), "bg": Color(0.42, 0.10, 0.08, 0.72), "border": Color(1.0, 0.60, 0.36, 0.9), "text_color": Color("ffe1c9"), "high_threat": is_threat}
 		"defend":
-			return {"text": g.tf("ui.intent_defend", amount), "amount_text": str(amount), "bg": Color(0.06, 0.18, 0.28, 0.72), "border": Color(0.48, 0.80, 1.0, 0.9), "text_color": Color("d6ecff"), "high_threat": is_threat}
+			return {"text": g.tf("ui.intent_defend", amount), "amount_text": str(amount), "bg": Color(0.06, 0.18, 0.28, 0.72), "border": Color(0.48, 0.80, 1.0, 0.9), "text_color": Color("d6ecff"), "high_threat": false}
 		"empower":
-			return {"text": g.tf("ui.intent_empower", amount), "amount_text": "+%d" % amount, "bg": Color(0.22, 0.10, 0.32, 0.72), "border": Color(0.82, 0.58, 1.0, 0.9), "text_color": Color("ecdcff"), "high_threat": is_threat}
+			return {"text": g.tf("ui.intent_empower", amount), "amount_text": "+%d" % amount, "bg": Color(0.22, 0.10, 0.32, 0.72), "border": Color(0.82, 0.58, 1.0, 0.9), "text_color": Color("ecdcff"), "high_threat": false}
 		"curse":
-			return {"text": g.tf("ui.intent_curse", amount), "amount_text": str(amount), "bg": Color(0.14, 0.24, 0.10, 0.72), "border": Color(0.68, 0.92, 0.44, 0.9), "text_color": Color("e2f7c6"), "high_threat": is_threat}
+			return {"text": g.tf("ui.intent_curse", amount), "amount_text": str(amount), "bg": Color(0.14, 0.24, 0.10, 0.72), "border": Color(0.68, 0.92, 0.44, 0.9), "text_color": Color("e2f7c6"), "high_threat": false}
 		"attack_defend":
 			return {"text": g.tf("ui.intent_attack_defend", [amount, int(intent.get("shield", 0))]), "amount_text": "%d/%d" % [amount, int(intent.get("shield", 0))], "bg": Color(0.28, 0.15, 0.10, 0.72), "border": Color(0.96, 0.70, 0.46, 0.9), "text_color": Color("ffe7d2"), "high_threat": is_threat}
 		_:
@@ -734,21 +760,51 @@ func _show_enemy_intent_popup(enemy: Dictionary) -> void:
 	var intent: Dictionary = enemy.get("intent", {})
 	var kind: String = str(intent.get("kind", "attack"))
 	var amt: int = int(intent.get("amount", 0))
-	var e_name: String = str(enemy.get("name", g.t("ui.enemy_default_name")))
-	var intent_name := g.t("ui.intent_" + kind)
-	if intent_name == "ui.intent_" + kind: intent_name = kind.capitalize()
+	var e_name: String = g._enemy_name(enemy)
+	if e_name.is_empty():
+		e_name = g.t("ui.enemy_default_name")
+	var title_key: String = "ui.intent_title_" + kind
+	var intent_name := g.t(title_key)
+	if intent_name == title_key:
+		intent_name = kind.capitalize()
 	var title: String = "%s · %s" % [e_name, intent_name]
 	var lines: Array = []
-	if kind in ["attack", "critical", "attack_defend"]:
+	var bd: Dictionary = g.combat.effective_enemy_intent_breakdown(enemy) if g.combat != null else {
+		"kind": kind,
+		"raw": amt,
+		"per_hit": amt if kind in ["attack", "critical", "attack_defend"] else 0,
+		"hits": 1 if kind in ["attack", "critical", "attack_defend"] else 0,
+		"total": amt if kind in ["attack", "critical", "attack_defend"] else 0,
+		"stunned": int(enemy.get("stun", 0)) > 0,
+		"weak_applied": false,
+		"vuln_applied": false,
+	}
+	if bool(bd.get("stunned", false)):
+		lines.append(g.t("ui.intent_calc_stunned"))
+	elif kind in ["attack", "critical", "attack_defend"]:
+		var eff_total: int = int(bd.get("total", amt))
+		var per_hit: int = int(bd.get("per_hit", amt))
+		var hits: int = int(bd.get("hits", 1))
 		var p_shield: int = int(g.combat.state.player.shield) if g.combat and g.combat.state and g.combat.state.player else 0
 		var p_hp: int = int(g.combat.state.player.health) if g.combat and g.combat.state and g.combat.state.player else 60
-		var absorbed: int = mini(amt, p_shield)
-		var pen_dmg: int = maxi(0, amt - p_shield)
-		lines.append(g.tf("ui.intent_calc_dmg", amt))
+		var absorbed: int = mini(eff_total, p_shield)
+		var pen_dmg: int = maxi(0, eff_total - p_shield)
+		if hits > 1:
+			lines.append(g.tf("ui.intent_calc_double_hit", [per_hit, eff_total]))
+		else:
+			lines.append(g.tf("ui.intent_calc_dmg", eff_total))
+		if bool(bd.get("weak_applied", false)):
+			lines.append(g.t("ui.intent_calc_weak_mod"))
+		if bool(bd.get("vuln_applied", false)):
+			lines.append(g.t("ui.intent_calc_vuln_mod"))
+		if kind == "attack_defend":
+			var sh_gain: int = int(intent.get("shield", 0))
+			if sh_gain > 0:
+				lines.append(g.tf("ui.intent_calc_shield_gain", sh_gain))
 		if p_shield > 0:
 			lines.append(g.tf("ui.intent_calc_shield_absorb", absorbed))
 		lines.append(g.tf("ui.intent_calc_hp_loss", pen_dmg))
-		if pen_dmg >= p_hp:
+		if pen_dmg >= p_hp and eff_total > 0:
 			lines.append(g.t("ui.intent_calc_lethal"))
 	elif kind == "defend":
 		lines.append(g.tf("ui.intent_calc_shield_gain", amt))
@@ -1009,7 +1065,11 @@ func _enemy_view(index: int, depth_t := 0.0) -> Control:
 	var enemy: Dictionary = g.combat.state.enemies[index]
 	var unit := Control.new()
 	unit.name = "Enemy_%d" % index
-	var enemy_count := maxi(1, g.combat.state.enemies.size())
+	var living_count := 0
+	for e in g.combat.state.enemies:
+		if int(e.get("health", 0)) > 0:
+			living_count += 1
+	var enemy_count := maxi(1, living_count)
 	var max_w_by_count := 180.0
 	if enemy_count == 2:
 		max_w_by_count = 140.0
@@ -1119,8 +1179,12 @@ func _enemy_view(index: int, depth_t := 0.0) -> Control:
 	# actually reads on its own, and the extra line pushed the banner tall enough to crowd
 	# whatever sits above the enemy row (the equipment/relic badges).
 	var intent: Dictionary = enemy.get("intent", {})
-	var intent_style := _intent_style(intent)
-	var intent_w: float = minf(u_width - 8.0, 72.0)
+	var intent_style := _intent_style(intent, enemy)
+	var eff_intent_dmg: int = g.combat.effective_enemy_intent_damage(enemy) if g.combat != null else (int(intent.get("amount", 0)) if str(intent.get("kind", "")) in ["attack", "critical", "attack_defend"] else 0)
+	var player_total_guard: int = int(g.combat.state.player.get("health", 0)) + int(g.combat.state.player.get("shield", 0)) if (g.combat and g.combat.state and g.combat.state.player) else 60
+	var is_lethal: bool = eff_intent_dmg >= player_total_guard and eff_intent_dmg > 0
+	var is_threat: bool = bool(intent_style.get("high_threat", false)) or is_lethal
+	var intent_w: float = minf(u_width - 8.0, 88.0 if (is_lethal or "×2" in str(intent_style.get("amount_text", ""))) else 72.0)
 	var intent_bg := Panel.new()
 	intent_bg.name = "IntentBanner"
 	intent_bg.custom_minimum_size = Vector2(intent_w, 22.0)
@@ -1137,11 +1201,6 @@ func _enemy_view(index: int, depth_t := 0.0) -> Control:
 			_show_enemy_intent_popup(enemy)
 	)
 	# Floating oriental runic seal: sleek translucent spirit pill with glowing border & soft shadow
-	var is_threat: bool = bool(intent_style.get("high_threat", false))
-	var raw_intent_dmg: int = int(intent.get("amount", 0)) if str(intent.get("kind", "")) in ["attack", "critical", "attack_defend"] else 0
-	var player_total_guard: int = int(g.combat.state.player.get("health", 0)) + int(g.combat.state.player.get("shield", 0)) if (g.combat and g.combat.state and g.combat.state.player) else 60
-	var is_lethal: bool = raw_intent_dmg >= player_total_guard and raw_intent_dmg > 0
-	if is_lethal: is_threat = true
 
 	_apply_threat_warning_ring(unit, enemy)
 
@@ -1169,7 +1228,9 @@ func _enemy_view(index: int, depth_t := 0.0) -> Control:
 	icon.custom_minimum_size = Vector2(16, 16)
 	icon.size = icon.custom_minimum_size
 	intent_row.add_child(icon)
-	intent_row.add_child(g._label(intent_style.amount_text, 13, intent_style.text_color, HORIZONTAL_ALIGNMENT_CENTER))
+	var intent_amt_lbl := g._label(intent_style.amount_text, 13, intent_style.text_color, HORIZONTAL_ALIGNMENT_CENTER)
+	intent_amt_lbl.name = "IntentAmountLabel"
+	intent_row.add_child(intent_amt_lbl)
 	if is_lethal:
 		var lethal_tag := g._label(g.t("ui.lethal_warning"), 9, Color("ff3333"), HORIZONTAL_ALIGNMENT_CENTER)
 		lethal_tag.name = "LethalTag"
@@ -1994,7 +2055,7 @@ func _add_hand(page: VBoxContainer) -> void:
 		exhaust_chip.name = "ExhaustPileChip"
 		status.add_child(exhaust_chip)
 
-	var pass_btn: Button
+	var pass_btn_ref: Array = [null]
 	var pass_confirm_active: Array = [false]
 	var on_pass_click := func():
 		var unspent := int(g.combat.state.energy) if g.combat and g.combat.state else 0
@@ -2002,27 +2063,30 @@ func _add_hand(page: VBoxContainer) -> void:
 		if g.combat and g.combat.state:
 			for h in g.combat.state.hand:
 				var c_obj: Dictionary = g.content.card(str(h.get("card_id", "")))
-				if not c_obj.is_empty() and int(c_obj.get("cost", 0)) <= unspent and int(c_obj.get("cost", 0)) > 0:
+				if not c_obj.is_empty() and g.combat.effective_card_cost(c_obj) <= unspent:
 					has_playable = true
 					break
 		if has_playable and unspent > 0 and not pass_confirm_active[0]:
 			pass_confirm_active[0] = true
 			g._toast(g.t("ui.pass_turn_confirm_toast"), g.GOLD)
-			if pass_btn != null and is_instance_valid(pass_btn):
-				pass_btn.text = g.t("ui.pass_turn_confirm_btn")
-				var reset_tw := pass_btn.create_tween()
-				pass_btn.tree_exited.connect(reset_tw.kill)
+			var btn_live: Button = pass_btn_ref[0] as Button
+			if btn_live != null and is_instance_valid(btn_live):
+				btn_live.text = g.t("ui.pass_turn_confirm_btn")
+				var reset_tw := btn_live.create_tween()
+				btn_live.tree_exited.connect(reset_tw.kill)
 				reset_tw.tween_interval(3.0)
 				reset_tw.tween_callback(func():
 					pass_confirm_active[0] = false
-					if pass_btn != null and is_instance_valid(pass_btn):
-						pass_btn.text = g.t("ui.pass_turn")
+					var btn_reset: Button = pass_btn_ref[0] as Button
+					if btn_reset != null and is_instance_valid(btn_reset):
+						btn_reset.text = g.t("ui.pass_turn")
 				)
 			return
 		pass_confirm_active[0] = false
 		g._pass_turn()
 
-	pass_btn = g._button(g.t("ui.pass_turn"), on_pass_click, Color("1c2a30"), Vector2(44, 44))
+	var pass_btn: Button = g._button(g.t("ui.pass_turn"), on_pass_click, Color("1c2a30"), Vector2(44, 44))
+	pass_btn_ref[0] = pass_btn
 	pass_btn.name = "PassTurnBtn"
 	for st in ["normal", "hover", "pressed", "disabled"]:
 		var p_st := g._button_style(Color("1c2a30"), 8, Color.TRANSPARENT, st)
@@ -2216,12 +2280,11 @@ func _apply_threat_warning_ring(unit: Control, enemy: Dictionary) -> Panel:
 	if unit == null or not is_instance_valid(unit): return null
 	var existing := unit.get_node_or_null("ThreatWarningRing") as Panel
 	var intent: Dictionary = enemy.get("intent", {})
-	var intent_style := _intent_style(intent)
-	var is_threat: bool = bool(intent_style.get("high_threat", false))
-	var raw_intent_dmg: int = int(intent.get("amount", 0)) if str(intent.get("kind", "")) in ["attack", "critical", "attack_defend"] else 0
+	var intent_style := _intent_style(intent, enemy)
+	var eff_intent_dmg: int = g.combat.effective_enemy_intent_damage(enemy) if g.combat != null else (int(intent.get("amount", 0)) if str(intent.get("kind", "")) in ["attack", "critical", "attack_defend"] else 0)
 	var player_total_guard: int = int(g.combat.state.player.get("health", 0)) + int(g.combat.state.player.get("shield", 0)) if (g.combat and g.combat.state and g.combat.state.player) else 60
-	var is_lethal: bool = raw_intent_dmg >= player_total_guard and raw_intent_dmg > 0
-	if is_lethal: is_threat = true
+	var is_lethal: bool = eff_intent_dmg >= player_total_guard and eff_intent_dmg > 0
+	var is_threat: bool = bool(intent_style.get("high_threat", false)) or is_lethal
 
 	if not is_threat:
 		if existing: existing.visible = false
@@ -2526,7 +2589,9 @@ func _show_info_popup(icon: Control, title: String, detail: String, accent: Colo
 func _clear_info_popup() -> void:
 	if g.overlay == null: return
 	var existing := g.overlay.get_node_or_null("InfoPopup")
-	if existing: existing.queue_free()
+	if existing:
+		g.overlay.remove_child(existing)
+		existing.queue_free()
 
 # First-battle tutorial: a short dismissible slide carousel shown once per g.profile, right
 # before the very first fight. Deliberately NOT gated on the player actually performing each
@@ -2749,7 +2814,8 @@ func _big_card_face(card: Dictionary, rune_id: String) -> Panel:
 	border_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	frame.add_child(border_overlay)
 
-	var cost_badge := g._create_card_cost_badge(int(card.cost), accent, true, 38.0)
+	var eff_cost: int = g.combat.effective_card_cost(card) if (g.combat != null and g.combat.state != null and not g.combat.state.is_empty() and str(g.combat.state.get("phase", "")) == "player") else int(card.cost)
+	var cost_badge := g._create_card_cost_badge(eff_cost, accent, true, 38.0)
 	cost_badge.position = Vector2(-10, -10)
 	frame.add_child(cost_badge)
 
@@ -2842,7 +2908,7 @@ func _has_playable_card() -> bool:
 	if g.combat == null: return false
 	for instance in g.combat.state.hand:
 		var card := g.content.card(instance.card_id)
-		if not card.is_empty() and int(card.cost) <= int(g.combat.state.energy): return true
+		if not card.is_empty() and g.combat.effective_card_cost(card) <= int(g.combat.state.energy): return true
 	return false
 
 func _has_combat_synergy(card: Dictionary, primary_enemy: Dictionary) -> bool:
@@ -2939,9 +3005,10 @@ func _card_view(instance: Dictionary, index: int, count: int) -> HandCard:
 	if has_synergy:
 		border_col = border_col.lerp(Color("5ffbe2"), 0.6)
 
+	var eff_cost: int = g.combat.effective_card_cost(card) if (g.combat != null and g.combat.state != null) else int(card.cost)
 	var can_afford: bool = true
 	if g.combat != null and g.combat.state != null:
-		can_afford = int(card.cost) <= int(g.combat.state.energy)
+		can_afford = eff_cost <= int(g.combat.state.energy)
 	if not can_afford:
 		tile.modulate = Color(0.70, 0.72, 0.78, 0.88)
 
@@ -3165,7 +3232,7 @@ func _card_view(instance: Dictionary, index: int, count: int) -> HandCard:
 	info_stack.add_child(desc_lbl)
 
 	# 5. Top badges (cost crystal gem & rune)
-	var cost_badge := g._create_card_cost_badge(int(card.cost), accent, can_afford, 26.0)
+	var cost_badge := g._create_card_cost_badge(eff_cost, accent, can_afford, 26.0)
 	cost_badge.position = Vector2(-5, -5)
 	tile.add_child(cost_badge)
 
@@ -3299,15 +3366,25 @@ func _predict_damage(card: Dictionary, enemy_index: int) -> Dictionary:
 	if rune == "resonance": bonus += int(g.combat.state.get("elements", {}).get(card.get("element", ""), 0))
 
 	var enemy: Dictionary = g.combat.state.enemies[enemy_index]
+	var player_weak_mult: float = 0.75 if int(g.combat.state.player.get("weak", 0)) > 0 else 1.0
 	var total := 0
 	for effect in card.effects:
 		if effect.operation != "damage" or effect.target != "opponent": continue
 		var amount: int = maxi(1, int(effect.amount) + bonus)
-		if rune == "execute" and enemy.health <= enemy.max_health * 0.25: amount = int(round(amount * 1.5))
-		if card.get("special", "") == "critical": amount *= 2
+		var execute := 1.5 if rune == "execute" and enemy.health <= enemy.max_health * 0.25 else 1.0
+		var critical := 2 if card.get("special", "") == "critical" else 1
+		amount = maxi(1, int(round(amount * execute * critical * player_weak_mult)))
 		if int(enemy.get("vulnerable", 0)) > 0: amount = int(round(amount * 1.5))
 		total += amount
-	if rune == "echo": total += int(round(total * 0.5))
+	if rune == "echo":
+		for effect in card.effects:
+			if effect.operation != "damage" or effect.target != "opponent": continue
+			var echo_amt: int = maxi(1, int(round((int(effect.amount) + bonus) * 0.5)))
+			var execute := 1.5 if rune == "execute" and enemy.health <= enemy.max_health * 0.25 else 1.0
+			var critical := 2 if card.get("special", "") == "critical" else 1
+			echo_amt = maxi(1, int(round(echo_amt * execute * critical * player_weak_mult)))
+			if int(enemy.get("vulnerable", 0)) > 0: echo_amt = int(round(echo_amt * 1.5))
+			total += echo_amt
 
 	var pierce: bool = card.get("special", "") == "pierce" or g.combat.state.equipment.has("stoneSpear")
 	var blocked: int = 0 if pierce else mini(int(enemy.shield), total)
