@@ -394,12 +394,12 @@ func test_title_account_setup_battle_and_camp_polish() -> void:
 			assert_eq(setup_logo.custom_minimum_size, Vector2(240, 62),
 				"[%s] Account Setup TitleScreenLogo uses 240x62 sizing" % lang_code)
 
-		# 3. Battle compact line uses '/' in EN and '·' in ZH
+		# 3. Battle compact line uses clean Title-Case element in EN ('Stone') and '·' in ZH
 		var strike: Dictionary = game.content.card("strike")
 		var compact: String = game._kind_element_compact_line(strike)
 		if lang_code == "en":
-			assert_true("/" in compact, "EN _kind_element_compact_line uses '/' separator (got '%s')" % compact)
-			assert_false("·" in compact, "EN _kind_element_compact_line does not use '·' (got '%s')" % compact)
+			assert_eq(compact, "Stone", "EN _kind_element_compact_line returns clean Title-Case Element (got '%s')" % compact)
+			assert_false("/" in compact or "·" in compact, "EN _kind_element_compact_line has no cryptic slash-abbreviation (got '%s')" % compact)
 		else:
 			assert_true("·" in compact, "ZH _kind_element_compact_line retains '·' separator (got '%s')" % compact)
 

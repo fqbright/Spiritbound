@@ -414,7 +414,7 @@ func show_battle() -> void:
 		_show_boss_intro_ceremony(encounter, b_tier)
 	g._clear(); g._play_music(true, stage_lvl); g.enemy_boxes.clear()
 	_setup_battle_background(encounter, stage_lvl)
-	_update_danger_vignette()
+	_sync_combat_audio_dynamics()
 	if g.combat != null and g.combat.state != null and g.combat.state.phase == "player":
 		var c_id: int = g.combat.get_instance_id()
 		var c_turn: int = int(g.combat.state.get("turn", 1))
@@ -1509,7 +1509,7 @@ func _build_player_stage() -> Control:
 	stage.custom_minimum_size = Vector2(366.0, 142.0)
 	stage.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
-	var player_x := 96.0
+	var player_x := 92.0
 
 	# Mirror of the enemy ring, lit when a card that acts on you is in play. (z=0)
 	var glow := Panel.new()
@@ -1561,7 +1561,7 @@ func _build_player_stage() -> Control:
 	fam_btn.tooltip_text = g.t("ui.familiar_ultimate_ready") if can_fam_ult else g.tf("ui.familiar_ult_charge_tooltip", fam_qi)
 	fam_btn.custom_minimum_size = Vector2(44.0, 44.0)
 	fam_btn.size = fam_btn.custom_minimum_size
-	fam_btn.position = Vector2(138.0, 58.0)
+	fam_btn.position = Vector2(154.0, 56.0)
 	fam_btn.z_index = 5
 	var fam_style := g._panel(Color("1e3a40") if can_fam_ult else Color("141e24"), 22, Color("5ffbe2") if can_fam_ult else Color("2a4450"))
 	fam_btn.add_theme_stylebox_override("normal", fam_style)
@@ -1571,22 +1571,31 @@ func _build_player_stage() -> Control:
 	fam_icon.name = "FamiliarIcon"
 	fam_icon.texture = load("res://assets/icons/relic_foxCharm.png")
 	fam_icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	fam_icon.offset_left = 5.0; fam_icon.offset_top = 5.0
-	fam_icon.offset_right = -5.0; fam_icon.offset_bottom = -5.0
+	fam_icon.offset_left = 7.0; fam_icon.offset_top = 3.0
+	fam_icon.offset_right = -7.0; fam_icon.offset_bottom = -16.0
 	fam_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	fam_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	fam_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fam_btn.add_child(fam_icon)
-	var fam_charge := g._label("%d%%" % mini(100, fam_qi), 10, Color("f7f3e8"), HORIZONTAL_ALIGNMENT_CENTER)
+	var fam_pill := Panel.new()
+	fam_pill.name = "FamiliarChargePill"
+	fam_pill.position = Vector2(4.0, 27.0)
+	fam_pill.custom_minimum_size = Vector2(36.0, 15.0)
+	fam_pill.size = fam_pill.custom_minimum_size
+	fam_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pill_style := g._panel(Color("091418", 0.92), 7, Color("5ffbe2", 0.55))
+	fam_pill.add_theme_stylebox_override("panel", pill_style)
+	fam_pill.visible = not can_fam_ult
+	fam_btn.add_child(fam_pill)
+	var fam_charge := g._label("%d%%" % mini(100, fam_qi), 10, Color("fff8eb"), HORIZONTAL_ALIGNMENT_CENTER)
 	fam_charge.name = "FamiliarChargeLabel"
-	fam_charge.position = Vector2(0.0, 24.0)
-	fam_charge.size = Vector2(44.0, 20.0)
+	fam_charge.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	fam_charge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	fam_charge.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.95))
-	fam_charge.add_theme_constant_override("outline_size", 2)
+	fam_charge.add_theme_constant_override("outline_size", 1)
 	fam_charge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	fam_charge.visible = not can_fam_ult
-	fam_btn.add_child(fam_charge)
+	fam_pill.add_child(fam_charge)
 	if can_fam_ult:
 		var fam_ready := g._label("✦", 11, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
 		fam_ready.name = "FamiliarReadyBadge"
@@ -1955,9 +1964,9 @@ func _build_player_stage() -> Control:
 	# Player side panel for Equipment, Relics & Combat Statuses (arranged vertically in at most 4 columns, z=5)
 	var side_panel := HBoxContainer.new()
 	side_panel.name = "PlayerSidePanel"
-	side_panel.position = Vector2(184.0, 10.0)
+	side_panel.position = Vector2(204.0, 10.0)
 	side_panel.z_index = 5
-	side_panel.custom_minimum_size = Vector2(176.0, 122.0)
+	side_panel.custom_minimum_size = Vector2(160.0, 122.0)
 	side_panel.size = side_panel.custom_minimum_size
 	side_panel.add_theme_constant_override("separation", 4)
 	side_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -2048,10 +2057,10 @@ func _build_player_stage() -> Control:
 	inspect_btn.name = "CombatEffectsInspectBtn"
 	inspect_btn.flat = true
 	inspect_btn.focus_mode = Control.FOCUS_NONE
-	inspect_btn.position = Vector2(184.0, 10.0)
+	inspect_btn.position = Vector2(204.0, 10.0)
 	inspect_btn.z_index = 5
-	inspect_btn.custom_minimum_size = Vector2(176.0, 122.0)
-	inspect_btn.size = Vector2(176.0, 122.0)
+	inspect_btn.custom_minimum_size = Vector2(160.0, 122.0)
+	inspect_btn.size = Vector2(160.0, 122.0)
 	var empty_inspect_sb := StyleBoxEmpty.new()
 	inspect_btn.add_theme_stylebox_override("normal", empty_inspect_sb)
 	inspect_btn.add_theme_stylebox_override("hover", empty_inspect_sb)
@@ -2067,7 +2076,7 @@ func _build_player_stage() -> Control:
 			if col_idx > 0:
 				occupied_w += 4.0
 			occupied_w += col_widths[col_idx]
-		var badge_x: float = 0.0 if col_widths.is_empty() else clampf(occupied_w + 4.0, 0.0, 154.0)
+		var badge_x: float = 0.0 if col_widths.is_empty() else clampf(occupied_w + 4.0, 0.0, 138.0)
 		var hint_badge := PanelContainer.new()
 		hint_badge.name = "CombatEffectsHintBadge"
 		hint_badge.position = Vector2(badge_x, 0.0)
@@ -2358,6 +2367,7 @@ func _add_hand(page: VBoxContainer) -> void:
 	if g.combat and g.combat.can_undo():
 		var undo_btn := g._button("", func():
 			if not g.resolving and g.combat != null and g.combat.state.phase == "player" and g.combat.undo_last_card():
+				_sync_combat_audio_dynamics()
 				g._toast(g.t("ui.combat_undo_toast"), g.GOLD)
 				show_battle()
 		, Color("2d2218"), Vector2(44, 44))
@@ -5841,8 +5851,9 @@ func _combat_event(kind: String, payload: Dictionary) -> void:
 		var ult_name: String = str(payload.get("name_en", payload.get("name", "Ultimate"))) if g.lang == "en" else str(payload.get("name", "Ultimate"))
 		g._toast("✦ %s ✦" % ult_name, Color("ffd700"))
 	elif kind == "boss_phase_transition":
+		g._set_boss_phase_music(true)
 		_shake_screen(18.0, 0.6)
-		g.play_sfx("attack_heavy")
+		g.play_sfx("boss_phase2")
 		g._haptic("crit")
 		var quote_key: String = str(payload.get("enrage_quote_key", "ui.boss_phase2_enrage_quote"))
 		_show_boss_enrage_cinematic(0, g.t(quote_key))
@@ -5983,7 +5994,7 @@ func _combat_event(kind: String, payload: Dictionary) -> void:
 				var en_dict: Dictionary = g.combat.state.enemies[e_idx]
 				var max_hp: int = int(en_dict.get("max_health", 1))
 				var cur_hp: int = int(en_dict.get("health", 0))
-				if bool(en_dict.get("boss", false)) and cur_hp <= max_hp / 2:
+				if _is_boss_enemy(en_dict) and cur_hp > 0 and cur_hp <= max_hp / 2:
 					g._set_boss_phase_music(true)
 				if cur_hp > 0 and cur_hp <= max_hp / 2 and not bool(en_dict.get("shatter_50_triggered", false)):
 					en_dict["shatter_50_triggered"] = true
@@ -6322,6 +6333,34 @@ func _dismiss_first_card_drag_hint() -> void:
 		hint.tree_exited.connect(tw.kill)
 		tw.tween_property(hint, "modulate:a", 0.0, 0.2)
 		tw.tween_callback(hint.queue_free)
+
+func _is_boss_enemy(en_dict: Dictionary) -> bool:
+	if g.combat == null or g.combat.state == null:
+		return false
+	var is_boss_enc: bool = bool(g.combat.state.get("is_boss", false)) or bool(g.combat.state.get("is_great_boss", false))
+	return is_boss_enc and str(en_dict.get("id", "")) == "boss"
+
+func _sync_combat_audio_dynamics() -> void:
+	if not g._is_in_active_combat():
+		g._set_boss_phase_music(false)
+		_update_danger_vignette()
+		return
+	var state: Dictionary = g.combat.state
+	var boss_p2: bool = bool(state.get("boss_phase_2_triggered", false))
+	var enemies: Array = state.get("enemies", [])
+	for en in enemies:
+		if not (en is Dictionary):
+			continue
+		if int(en.get("phase", 1)) >= 2 or bool(en.get("phase_triggered", false)) or bool(en.get("mech_phase2", false)) or bool(en.get("mech_phase3", false)):
+			boss_p2 = true
+			break
+		var cur_hp: int = int(en.get("health", 0))
+		var max_hp: int = int(en.get("max_health", 1))
+		if _is_boss_enemy(en) and cur_hp > 0 and cur_hp <= max_hp / 2:
+			boss_p2 = true
+			break
+	g._set_boss_phase_music(boss_p2)
+	_update_danger_vignette()
 
 func _update_danger_vignette() -> void:
 	if g.overlay == null: return

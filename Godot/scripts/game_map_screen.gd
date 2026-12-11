@@ -896,10 +896,7 @@ func _add_map_chapter(chapter: int) -> void:
 	plaque.size = Vector2(260, 52)
 	plaque.mouse_filter = Control.MOUSE_FILTER_STOP if not locked else Control.MOUSE_FILTER_IGNORE
 	if not locked:
-		plaque.gui_input.connect(func(ev: InputEvent):
-			if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-				_show_chapter_jump_modal()
-		)
+		g._bind_scroll_safe_tap(plaque, func(): _show_chapter_jump_modal())
 	band.add_child(plaque)
 
 	var plaque_stack := VBoxContainer.new()

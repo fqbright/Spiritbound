@@ -109,7 +109,7 @@ func _on_touch_down(local_pos: Vector2) -> void:
 	drag_start = global_position + local_pos
 	_last_drag_pos = drag_start
 	z_index = 60
-	Input.vibrate_handheld(15)
+	if game: game._haptic("card_drag")
 	_displace_neighbors(true)
 	# Light up what this card may hit as soon as it leaves the hand.
 	if game: game._show_valid_targets(game._card_target_mode(card_data))

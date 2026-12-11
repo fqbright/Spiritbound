@@ -883,11 +883,11 @@ func _run() -> void:
 	# Battle backgrounds are now keyed by within-chapter level (matching the battle music's own
 	# per-level theme) rather than the old per-encounter variety-rotation index — stage 4 is
 	# chapter 0's boss (level 5, stage_lvl 4) and should show the "Crown" background.
-	check(_find_texture_rect_ending_with(game.root, "battle_stage_3.png"), "a level-5 boss battle shows the horizon-grounded Xianxia boss background")
+	check(_find_texture_rect_ending_with(game.root, "battle_arena_4.jpg"), "a level-5 boss battle shows the horizon-grounded Xianxia boss arena background")
 	check(game.root.find_child("BattleMapBackground", true, false) == null and game.root.find_child("BattleArenaStageFloor", true, false) != null, "M29: battle uses horizon-grounded arena backdrop + BattleArenaStageFloor (no overhead map double-exposure)")
 	game.begin_battle(0)
 	await process_frame
-	check(_find_texture_rect_ending_with(game.root, "lantern-marsh-v1.jpg"), "a level-1 battle shows the horizon-grounded Mistwood background")
+	check(_find_texture_rect_ending_with(game.root, "battle_arena_0.jpg"), "a level-1 battle shows the horizon-grounded Mistwood arena background")
 	var bg_ch0: TextureRect = game.root.find_child("BattleStageBackground", true, false) as TextureRect
 	check(bg_ch0 != null and bg_ch0.modulate.is_equal_approx(Color(Color.WHITE.lerp(game.CHAPTER_TINTS[0], 0.25).r, Color.WHITE.lerp(game.CHAPTER_TINTS[0], 0.25).g, Color.WHITE.lerp(game.CHAPTER_TINTS[0], 0.25).b, 0.48)), "M30: stage 0 battle backdrop applies chapter 0 atmospheric tint at 0.48 alpha")
 	game.begin_battle(5)

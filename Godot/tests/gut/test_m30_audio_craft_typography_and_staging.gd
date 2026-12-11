@@ -524,8 +524,8 @@ func test_pillar4_staging_layering_familiar_charge_camp_dais_and_palette():
 	await _settle(1)
 
 	# 1. BATTLE_BACKGROUNDS mapping & legacy files retained on disk
-	assert_eq(SpiritGame.BATTLE_BACKGROUNDS, ["lantern-marsh-v1.jpg", "battle_stage_1.png", "battle_stage_2.png", "battle_stage_3.png", "battle_stage_3.png"],
-		"BATTLE_BACKGROUNDS uses horizon-grounded Xianxia backdrops")
+	assert_eq(SpiritGame.BATTLE_BACKGROUNDS, ["battle_arena_0.jpg", "battle_arena_1.jpg", "battle_arena_2.jpg", "battle_arena_3.jpg", "battle_arena_4.jpg"],
+		"BATTLE_BACKGROUNDS uses 5 distinct horizon-grounded Xianxia battle arenas")
 	assert_true(ResourceLoader.exists("res://assets/backgrounds/battle_stage_0.png"), "battle_stage_0.png retained on disk")
 	assert_true(ResourceLoader.exists("res://assets/backgrounds/battle_stage_4.png"), "battle_stage_4.png retained on disk")
 
