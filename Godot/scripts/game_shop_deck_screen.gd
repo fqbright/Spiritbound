@@ -483,7 +483,7 @@ func _confirm_shop_action(node_name: String, title: String, body_lines: Array, a
 	var confirm_btn := g._button(g.t("ui.confirm_ok"), func():
 		close.call()
 		on_confirm.call()
-	, accent.darkened(0.55), Vector2(110, 44))
+	, accent.darkened(0.55), Vector2(110, 44), "")
 	confirm_btn.name = "%sConfirmBtn" % node_name
 	buttons.add_child(confirm_btn)
 
@@ -552,6 +552,7 @@ func _buy_consumable(item: Dictionary, price_gold: int, price_jade: int, display
 			g.play_sfx("error", 0.04, -4.0)
 			g._toast(g.t("ui.shop_no_gold"))
 			return
+		g.play_sfx("button", 0.05, -7.0)
 		g._haptic("tap")
 		show_deck_upgrade(show_shop, show_shop, func() -> bool:
 			if not _spend_payment(price_gold, price_jade):
@@ -615,10 +616,24 @@ func show_shop() -> void:
 		_build_shop_exchange(page)
 
 func _build_shop_curated(page: VBoxContainer) -> void:
+	var restock_bar := PanelContainer.new()
+	restock_bar.name = "ShopRestockHeaderBar"
+	restock_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var rb_style := g._panel(Color("0c1c22", 0.88), 10, g.BTN_BORDER_SLATE)
+	rb_style.set_border_width_all(1)
+	rb_style.content_margin_left = 10
+	rb_style.content_margin_right = 8
+	rb_style.content_margin_top = 4
+	rb_style.content_margin_bottom = 4
+	restock_bar.add_theme_stylebox_override("panel", rb_style)
+
 	var timer_row := HBoxContainer.new()
 	timer_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	timer_row.add_theme_constant_override("separation", 10)
-	timer_row.add_child(g._label(g.tf("ui.shop_refresh", g._format_countdown(_shop_reset_at())), 10, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
+	timer_row.add_theme_constant_override("separation", 8)
+	var countdown_lbl := g._label(g.tf("ui.shop_refresh", g._format_countdown(_shop_reset_at())), 11, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT)
+	countdown_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	countdown_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	timer_row.add_child(countdown_lbl)
 
 	var restock_cost := 15
 	var can_restock: bool = int(g.profile.gold) >= restock_cost
@@ -632,9 +647,11 @@ func _build_shop_curated(page: VBoxContainer) -> void:
 			g._toast(g.t("ui.shop_restock_toast"), g.GOLD)
 			show_shop()
 		else:
+			g.play_sfx("error", 0.04, -4.0)
 			g._toast(g.t("ui.gold_insufficient"), Color("ef4444"))
-	, restock_bg, Vector2(124, 44))
+	, restock_bg, Vector2(124, 44), "")
 	restock_btn.name = "ShopRestockBtn"
+	restock_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var restock_row := HBoxContainer.new()
 	restock_row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	restock_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -651,7 +668,8 @@ func _build_shop_curated(page: VBoxContainer) -> void:
 	restock_row.add_child(restock_cost_lbl)
 	restock_btn.add_child(restock_row)
 	timer_row.add_child(restock_btn)
-	page.add_child(timer_row)
+	restock_bar.add_child(timer_row)
+	page.add_child(restock_bar)
 
 	var svc_row := HBoxContainer.new()
 	svc_row.custom_minimum_size.y = 64
@@ -695,7 +713,7 @@ func _build_shop_curated(page: VBoxContainer) -> void:
 	purge_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	purge_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	purge_texts.add_child(purge_lbl)
-	purge_texts.add_child(g._currency_amount("gold", 50, 14, g.GOLD, 10))
+	purge_texts.add_child(g._currency_amount("gold", 50, 14, g.GOLD, 11))
 
 	var pack_btn := Button.new()
 	pack_btn.name = "ShopPackBtn"
@@ -740,7 +758,7 @@ func _build_shop_curated(page: VBoxContainer) -> void:
 	pack_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	pack_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pack_texts.add_child(pack_lbl)
-	pack_texts.add_child(g._currency_costs([["gold", pack_cost_gold], ["jade", pack_cost_jade]], 14, Color("78e9ff"), 10))
+	pack_texts.add_child(g._currency_costs([["gold", pack_cost_gold], ["jade", pack_cost_jade]], 14, Color("78e9ff"), 11))
 
 	var scroll := TouchScrollContainer.new()
 	scroll.allow_vertical = true
@@ -754,21 +772,13 @@ func _build_shop_curated(page: VBoxContainer) -> void:
 
 	var stock: Dictionary = _shop_period()
 
-	var has_relic: bool = not stock.get("relic", {}).is_empty()
-	var has_rune: bool = not stock.get("rune", {}).is_empty()
-	if has_relic or has_rune:
-		var offers_col := VBoxContainer.new()
-		offers_col.add_theme_constant_override("separation", 6)
-		offers_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		if has_relic:
-			offers_col.add_child(_shop_relic_tile(stock.relic))
-		if has_rune:
-			offers_col.add_child(_shop_rune_tile(stock.rune))
-		content_col.add_child(offers_col)
-
-	content_col.add_child(_shop_specialties_shelf())
+	# Featured Cards render first above the fold so players immediately see purchasable cards
+	var featured_hdr := g._label(g.t("ui.shop_featured_cards"), 13, g.GOLD)
+	featured_hdr.name = "ShopFeaturedCardsHeader"
+	content_col.add_child(featured_hdr)
 
 	var grid := GridContainer.new()
+	grid.name = "ShopFeaturedCardsGrid"
 	grid.columns = 2
 	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grid.add_theme_constant_override("h_separation", 10)
@@ -783,6 +793,20 @@ func _build_shop_curated(page: VBoxContainer) -> void:
 		var on_sale: bool = i == int(stock.sale_index)
 		if on_sale: price = maxi(5, int(round(float(price) * 0.7 / 5.0)) * 5)
 		grid.add_child(_shop_card_tile(card, price, on_sale))
+
+	var has_relic: bool = not stock.get("relic", {}).is_empty()
+	var has_rune: bool = not stock.get("rune", {}).is_empty()
+	if has_relic or has_rune:
+		var offers_col := VBoxContainer.new()
+		offers_col.add_theme_constant_override("separation", 6)
+		offers_col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if has_relic:
+			offers_col.add_child(_shop_relic_tile(stock.relic))
+		if has_rune:
+			offers_col.add_child(_shop_rune_tile(stock.rune))
+		content_col.add_child(offers_col)
+
+	content_col.add_child(_shop_specialties_shelf())
 
 func _shop_relic_tile(relic: Dictionary) -> Control:
 	var panel := PanelContainer.new()
@@ -811,10 +835,10 @@ func _shop_relic_tile(relic: Dictionary) -> Control:
 	var r_name: String = relic.get("en", "") if g.lang == "en" else relic.get("zh", "")
 	texts.add_child(g._label("%s · %s" % [g.t("ui.shop_relic_slot"), r_name], 11, g.TEXT))
 	var r_desc: String = relic.get("detail_en", "") if g.lang == "en" else relic.get("detail", "")
-	texts.add_child(g._label(r_desc, 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	texts.add_child(g._label(r_desc, 11, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
 	if owned:
-		var owned_lbl := g._label(g.t("ui.obtained"), 10, g.JADE, HORIZONTAL_ALIGNMENT_CENTER)
+		var owned_lbl := g._label(g.t("ui.obtained"), 11, g.JADE, HORIZONTAL_ALIGNMENT_CENTER)
 		owned_lbl.custom_minimum_size = Vector2(70, 32)
 		owned_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		hbox.add_child(owned_lbl)
@@ -858,7 +882,7 @@ func _shop_rune_tile(rune: Dictionary) -> Control:
 	var owned_count: int = int(g.profile.rune_inventory.get(rune.id, 0))
 	texts.add_child(g._label("%s · %s%s" % [g.t("ui.shop_rune_slot"), r_name, " (×%d)" % owned_count if owned_count > 0 else ""], 11, g.TEXT))
 	var r_desc: String = g.content.rune_detail(rune, g.lang)
-	texts.add_child(g._label(r_desc, 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	texts.add_child(g._label(r_desc, 11, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
 	var buy_btn := g._currency_button([["gold", price_gold], ["jade", price_jade]], func():
 		_confirm_purchase("ShopConfirmRune", g.t("ui.shop_confirm_rune_title"), [r_name, r_desc],
@@ -964,8 +988,8 @@ func _buy_booster_pack(cost_gold: int, cost_jade: int) -> void:
 
 	g._advance_quest("shop_purchase", 1)
 	SpiritSave.write(g.profile)
-	g.play_sfx("chest_open", 0.03, -1.0)
-	g.play_sfx("card_draw", 0.05, -2.0)
+	g.play_sfx("chest_open", 0.0, -1.0)
+	g.play_sfx_delayed("card_draw", 0.16, 0.05, -2.0)
 	g._haptic("heavy")
 	g._toast(g.t("ui.shop_pack_opened"), g.GOLD)
 	show_shop()
@@ -1047,7 +1071,7 @@ func _build_shop_exchange(page: VBoxContainer) -> void:
 
 		var is_soulbound: bool = g.content.is_card_soulbound(card_id)
 		if is_soulbound:
-			var sb_lbl := g._label(g.t("ui.shop_soulbound"), 10, Color("9eb5bc"), HORIZONTAL_ALIGNMENT_CENTER)
+			var sb_lbl := g._label(g.t("ui.shop_soulbound"), 11, Color("9eb5bc"), HORIZONTAL_ALIGNMENT_CENTER)
 			sb_lbl.custom_minimum_size = Vector2(90, 34)
 			sb_lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 			hbox.add_child(sb_lbl)
@@ -1104,7 +1128,7 @@ func _build_shop_exchange(page: VBoxContainer) -> void:
 	var craft_header := VBoxContainer.new()
 	craft_header.add_theme_constant_override("separation", 2)
 	craft_header.add_child(g._label(g.t("ui.shop_craft_card"), 14, Color("78e9ff")))
-	craft_header.add_child(g._label(g.t("ui.shop_craft_card") + " - " + g.t("ui.shop_sub"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	craft_header.add_child(g._label(g.t("ui.shop_craft_card") + " - " + g.t("ui.shop_sub"), 11, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	content_box.add_child(craft_header)
 
 	var craft_list := VBoxContainer.new()
@@ -2952,7 +2976,7 @@ func _request_temper_affix(card: Dictionary, on_confirmed: Callable = Callable()
 		_apply_temper_affix(card, dust_cost)
 		if on_confirmed.is_valid():
 			on_confirmed.call()
-	, Color("164e63"), Vector2(0, 44))
+	, Color("164e63"), Vector2(0, 44), "")
 	ok_btn.name = "TemperAffixConfirmBtn"
 	ok_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_row.add_child(ok_btn)
@@ -2977,6 +3001,7 @@ func _apply_temper_affix(card: Dictionary, dust_cost: int = 30) -> void:
 		for k in SpiritContent.CARD_AFFIXES.keys():
 			candidates.append(str(k))
 	if candidates.is_empty():
+		g.play_sfx("error", 0.04, -4.0)
 		return
 	var picked: String = candidates[randi() % candidates.size()]
 	g.profile.spirit_dust = cur_dust - dust_cost
@@ -3045,7 +3070,7 @@ func _request_foil_reforge(card: Dictionary, on_confirmed: Callable = Callable()
 		_toggle_foil_reforge(card)
 		if on_confirmed.is_valid():
 			on_confirmed.call()
-	, Color("6b4c11"), Vector2(0, 44))
+	, Color("6b4c11"), Vector2(0, 44), "")
 	ok_btn.name = "FoilConfirmBtn"
 	ok_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_row.add_child(ok_btn)
@@ -3447,10 +3472,10 @@ func _build_equipment_tab(list: VBoxContainer) -> void:
 		texts.add_child(title_row)
 		title_row.add_child(g._label(g._equip_name(item), 13, g.TEXT if owned else g.MUTED))
 		if owned:
-			title_row.add_child(g._label("【%s】" % g.content.equip_tier_name(tier, g.lang), 10, tier_col))
-		title_row.add_child(g._label("· %s" % g.t("ui.slot_%s" % item.slot), 10, g.MUTED))
+			title_row.add_child(g._label("【%s】" % g.content.equip_tier_name(tier, g.lang), 11, tier_col))
+		title_row.add_child(g._label("· %s" % g.t("ui.slot_%s" % item.slot), 11, g.MUTED))
 
-		var detail := g._label(g.content.equip_detail_tiered(item, tier, g.lang), 10, g.JADE if owned else Color("9eb5bc"), HORIZONTAL_ALIGNMENT_LEFT, true)
+		var detail := g._label(g.content.equip_detail_tiered(item, tier, g.lang), 11, g.JADE if owned else Color("9eb5bc"), HORIZONTAL_ALIGNMENT_LEFT, true)
 		detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		texts.add_child(detail)
 
@@ -3463,7 +3488,7 @@ func _build_equipment_tab(list: VBoxContainer) -> void:
 						var txt: String = g.content.inscription_text(aff, g.lang)
 						if not txt.is_empty(): aff_texts.append("✦ " + txt)
 				if not aff_texts.is_empty():
-					texts.add_child(g._label(" ".join(aff_texts), 10, Color("78e9ff"), HORIZONTAL_ALIGNMENT_LEFT, true))
+					texts.add_child(g._label(" ".join(aff_texts), 11, Color("78e9ff"), HORIZONTAL_ALIGNMENT_LEFT, true))
 
 		var btn_col := HBoxContainer.new()
 		btn_col.add_theme_constant_override("separation", 6)
@@ -3481,13 +3506,13 @@ func _build_equipment_tab(list: VBoxContainer) -> void:
 			equip_btn.name = "EquipBtn_" + item.id
 			btn_col.add_child(equip_btn)
 		else:
-			var status := g._label(g.t("ui.loadout_unobtained"), 10, Color("9eb5bc"), HORIZONTAL_ALIGNMENT_RIGHT)
-			status.custom_minimum_size.x = 48
+			var status := g._label(g.t("ui.loadout_unobtained"), 11, Color("9eb5bc"), HORIZONTAL_ALIGNMENT_RIGHT)
+			status.custom_minimum_size.x = 54
 			btn_col.add_child(status)
 
 func _build_rune_tab(list: VBoxContainer) -> void:
 	list.add_child(g._label(g.t("ui.loadout_runes_bag"), 13, g.JADE))
-	list.add_child(g._label(g.t("ui.rune_none_selected"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	list.add_child(g._label(g.t("ui.rune_none_selected"), 11, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
 	var bag := GridContainer.new()
 	bag.columns = 5
@@ -3525,7 +3550,7 @@ func _build_rune_tab(list: VBoxContainer) -> void:
 
 	if not g.selected_rune.is_empty():
 		var chosen := g.content.rune(g.selected_rune)
-		var hint := g._label("%s %s · %s" % [chosen.icon, g._rune_name(chosen), g._rune_detail(chosen)], 10, Color(chosen.color), HORIZONTAL_ALIGNMENT_CENTER, true)
+		var hint := g._label("%s %s · %s" % [chosen.icon, g._rune_name(chosen), g._rune_detail(chosen)], 11, Color(chosen.color), HORIZONTAL_ALIGNMENT_CENTER, true)
 		list.add_child(hint)
 
 	list.add_child(g._label(g.t("ui.rune_resonance_title"), 13, g.JADE))
@@ -3554,8 +3579,8 @@ func _build_rune_tab(list: VBoxContainer) -> void:
 		set_head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		set_stack.add_child(set_head)
 		set_head.add_child(g._label(g.t("set.%s.name" % str(rune_set.id).trim_prefix("set_")), 12, set_color if is_active else g.TEXT))
-		set_head.add_child(g._label(g.t("ui.rune_resonance_active") if is_active else g.t("ui.rune_resonance_inactive"), 10, g.JADE if is_active else g.MUTED))
-		set_stack.add_child(g._label(g.t("set.%s.desc" % str(rune_set.id).trim_prefix("set_")), 10, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER, true))
+		set_head.add_child(g._label(g.t("ui.rune_resonance_active") if is_active else g.t("ui.rune_resonance_inactive"), 11, g.JADE if is_active else g.MUTED))
+		set_stack.add_child(g._label(g.t("set.%s.desc" % str(rune_set.id).trim_prefix("set_")), 11, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER, true))
 
 	list.add_child(g._label(g.t("ui.loadout_deck_runes"), 13, g.JADE))
 	for id in g._unique(g.profile.deck):
@@ -3591,7 +3616,7 @@ func _build_rune_tab(list: VBoxContainer) -> void:
 		texts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		row.add_child(texts)
 		texts.add_child(g._label(g.content.text(card.nameKey, g.lang), 12, g.TEXT))
-		texts.add_child(g._label("%s %s" % [installed.icon, g._rune_name(installed)] if has_rune else g.t("ui.loadout_unsocketed"), 10, accent if has_rune else g.MUTED))
+		texts.add_child(g._label("%s %s" % [installed.icon, g._rune_name(installed)] if has_rune else g.t("ui.loadout_unsocketed"), 11, accent if has_rune else g.MUTED))
 
 		var actions := HBoxContainer.new()
 		actions.add_theme_constant_override("separation", 6)

@@ -178,6 +178,7 @@ func _setup_battle_background(encounter: Dictionary, stage_lvl: int) -> void:
 	var bg_root := Control.new()
 	bg_root.name = "BattleBackgroundHolder"
 	bg_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	bg_root.clip_contents = true
 	bg_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	g.root.add_child(bg_root)
 	g.root.move_child(bg_root, 0)
@@ -198,13 +199,62 @@ func _setup_battle_background(encounter: Dictionary, stage_lvl: int) -> void:
 	bg_root.add_child(base_rect)
 
 	# 2. Primary Horizon-Grounded Xianxia Battle Arena Backdrop
+	# Crop the lower 780x1344 region (y=344..1688) onto (0, 0, 390, 672) at exact 0.5x uniform
+	# scale so the painted stone terrace/bridge/altar lifts directly beneath enemies and hero
+	# while preserving all 5 source battle_arena_0..4.jpg files untouched on disk.
 	var arena_alpha: float = 0.78 if not is_boss else 0.72
-	var stage_bg := g._background(g.BATTLE_BACKGROUNDS[bg_index], arena_alpha)
+	var raw_arena_tex: Texture2D = g._texture("backgrounds/%s" % g.BATTLE_BACKGROUNDS[bg_index])
+	var stage_bg := TextureRect.new()
 	stage_bg.name = "BattleStageBackground"
+	if raw_arena_tex != null and raw_arena_tex.get_width() >= 780 and raw_arena_tex.get_height() >= 1688:
+		var arena_atlas := AtlasTexture.new()
+		arena_atlas.atlas = raw_arena_tex
+		arena_atlas.region = Rect2(0.0, 344.0, 780.0, 1344.0)
+		stage_bg.texture = arena_atlas
+	else:
+		stage_bg.texture = raw_arena_tex
+	stage_bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	stage_bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	stage_bg.anchor_left = 0.0
+	stage_bg.anchor_right = 1.0
+	stage_bg.anchor_top = 0.0
+	stage_bg.anchor_bottom = 0.0
+	stage_bg.offset_left = 0.0
+	stage_bg.offset_right = 0.0
+	stage_bg.offset_top = 0.0
+	stage_bg.offset_bottom = 672.0
+	stage_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var stage_modulate: Color = Color.WHITE.lerp(tint, 0.14)
 	stage_modulate.a = arena_alpha
 	stage_bg.modulate = stage_modulate
 	bg_root.add_child(stage_bg)
+
+	# Soft bottom feather dissolves the y=672 arena crop cleanly into BattleBaseRect beneath BattleBottomHandScrim.
+	var feather_grad := Gradient.new()
+	feather_grad.offsets = PackedFloat32Array([0.0, 1.0])
+	feather_grad.colors = PackedColorArray([Color(g.BG.r, g.BG.g, g.BG.b, 0.0), Color(g.BG.r, g.BG.g, g.BG.b, 1.0)])
+	var feather_gtex := GradientTexture2D.new()
+	feather_gtex.gradient = feather_grad
+	feather_gtex.fill = GradientTexture2D.FILL_LINEAR
+	feather_gtex.fill_from = Vector2(0.5, 0.0)
+	feather_gtex.fill_to = Vector2(0.5, 1.0)
+	feather_gtex.width = 4
+	feather_gtex.height = 116
+	var bottom_feather := TextureRect.new()
+	bottom_feather.name = "BattleArenaBottomFeather"
+	bottom_feather.texture = feather_gtex
+	bottom_feather.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	bottom_feather.stretch_mode = TextureRect.STRETCH_SCALE
+	bottom_feather.anchor_left = 0.0
+	bottom_feather.anchor_right = 1.0
+	bottom_feather.anchor_top = 0.0
+	bottom_feather.anchor_bottom = 0.0
+	bottom_feather.offset_left = 0.0
+	bottom_feather.offset_right = 0.0
+	bottom_feather.offset_top = 556.0
+	bottom_feather.offset_bottom = 672.0
+	bottom_feather.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg_root.add_child(bottom_feather)
 
 	# 3. Subtle Chapter Atmospheric Terrain Wash
 	var wash_tex := g._get_terrain_wash_texture(ch % g.CHAPTER_TINTS.size())
@@ -237,8 +287,8 @@ func _setup_battle_background(encounter: Dictionary, stage_lvl: int) -> void:
 	)
 	horizon_mist.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	horizon_mist.stretch_mode = TextureRect.STRETCH_SCALE
-	horizon_mist.position = Vector2(-40.0, 120.0)
-	horizon_mist.size = Vector2(g.MAP_WIDTH + 80.0, 210.0)
+	horizon_mist.position = Vector2(-40.0, 175.0)
+	horizon_mist.size = Vector2(g.MAP_WIDTH + 80.0, 160.0)
 	horizon_mist.modulate = Color.WHITE.lerp(tint, 0.4)
 	horizon_mist.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	arena_floor.add_child(horizon_mist)
@@ -254,8 +304,8 @@ func _setup_battle_background(encounter: Dictionary, stage_lvl: int) -> void:
 	)
 	enemy_floor.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	enemy_floor.stretch_mode = TextureRect.STRETCH_SCALE
-	enemy_floor.position = Vector2(30.0, 240.0)
-	enemy_floor.size = Vector2(330.0, 86.0)
+	enemy_floor.position = Vector2(30.0, 268.0)
+	enemy_floor.size = Vector2(330.0, 82.0)
 	enemy_floor.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	arena_floor.add_child(enemy_floor)
 
@@ -270,7 +320,7 @@ func _setup_battle_background(encounter: Dictionary, stage_lvl: int) -> void:
 	)
 	hero_floor.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	hero_floor.stretch_mode = TextureRect.STRETCH_SCALE
-	hero_floor.position = Vector2(12.0, 428.0)
+	hero_floor.position = Vector2(12.0, 474.0)
 	hero_floor.size = Vector2(210.0, 56.0)
 	hero_floor.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	arena_floor.add_child(hero_floor)
@@ -724,7 +774,7 @@ func show_battle() -> void:
 		_trigger_boss_bark("intro", 0)
 
 	var enemy_area := Control.new()
-	enemy_area.custom_minimum_size = Vector2(366.0, 216.0)
+	enemy_area.custom_minimum_size = Vector2(366.0, 236.0)
 	enemy_area.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	enemy_area.mouse_filter = Control.MOUSE_FILTER_PASS
 	page.add_child(enemy_area)
@@ -755,7 +805,7 @@ func show_battle() -> void:
 		var dist: float = absf(float(order) - center_slot)
 		var depth_t: float = 0.0 if center_slot <= 0.0 else dist / center_slot
 		var box := _enemy_view(enemy_index, depth_t)
-		box.position = Vector2(start_x + float(order) * (u_width + gap), -depth_t * 26.0)
+		box.position = Vector2(start_x + float(order) * (u_width + gap), 20.0 - depth_t * 26.0)
 		box.z_index = 20 - int(round(depth_t * 8.0))
 		enemy_area.add_child(box)
 		g.enemy_boxes.append(box)
@@ -2091,10 +2141,16 @@ func _build_player_stage() -> Control:
 	inspect_btn.add_theme_stylebox_override("pressed", empty_inspect_sb)
 	inspect_btn.add_theme_stylebox_override("focus", empty_inspect_sb)
 	inspect_btn.pressed.connect(func():
+		if not has_inspectable_effects:
+			return
 		g.play_sfx("button", 0.05, -7.0)
 		_show_combat_effects_modal()
 	)
-	if has_inspectable_effects:
+	if not has_inspectable_effects:
+		inspect_btn.visible = false
+		inspect_btn.disabled = true
+		inspect_btn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	else:
 		var occupied_w: float = 0.0
 		for col_idx in col_widths.size():
 			if col_idx > 0:
@@ -2372,10 +2428,25 @@ func _add_hand(page: VBoxContainer) -> void:
 		if is_lethal:
 			leak_badge.add_child(g._vector_icon("skull", 12.0, Color("fca5a5"), "LethalSkullIcon"))
 		else:
+			var leak_row := HBoxContainer.new()
+			leak_row.alignment = BoxContainer.ALIGNMENT_CENTER
+			leak_row.add_theme_constant_override("separation", 2)
+			leak_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var leak_icon := g._vector_icon("sword", 10.0, Color("fbbf24"), "LeakDamageIcon")
+			leak_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			leak_row.add_child(leak_icon)
 			var b_lbl := g._label("-%d" % leak_dmg, 10, Color("fef08a"), HORIZONTAL_ALIGNMENT_CENTER)
 			b_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			leak_badge.add_child(b_lbl)
-		leak_badge.position = Vector2(pass_btn.custom_minimum_size.x - 14, -6)
+			leak_row.add_child(b_lbl)
+			leak_badge.add_child(leak_row)
+		leak_badge.anchor_left = 1.0
+		leak_badge.anchor_right = 1.0
+		leak_badge.anchor_top = 0.0
+		leak_badge.anchor_bottom = 0.0
+		leak_badge.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+		leak_badge.offset_left = 4.0
+		leak_badge.offset_right = 4.0
+		leak_badge.offset_top = -7.0
 		pass_btn.add_child(leak_badge)
 	elif g.combat != null and g.combat.state != null and int(g.combat.state.energy) == 0:
 		var ready_style := g._button_style(Color("223b32"), 8, Color("68d391"), "normal")
@@ -3496,7 +3567,7 @@ func _card_view(instance: Dictionary, index: int, count: int) -> HandCard:
 
 	# 5. Top badges (cost crystal gem & rune)
 	var cost_badge := g._create_card_cost_badge(eff_cost, accent, can_afford, 26.0)
-	cost_badge.position = Vector2(-5, -5)
+	cost_badge.position = Vector2(-3, -4)
 	tile.add_child(cost_badge)
 
 	var rune_info: Dictionary = g.content.rune(rune_id)
@@ -3523,9 +3594,9 @@ func _card_view(instance: Dictionary, index: int, count: int) -> HandCard:
 	var home_x: float
 	if count >= 5:
 		# Uniform distribution across the safe horizontal span [min_x, max_x] so Card 0 keeps its
-		# cost badge (offset x=-5) cleanly inside hand_zone without losing 10px relative to Cards 1..3.
-		var span_min: float = 10.0
-		var span_max: float = 366.0 - 116.0 - 6.0 # 244.0 -> 58.5px uniform step for 5 cards
+		# cost badge (offset x=-3) well clear of the left viewport bezel even under -5.6 deg rotation.
+		var span_min: float = 14.0
+		var span_max: float = 366.0 - 116.0 - 10.0 # 240.0 -> 56.5px uniform step for 5 cards
 		if one_handed == "left":
 			span_max -= 16.0
 		elif one_handed == "right":
@@ -6889,8 +6960,9 @@ func _show_combat_pill_modal() -> void:
 				_clear_combat_pill_modal()
 				show_battle()
 			else:
+				g.play_sfx("error", 0.04, -4.0)
 				_clear_combat_pill_modal()
-		, Color("059669") if count > 0 else Color("1e293b"), Vector2(60, 44))
+		, Color("059669") if count > 0 else Color("1e293b"), Vector2(60, 44), "")
 		use_btn.name = "CombatPillUseBtn_%s" % recipe_id
 		use_btn.disabled = count <= 0
 		row.add_child(use_btn)
@@ -6980,8 +7052,9 @@ func _show_combat_quick_pill_confirm_modal(pill_id: String) -> void:
 			_clear_combat_quick_pill_confirm_modal()
 			show_battle()
 		else:
+			g.play_sfx("error", 0.04, -4.0)
 			_clear_combat_quick_pill_confirm_modal()
-	, Color("059669"), Vector2(0, 44))
+	, Color("059669"), Vector2(0, 44), "")
 	confirm_btn.name = "CombatQuickPillConfirmBtn"
 	confirm_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_row.add_child(confirm_btn)

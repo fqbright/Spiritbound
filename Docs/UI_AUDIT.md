@@ -20,7 +20,33 @@ holding a phone. Nothing here would have failed a headless test — a 26-pixel-t
 Thresholds are borrowed, not invented: 44x44 pt is Apple's HIG minimum for a hit target; 4.5:1 and
 3.0:1 are WCAG 2.1 AA for normal and large text.
 
-## Measured state (Milestone #032 — 16 screens × 2 locales = 32 audits)
+## Measured state (Milestone #033 — 16 screens × 2 locales = 32 audits)
+
+Milestone #033 closed every remaining P0 and P1 gameplay, staging, audio, and mobile layout blocker ahead of TestFlight Build 52 while maintaining a spotless **0-defect** bilingual audit across all 32 screens (0 touch<44pt, 0 clipped/overflow, 0 low contrast, 0 truncated, 0 `≤ 9pt` nodes, and **−192** `10pt` nodes uplifted to `11pt`, bringing total `10pt` nodes down from 774 to **582** `< 700`): preserved paid overcapped stamina (`150/100`) across app reloads in `SpiritSave.load_profile()` (`STAMINA_OVERCAP_MAX := 150`) with out-of-range clamping (`0..150`), hardened `_claim_single_achievement()` against locked/unknown/duplicate/spoofed-Jade calls, updated `push.stamina.body` to `100/100` in both locales, and hid/disabled empty `CombatEffectsInspectBtn`; grounded enemies and hero on painted stone floors across all 5 untouched `780×1688` `battle_arena_0..4.jpg` illustrations via 1:1 `AtlasTexture` crop (`Rect2(0,344,780,1344)` onto `390×672`) + `BattleArenaBottomFeather` (`y=556..672`) + expanded `enemy_area` (`236px`) + aligned atmospheric floor shades (`y=175/268/474`), upgraded Camp `HeroSpotlightStageHolder` to a clipped rounded `Panel` (`0.66` scene alpha, softened `0.45` vignette) with `HeroQuickActiveBadge` & active-vs-inactive portrait contrast (zero misleading lock badges), and added `32×32` framed `SeasonPassRewardIcon_*` badges, `SeasonPassTrackNode_*` pips, and adaptive single/dual-track zero-overflow layouts; completed `TONAL_SFX` with `turn_start`/`coin`/`chest_open`, upgraded `_play_music()` and `_refresh_battle_music_dynamics()` to equal-power `sin`/`cos` crossfades with mid-crossfade re-entry safety and `-52 dB` click-free tension drum entry, staggered Mystery Pack `card_draw` after `chest_open`, and eliminated double-SFX across Map/Alchemy Pills/Treasury/Stamina/Shop/Craft/Temper/Foil/Upgrade Stone/Achievements/Season Pass/Cutscenes; compacted Map `ChapterPlaque` (`236×46` at `y=120..166`), raised Stage 5 boss waypoints (`>=266` / `>=274` Great Boss) and dynamically anchored `MapBackToCurrentBtn` (`y=174..218`) opposite Stage 5 for 0 overlaps across all 50 chapters, inset 5-card Battle hand fan margins (`span_min=14`, `span_max=240`, `56.5px` step, `cost_badge=(-3,-4)`), added `LeakDamageIcon` to non-lethal `PassTurnLeakBadge`, framed `ShopRestockHeaderBar`, promoted `ShopFeaturedCardsGrid` above the fold, and uplifted 192 high-visibility `10pt` labels to `11pt`.
+
+| Screen | `zh-Hans` touch<44 | `en` touch<44 | cut off / overflow | low contrast | truncated | `≤ 9pt` nodes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 01 map | 0 | 0 | 0 | 0 | 0 | 0 |
+| 02 battle | 0 | 0 | 0 | 0 | 0 | 0 |
+| 03 rewards | 0 | 0 | 0 | 0 | 0 | 0 |
+| 04 shop | 0 | 0 | 0 | 0 | 0 | 0 |
+| 05 deck | 0 | 0 | 0 | 0 | 0 | 0 |
+| 06 camp | 0 | 0 | 0 | 0 | 0 | 0 |
+| 07 treasury | 0 | 0 | 0 | 0 | 0 | 0 |
+| 08 codex | 0 | 0 | 0 | 0 | 0 | 0 |
+| 09 challenges | 0 | 0 | 0 | 0 | 0 | 0 |
+| 10 title | 0 | 0 | 0 | 0 | 0 | 0 |
+| 11 account setup | 0 | 0 | 0 | 0 | 0 | 0 |
+| 12 settings modal | 0 | 0 | 0 | 0 | 0 | 0 |
+| 13 season pass | 0 | 0 | 0 | 0 | 0 | 0 |
+| 14 deck expanded | 0 | 0 | 0 | 0 | 0 | 0 |
+| 15 loadout equipment | 0 | 0 | 0 | 0 | 0 | 0 |
+| 16 loadout runes | 0 | 0 | 0 | 0 | 0 | 0 |
+| **total (32 audits)** | **0** | **0** | **0** | **0** | **0** | **0** |
+
+Font-size distribution across all 32 audits: **0** nodes at ≤ 9pt, **582** at 10pt, **552** at 11pt, **790** at 12pt+.
+
+## Historical measured state (Milestone #032 — 16 screens × 2 locales = 32 audits)
 
 Milestone #032 completed flagship polish across all four pillars while preserving a spotless **0-defect** bilingual audit across all 32 screens (0 touch<44pt, 0 clipped/overflow, 0 low contrast, 0 truncated, 0 `≤ 9pt` nodes, and −42 `10pt` nodes uplifted to `11pt`): prevented overcap Spirit Jade waste in `can_recharge_stamina_with_jade()` / `recharge_stamina_with_jade()` (`cur <= STAMINA_OVERCAP_MAX - gain_stamina`) with disabled `BTN_BORDER_SLATE` styling and differentiated error toasts across Treasury & Stamina modals, unified all 7 legacy `体力` keys to `灵力` while separating Combat Energy (`能量`) in `qi_pill.desc_zh`, centralized Season Pass level/XP math in `SpiritContent.season_pass_level_for_xp()`/`season_pass_xp_in_level()`, hardened Season Pass tier/bulk claims with level & fail-closed `PurchaseService.has_premium()` guards + 0-claimable no-op + slate disabled `SeasonPassClaimAllBtn`, guarded `_claim_compendium_milestone()` against live discovery percentage, and unified `CombatPillModal` / `CombatQuickPillConfirmModal` with live stock re-validation & accurate `pill_used` event payloads (`healed == 0` under `no_heal`); showcased all 5 hand-painted `battle_arena_0..4.jpg` illustrations at `0.78`/`0.72` alpha (`0.14` tint, `0.12` terrain wash) with `BattleTopHudScrim` & `BattleBottomHandScrim`, reframed Battle Hero/Fox Tail/Pouch/Familiar/SidePanel with zero overlap, added Xianxia `GameIcon("elixir")` on `QuickPouchIcon`, centered `PlayerAwakeningAura.pivot_offset`, and layered Camp `HeroSpotlightSceneBg` + `HeroSpotlightVignette`; removed duplicate `battle_victory` fanfare in `RewardsScreen` & Tribulation ceremony, locked `TONAL_SFX` to exact `pitch_scale == 1.0`, exempted `attack_heavy` from pentatonic octave scaling while removing jitter from `card_play`/`attack_slash` combo ladders, cleaned up `battle_tension_music` on battle-to-battle stream switches, added shutdown-safe `play_sfx_delayed()` and wired complete economy/combat SFX plus single-fire locked buttons (`sfx_error.wav` only); rebuilt `DeckElementScrollWrap` as a zero-shift `HBoxContainer` with fixed gutters, unified `BTN_ACTIVE_JADE` + `BTN_BORDER_SLATE` borders across Battle/Rewards/Camp/Codex, added WCAG AA `ChapterPlaqueBackdrop`, softened guest `HeaderLoginBtn`, switched `ChallengeDock_*` to `"◈ "`, added 2-line Codex milestone reward previews, and uplifted key body copy from `10pt` to `11pt`.
 

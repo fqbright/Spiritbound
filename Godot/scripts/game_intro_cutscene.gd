@@ -136,6 +136,8 @@ func _ready() -> void:
 	if display_font != null:
 		_skip_btn.add_theme_font_override("font", display_font)
 	_skip_btn.pressed.connect(func():
+		if _finished:
+			return
 		if _on_skip_sfx.is_valid():
 			_on_skip_sfx.call()
 		_finish_intro(true)
