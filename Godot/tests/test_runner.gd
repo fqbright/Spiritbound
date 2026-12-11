@@ -2878,6 +2878,58 @@ func run() -> void:
 		check(c_none.state.phase == "lost" and int(c_none.state.player.health) == 0,
 			"M18: lethal player %s without death-defiance sets phase=lost" % dot_kind)
 
+	# M31: Independent dual-revive flags (phoenixMail + phoenixFeather + phoenix_rebirth all trigger sequentially)
+	var c_dual := SpiritCombat.new(content)
+	c_dual.create(3101, encounter(80, 0), content.raw.startingDeck, 60, {}, ["phoenixMail"], {}, {}, ["phoenixFeather"], {"destiny_boons": ["phoenix_rebirth"]})
+	c_dual.state.enemies[0].intent = {"kind": "defend", "amount": 0}
+	c_dual.state.player.health = 3
+	c_dual.state.player.burn = 5
+	c_dual.end_turn()
+	check(c_dual.state.phase == "player" and bool(c_dual.state.phoenix_mail_used) and not bool(c_dual.state.phoenix_feather_used) and bool(c_dual.state.phoenix_used),
+		"M31: first lethal consumes phoenixMail independently without spending phoenixFeather")
+	c_dual.state.enemies[0].intent = {"kind": "defend", "amount": 0}
+	c_dual.state.player.health = 2
+	c_dual.state.player.burn = 5
+	c_dual.end_turn()
+	check(c_dual.state.phase == "player" and bool(c_dual.state.phoenix_feather_used) and not bool(c_dual.state.phoenix_rebirth_used),
+		"M31: second lethal consumes phoenixFeather independently without spending phoenix_rebirth")
+	c_dual.state.enemies[0].intent = {"kind": "defend", "amount": 0}
+	c_dual.state.player.health = 2
+	c_dual.state.player.burn = 5
+	c_dual.end_turn()
+	check(c_dual.state.phase == "player" and bool(c_dual.state.phoenix_rebirth_used),
+		"M31: third lethal consumes phoenix_rebirth")
+	c_dual.state.enemies[0].intent = {"kind": "defend", "amount": 0}
+	c_dual.state.player.health = 2
+	c_dual.state.player.burn = 5
+	c_dual.end_turn()
+	check(c_dual.state.phase == "lost" and int(c_dual.state.player.health) == 0,
+		"M31: fourth lethal kills player once all three revives are spent")
+
+	# M31: Stamina overcap guard in recharge_stamina_with_jade() never wastes Jade at cap (150)
+	var _m31_had_save: bool = FileAccess.file_exists(SpiritSave.PATH)
+	var _m31_save_raw: String = FileAccess.open(SpiritSave.PATH, FileAccess.READ).get_as_text() if _m31_had_save else ""
+	var g_cap := SpiritGame.new()
+	g_cap.content = content
+	g_cap.profile = SpiritSave.defaults(content)
+	g_cap.profile.spirit_jade = 50
+	g_cap.profile.stamina = {"current": SpiritGame.STAMINA_OVERCAP_MAX, "max": 100, "last_regen_time": int(Time.get_unix_time_from_system())}
+	var cap_ok := g_cap.recharge_stamina_with_jade(10, 50)
+	check(not cap_ok and int(g_cap.profile.spirit_jade) == 50 and int(g_cap.profile.stamina.current) == SpiritGame.STAMINA_OVERCAP_MAX,
+		"M31: recharge_stamina_with_jade returns false and spends 0 Jade when already at STAMINA_OVERCAP_MAX (150)")
+	g_cap.profile.stamina.current = 120
+	var below_ok := g_cap.recharge_stamina_with_jade(10, 50)
+	check(below_ok and int(g_cap.profile.spirit_jade) == 40 and int(g_cap.profile.stamina.current) == SpiritGame.STAMINA_OVERCAP_MAX,
+		"M31: recharge_stamina_with_jade succeeds below cap and clamps stamina to 150")
+	g_cap.free()
+	if _m31_had_save:
+		var _m31_f := FileAccess.open(SpiritSave.PATH, FileAccess.WRITE)
+		if _m31_f != null:
+			_m31_f.store_string(_m31_save_raw)
+			_m31_f.close()
+	else:
+		SpiritSave.reset()
+
 	# Milestone #024: unlocked == 250 persistence & .bak PII cleanup
 	var _m24_had_save: bool = FileAccess.file_exists(SpiritSave.PATH)
 	var _m24_save_raw: String = FileAccess.open(SpiritSave.PATH, FileAccess.READ).get_as_text() if _m24_had_save else ""

@@ -516,24 +516,28 @@ func _confirm_purchase(node_name: String, title: String, detail_lines: Array, go
 
 func _buy_relic(relic: Dictionary, price_gold: int, price_jade: int, display_name: String) -> void:
 	if not _spend_payment(price_gold, price_jade):
+		g.play_sfx("error", 0.04, -4.0)
 		g._toast(g.t("ui.shop_no_gold"))
 		return
 	g.profile.relics.append(relic.id)
 	g._mark_discovered("relics", relic.id)
 	g._advance_quest("shop_purchase", 1)
 	SpiritSave.write(g.profile)
+	g.play_sfx("coin", 0.05, -2.0)
 	g._haptic("heavy")
 	g._toast(g.tf("ui.boon_acquired_toast", display_name), g.GOLD)
 	show_shop()
 
 func _buy_rune(rune: Dictionary, price_gold: int, price_jade: int, display_name: String) -> void:
 	if not _spend_payment(price_gold, price_jade):
+		g.play_sfx("error", 0.04, -4.0)
 		g._toast(g.t("ui.shop_no_gold"))
 		return
 	g.profile.rune_inventory[rune.id] = int(g.profile.rune_inventory.get(rune.id, 0)) + 1
 	g._mark_discovered("runes", rune.id)
 	g._advance_quest("shop_purchase", 1)
 	SpiritSave.write(g.profile)
+	g.play_sfx("coin", 0.05, -2.0)
 	g._haptic("tap")
 	g._toast(g.tf("ui.boon_acquired_toast", display_name), g.GOLD)
 	show_shop()
@@ -541,21 +545,26 @@ func _buy_rune(rune: Dictionary, price_gold: int, price_jade: int, display_name:
 func _buy_consumable(item: Dictionary, price_gold: int, price_jade: int, display_name: String) -> void:
 	if str(item.id) == "upgrade_stone":
 		if not _has_upgradable_deck_card():
+			g.play_sfx("error", 0.04, -4.0)
 			g._toast(g.t("ui.shop_upgrade_stone_all_maxed"), g.MUTED)
 			return
 		if not _can_pay(price_gold, price_jade):
+			g.play_sfx("error", 0.04, -4.0)
 			g._toast(g.t("ui.shop_no_gold"))
 			return
 		g._haptic("tap")
 		show_deck_upgrade(show_shop, show_shop, func() -> bool:
 			if not _spend_payment(price_gold, price_jade):
+				g.play_sfx("error", 0.04, -4.0)
 				g._toast(g.t("ui.shop_no_gold"))
 				return false
+			g.play_sfx("coin", 0.05, -2.0)
 			g._advance_quest("shop_purchase", 1)
 			return true
 		)
 		return
 	if not _spend_payment(price_gold, price_jade):
+		g.play_sfx("error", 0.04, -4.0)
 		g._toast(g.t("ui.shop_no_gold"))
 		return
 	if not (g.profile.get("combat_consumables") is Dictionary):
@@ -588,6 +597,7 @@ func _buy_consumable(item: Dictionary, price_gold: int, price_jade: int, display
 			SpiritSave.write(g.profile)
 			show_shop()
 	g._advance_quest("shop_purchase", 1)
+	g.play_sfx("coin", 0.05, -2.0)
 	g._haptic("tap")
 
 func show_shop() -> void:
@@ -782,7 +792,7 @@ func _shop_relic_tile(relic: Dictionary) -> Control:
 	var price_gold := 150
 	var price_jade := 15
 	var can_afford: bool = _can_pay(price_gold, price_jade)
-	panel.add_theme_stylebox_override("panel", g._panel(Color("161f28"), 10, Color(relic.get("color", "ffd700")) if not owned else Color("2a3d42")))
+	panel.add_theme_stylebox_override("panel", g._panel(Color("161f28"), 10, Color("9e8249") if not owned else Color("2a3d42")))
 
 	var hbox := HBoxContainer.new()
 	hbox.add_theme_constant_override("separation", 8)
@@ -791,7 +801,7 @@ func _shop_relic_tile(relic: Dictionary) -> Control:
 	var badge := CenterContainer.new()
 	badge.custom_minimum_size = Vector2(36, 36)
 	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	badge.add_child(g._icon_badge(str(relic.get("icon", "✦")), Color(relic.get("color", "ffd700")), 32, 16))
+	badge.add_child(g._relic_icon_badge(relic, Color(relic.get("color", "ffd700")), 34))
 	hbox.add_child(badge)
 
 	var texts := VBoxContainer.new()
@@ -828,7 +838,7 @@ func _shop_rune_tile(rune: Dictionary) -> Control:
 	var price_jade := 8
 	var can_afford: bool = _can_pay(price_gold, price_jade)
 	var rune_color := Color(rune.get("color", "78e9ff"))
-	panel.add_theme_stylebox_override("panel", g._panel(Color("161f28"), 10, rune_color))
+	panel.add_theme_stylebox_override("panel", g._panel(Color("161f28"), 10, Color("2b565c")))
 
 	var hbox := HBoxContainer.new()
 	hbox.add_theme_constant_override("separation", 8)
@@ -837,7 +847,7 @@ func _shop_rune_tile(rune: Dictionary) -> Control:
 	var badge := CenterContainer.new()
 	badge.custom_minimum_size = Vector2(36, 36)
 	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	badge.add_child(g._icon_badge(str(rune.get("icon", "»")), rune_color, 32, 16))
+	badge.add_child(g._rune_icon_badge(rune, rune_color, 34))
 	hbox.add_child(badge)
 
 	var texts := VBoxContainer.new()
@@ -876,7 +886,7 @@ func _shop_specialties_shelf() -> Control:
 		panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		panel.custom_minimum_size.y = 58
 		var item_color: Color = Color(str(item.get("color", "78e9c0")))
-		panel.add_theme_stylebox_override("panel", g._panel(Color("132026"), 10, item_color.darkened(0.5)))
+		panel.add_theme_stylebox_override("panel", g._panel(Color("132026"), 10, Color("2b565c")))
 
 		var hbox := HBoxContainer.new()
 		hbox.add_theme_constant_override("separation", 8)
@@ -929,6 +939,7 @@ func _shop_specialties_shelf() -> Control:
 
 func _buy_booster_pack(cost_gold: int, cost_jade: int) -> void:
 	if not _spend_payment(cost_gold, cost_jade):
+		g.play_sfx("error", 0.04, -4.0)
 		g._toast(g.t("ui.shop_no_gold"))
 		return
 
@@ -953,6 +964,8 @@ func _buy_booster_pack(cost_gold: int, cost_jade: int) -> void:
 
 	g._advance_quest("shop_purchase", 1)
 	SpiritSave.write(g.profile)
+	g.play_sfx("chest_open", 0.03, -1.0)
+	g.play_sfx("card_draw", 0.05, -2.0)
 	g._haptic("heavy")
 	g._toast(g.t("ui.shop_pack_opened"), g.GOLD)
 	show_shop()
@@ -1076,6 +1089,7 @@ func _build_shop_exchange(page: VBoxContainer) -> void:
 									g.profile.deck[idx] = "strike"
 						g._reconcile_all_deck_presets()
 						SpiritSave.write(g.profile)
+						g.play_sfx("coin", 0.06, -3.0)
 						g._haptic("tap")
 						g._toast(g.tf("ui.recycle_success_toast", dust_val), g.JADE)
 						show_shop())
@@ -1132,6 +1146,7 @@ func _build_shop_exchange(page: VBoxContainer) -> void:
 				[card_name, g._currency_amount("dust", craft_cost, 18, Color("c79bff"), 13)],
 				Color("78e9ff"), func():
 					if int(g.profile.get("spirit_dust", 0)) < craft_cost:
+						g.play_sfx("error", 0.04, -4.0)
 						g._toast(g.t("ui.insufficient_dust"))
 						return
 					g.profile.spirit_dust = int(g.profile.get("spirit_dust", 0)) - craft_cost
@@ -1140,6 +1155,7 @@ func _build_shop_exchange(page: VBoxContainer) -> void:
 					g.profile.collection[card.id] = int(g.profile.collection.get(card.id, 0)) + 1
 					g._mark_discovered("cards", card.id)
 					SpiritSave.write(g.profile)
+					g.play_sfx("card_upgrade", 0.03, -1.5)
 					g._haptic("heavy")
 					g._toast(g.tf("ui.transmute_success_toast", card_name), g.GOLD)
 					show_shop())
@@ -1319,12 +1335,16 @@ func _shop_card_tile(card: Dictionary, price: int, on_sale := false) -> Control:
 	return btn
 
 func _buy_card(card: Dictionary, price: int) -> void:
-	if g.profile.gold < price: g._toast(g.t("ui.shop_no_gold")); return
+	if g.profile.gold < price:
+		g.play_sfx("error", 0.04, -4.0)
+		g._toast(g.t("ui.shop_no_gold"))
+		return
 	g.profile.gold -= price
 	if int(g.profile.collection.get(card.id, 0)) == 0: g._advance_quest("collect_cards", 1)
 	g.profile.collection[card.id] = g.profile.collection.get(card.id, 0) + 1
 	SpiritSave.write(g.profile)
 	g._advance_quest("shop_purchase", 1)
+	g.play_sfx("coin", 0.05, -2.0)
 	show_shop()
 	g._toast(g.tf("ui.shop_bought", g.content.text(card.nameKey, g.lang)), g.JADE)
 
@@ -1333,6 +1353,7 @@ func _buy_card(card: Dictionary, price: int) -> void:
 # haptic timing should land on the visual peak, not fire blind before anything is on screen.
 func _buy_card_with_feedback(tile: Panel, card: Dictionary, price: int) -> void:
 	if int(g.profile.gold) < price:
+		g.play_sfx("error", 0.04, -4.0)
 		g._toast(g.t("ui.shop_no_gold"))
 		return
 	if tile and is_instance_valid(tile):
@@ -2118,13 +2139,19 @@ func show_deck() -> void:
 			kind_chips.add_child(chip)
 		drawer.add_child(kind_chips)
 
-		# 6. Element Filter Chips (compact single-row horizontal scroll so deck cards stay visible)
+		# 6. Element Filter Chips (compact single-row horizontal scroll with subtle edge fade & chevron cues)
+		var elem_wrap := Control.new()
+		elem_wrap.name = "DeckElementScrollWrap"
+		elem_wrap.custom_minimum_size = Vector2(0, 48)
+		elem_wrap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		elem_wrap.clip_contents = true
+
 		var elem_scroll := TouchScrollContainer.new()
 		elem_scroll.name = "DeckElementScroll"
 		elem_scroll.allow_horizontal = true
 		elem_scroll.allow_vertical = false
 		elem_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-		elem_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		elem_scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		elem_scroll.custom_minimum_size = Vector2(0, 48)
 		var elem_chips := GridContainer.new()
 		elem_chips.name = "DeckElementChips"
@@ -2161,7 +2188,83 @@ func show_deck() -> void:
 						(sb as StyleBoxFlat).set_border_width_all(2)
 			elem_chips.add_child(chip)
 		elem_scroll.add_child(elem_chips)
-		drawer.add_child(elem_scroll)
+		elem_wrap.add_child(elem_scroll)
+
+		# Subtle MOUSE_FILTER_IGNORE horizontal scroll fade & chevron cues
+		var _make_scroll_hint := func(hint_name: String, glyph: String, is_right: bool) -> Control:
+			var hint := Control.new()
+			hint.name = hint_name
+			hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			hint.anchor_top = 0.0
+			hint.anchor_bottom = 1.0
+			if is_right:
+				hint.anchor_left = 1.0
+				hint.anchor_right = 1.0
+				hint.offset_left = -28.0
+				hint.offset_right = 0.0
+			else:
+				hint.anchor_left = 0.0
+				hint.anchor_right = 0.0
+				hint.offset_left = 0.0
+				hint.offset_right = 28.0
+			var fade := TextureRect.new()
+			fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			fade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			fade.stretch_mode = TextureRect.STRETCH_SCALE
+			fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			var grad := Gradient.new()
+			grad.offsets = PackedFloat32Array([0.0, 1.0])
+			if is_right:
+				grad.colors = PackedColorArray([Color(0.04, 0.09, 0.11, 0.0), Color(0.04, 0.09, 0.11, 0.92)])
+			else:
+				grad.colors = PackedColorArray([Color(0.04, 0.09, 0.11, 0.92), Color(0.04, 0.09, 0.11, 0.0)])
+			var gtex := GradientTexture2D.new()
+			gtex.gradient = grad
+			gtex.fill = GradientTexture2D.FILL_LINEAR
+			gtex.fill_from = Vector2(0.0, 0.5)
+			gtex.fill_to = Vector2(1.0, 0.5)
+			gtex.width = 28
+			gtex.height = 4
+			fade.texture = gtex
+			hint.add_child(fade)
+
+			var pill := Panel.new()
+			pill.custom_minimum_size = Vector2(16, 22)
+			pill.size = pill.custom_minimum_size
+			pill.position = Vector2(10.0 if is_right else 2.0, 12.0)
+			pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			pill.add_theme_stylebox_override("panel", g._panel(Color("0b191f", 0.92), 8, Color("dab56e", 0.75)))
+			var lbl := g._label(glyph, 11, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER)
+			lbl.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			pill.add_child(lbl)
+			hint.add_child(pill)
+			return hint
+
+		var hint_left: Control = _make_scroll_hint.call("DeckElementScrollHintLeft", "‹", false)
+		var hint_right: Control = _make_scroll_hint.call("DeckElementScrollHintRight", "›", true)
+		hint_left.visible = false
+		hint_right.visible = true
+		elem_wrap.add_child(hint_left)
+		elem_wrap.add_child(hint_right)
+
+		var h_bar := elem_scroll.get_h_scroll_bar()
+		var _update_elem_hints := func(_val: float = 0.0) -> void:
+			if not is_instance_valid(elem_scroll) or not is_instance_valid(hint_left) or not is_instance_valid(hint_right):
+				return
+			var sx: float = float(elem_scroll.scroll_horizontal)
+			hint_left.visible = sx > 4.0
+			var hb := elem_scroll.get_h_scroll_bar()
+			if hb != null and hb.max_value > hb.page + 4.0:
+				hint_right.visible = sx < (hb.max_value - hb.page - 4.0)
+			else:
+				hint_right.visible = sx <= 4.0
+		if h_bar != null:
+			h_bar.value_changed.connect(_update_elem_hints)
+		elem_scroll.resized.connect(func(): _update_elem_hints.call(0.0))
+
+		drawer.add_child(elem_wrap)
 
 		# 7. Synergy Compass & Deck Analytics
 		_render_archetype_synergy_compass(drawer)
@@ -2215,7 +2318,7 @@ func show_deck() -> void:
 	auto_btn.custom_minimum_size = Vector2(0, 48)
 	footer.add_child(auto_btn)
 	var ready: bool = g.profile.deck.size() == 25
-	var confirm := g._button("%s %d/25" % [g.t("ui.deck_confirm"), g.profile.deck.size()], _confirm_deck, g.EMBER if ready else Color("34464b"))
+	var confirm := g._button("%s %d/25" % [g.t("ui.deck_confirm"), g.profile.deck.size()], _confirm_deck, g.BTN_PRIMARY_LACQUER if ready else Color("34464b"))
 	confirm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	confirm.custom_minimum_size = Vector2(0, 48)
 	footer.add_child(confirm)
@@ -2470,7 +2573,7 @@ func _deck_card_tile(card: Dictionary, owned: int) -> Control:
 	if is_foil:
 		border_color = Color("ffd700")
 	var tile := Panel.new()
-	tile.custom_minimum_size = Vector2(176, 284)
+	tile.custom_minimum_size = Vector2(176, 304)
 	tile.size = tile.custom_minimum_size
 	tile.add_theme_stylebox_override("panel", g._panel(Color("11242a"), 12, border_color))
 	tile.clip_contents = true
@@ -2517,19 +2620,35 @@ func _deck_card_tile(card: Dictionary, owned: int) -> Control:
 	rarity_row.size = Vector2(76, 16)
 	tile.add_child(rarity_row)
 
-	# 4. Carved-out space in the lower portion for card info (leaves 136px of clear portrait showcase above)
-	var art_vignette := ColorRect.new()
+	# 4. Carved-out space in the lower portion for card info (leaves 152px of clear portrait showcase above)
+	var art_vignette := TextureRect.new()
 	art_vignette.name = "ArtBottomVignette"
-	art_vignette.position = Vector2(0, 136)
-	art_vignette.size = Vector2(tile.custom_minimum_size.x, tile.custom_minimum_size.y - 136)
-	art_vignette.color = Color(0.02, 0.05, 0.07, 0.52)
+	art_vignette.position = Vector2(0, 124)
+	art_vignette.size = Vector2(tile.custom_minimum_size.x, tile.custom_minimum_size.y - 124)
+	art_vignette.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art_vignette.stretch_mode = TextureRect.STRETCH_SCALE
+	var vig_grad := Gradient.new()
+	vig_grad.offsets = PackedFloat32Array([0.0, 0.38, 1.0])
+	vig_grad.colors = PackedColorArray([
+		Color(0.02, 0.05, 0.07, 0.0),
+		Color(0.02, 0.05, 0.07, 0.58),
+		Color(0.02, 0.05, 0.07, 0.86),
+	])
+	var vig_tex := GradientTexture2D.new()
+	vig_tex.gradient = vig_grad
+	vig_tex.fill = GradientTexture2D.FILL_LINEAR
+	vig_tex.fill_from = Vector2(0.5, 0.0)
+	vig_tex.fill_to = Vector2(0.5, 1.0)
+	vig_tex.width = 4
+	vig_tex.height = 180
+	art_vignette.texture = vig_tex
 	art_vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tile.add_child(art_vignette)
 
 	var info_box := PanelContainer.new()
 	info_box.name = "CardInfoBox"
-	info_box.position = Vector2(6, 136)
-	info_box.custom_minimum_size = Vector2(164, 142)
+	info_box.position = Vector2(6, 152)
+	info_box.custom_minimum_size = Vector2(164, 146)
 	info_box.size = info_box.custom_minimum_size
 	var box_style := StyleBoxFlat.new()
 	box_style.bg_color = Color(0.04, 0.08, 0.11, 0.78)
@@ -2565,6 +2684,8 @@ func _deck_card_tile(card: Dictionary, owned: int) -> Control:
 	var desc := g._label(g._card_description(card), 10, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER, true)
 	desc.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9))
 	desc.add_theme_constant_override("outline_size", 2)
+	desc.max_lines_visible = 3
+	desc.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	desc.custom_minimum_size.y = 24
 	desc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	stack.add_child(desc)
@@ -2600,10 +2721,7 @@ func _deck_card_tile(card: Dictionary, owned: int) -> Control:
 	inspect_btn.add_child(inspect_center)
 	controls.add_child(inspect_btn)
 
-	tile.gui_input.connect(func(event: InputEvent) -> void:
-		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-			_show_card_detail_modal(card)
-	)
+	g._bind_scroll_safe_tap(tile, func(): _show_card_detail_modal(card))
 
 	return tile
 
@@ -2867,6 +2985,7 @@ func _request_temper_affix(card: Dictionary, on_confirmed: Callable = Callable()
 func _apply_temper_affix(card: Dictionary, dust_cost: int = 30) -> void:
 	var cur_dust: int = int(g.profile.get("spirit_dust", 0))
 	if cur_dust < dust_cost:
+		g.play_sfx("error", 0.04, -4.0)
 		g._toast(g.tf("ui.temper_affix_need_dust_fmt", dust_cost), Color("ff8a8a"))
 		return
 	if not (g.profile.get("card_affixes") is Dictionary):
@@ -2887,6 +3006,7 @@ func _apply_temper_affix(card: Dictionary, dust_cost: int = 30) -> void:
 	g.profile.spirit_dust = cur_dust - dust_cost
 	g.profile.card_affixes[cid] = picked
 	SpiritSave.write(g.profile)
+	g.play_sfx("card_upgrade", 0.04, -1.5)
 	var info: Dictionary = SpiritContent.CARD_AFFIXES[picked]
 	var a_name: String = str(info.get("prefix_en" if g.lang == "en" else "prefix_zh", picked)).strip_edges()
 	if a_name.ends_with("·"):
@@ -2959,16 +3079,19 @@ func _toggle_foil_reforge(card: Dictionary) -> void:
 	if not g.profile.get("foil_cards") is Array:
 		g.profile.foil_cards = []
 	if g.profile.foil_cards.has(card.id):
+		g.play_sfx("error", 0.04, -4.0)
 		g._toast(g.t("ui.foil_inscribed_tag"), Color("ffd700"))
 		return
 	var dust_cost := 50
 	var cur_dust: int = int(g.profile.get("spirit_dust", 0))
 	if cur_dust < dust_cost:
+		g.play_sfx("error", 0.04, -4.0)
 		g._toast(g.tf("ui.foil_need_dust_fmt", dust_cost), Color("ff8a8a"))
 		return
 	g.profile.spirit_dust = cur_dust - dust_cost
 	g.profile.foil_cards.append(card.id)
 	SpiritSave.write(g.profile)
+	g.play_sfx("card_upgrade", 0.03, -1.0)
 	g._toast(g.t("ui.foil_inscribed_tag") + " ✦ " + g.content.text(card.nameKey, g.lang), Color("ffd700"))
 	show_deck()
 

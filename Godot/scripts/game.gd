@@ -139,6 +139,7 @@ var _sfx_pool: Array[AudioStreamPlayer] = []
 var _sfx_pool_index: int = 0
 var _sfx_cache: Dictionary = {}
 const SFX_POOL_SIZE := 8
+const STAMINA_OVERCAP_MAX := 150
 static func _load_game_font() -> Font:
 	return SpiritContent.load_body_font()
 
@@ -181,6 +182,16 @@ func _get_card_frame_texture(rarity: String = "Common") -> Texture2D:
 	return _card_frame_border_tex
 
 var _card_back_tex: Texture2D = null
+var _localized_logo_cache: Dictionary = {}
+
+func _get_localized_logo_texture() -> Texture2D:
+	var key: String = "zh" if lang == "zh-Hans" else "en"
+	if _localized_logo_cache.has(key) and _localized_logo_cache[key] != null:
+		return _localized_logo_cache[key]
+	var path: String = "res://assets/ui/spiritbound_logo_%s.png" % key
+	var tex: Texture2D = load(path) if ResourceLoader.exists(path) else load("res://assets/ui/spiritbound_logo.png")
+	_localized_logo_cache[key] = tex
+	return tex
 
 func _get_card_back_texture() -> Texture2D:
 	if _card_back_tex == null and ResourceLoader.exists("res://assets/cards/card_back_default.png"):
@@ -204,7 +215,7 @@ const TEXT = Color("f7f3e8")
 const MUTED = Color("bdd0d0")
 const BTN_ACTIVE_JADE = Color("164b46")
 const BTN_PRIMARY_LACQUER = Color("85420d")
-const BATTLE_BACKGROUNDS = ["lantern-marsh-v1.jpg","battle_stage_1.png","battle_stage_2.png","battle_stage_3.png","battle_stage_3.png"]
+const BATTLE_BACKGROUNDS = ["battle_arena_0.jpg","battle_arena_1.jpg","battle_arena_2.jpg","battle_arena_3.jpg","battle_arena_4.jpg"]
 
 # The map is full-bleed: it spans the whole 390pt screen rather than sitting inside the
 # page margins every other screen uses.
@@ -971,12 +982,22 @@ func show_title_screen() -> void:
 	var page := _create_scrollable_page(6)
 	page.alignment = BoxContainer.ALIGNMENT_CENTER
 
-	# Fox spirit crest grounded with soft radial jade halo
+	# Fox spirit crest grounded inside sculpted circular ink-jade medallion
 	var crest_wrap := Control.new()
 	crest_wrap.name = "TitleCrestWrap"
-	crest_wrap.custom_minimum_size = Vector2(72, 52)
+	crest_wrap.custom_minimum_size = Vector2(72, 68)
 	crest_wrap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	crest_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var crest_medallion := Panel.new()
+	crest_medallion.name = "TitleCrestMedallion"
+	crest_medallion.custom_minimum_size = Vector2(64, 64)
+	crest_medallion.size = crest_medallion.custom_minimum_size
+	crest_medallion.position = Vector2(4, 2)
+	crest_medallion.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var med_style := _panel(Color("0a171c", 0.92), 32, GOLD)
+	med_style.set_border_width_all(2)
+	crest_medallion.add_theme_stylebox_override("panel", med_style)
+	crest_wrap.add_child(crest_medallion)
 	var crest_halo := TextureRect.new()
 	crest_halo.name = "TitleCrestHalo"
 	crest_halo.texture = _get_radial_glow_texture(
@@ -990,22 +1011,22 @@ func show_title_screen() -> void:
 	crest_halo.stretch_mode = TextureRect.STRETCH_SCALE
 	crest_halo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	crest_halo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	crest_wrap.add_child(crest_halo)
+	crest_medallion.add_child(crest_halo)
 	var crest := TextureRect.new()
 	crest.texture = _get_character_texture("fox")
 	crest.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	crest.offset_top = 4; crest.offset_bottom = -4
+	crest.offset_left = 6; crest.offset_top = 6
+	crest.offset_right = -6; crest.offset_bottom = -6
 	crest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	crest.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	crest.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	crest_wrap.add_child(crest)
+	crest_medallion.add_child(crest)
 	page.add_child(crest_wrap)
 
-	# Logo with subtle breathing animation
+	# Localized calligraphic wordmark logo with subtle breathing animation
 	var logo := TextureRect.new()
 	logo.name = "TitleScreenLogo"
-	var logo_tex: Texture2D = load("res://assets/ui/spiritbound_logo.png")
-	logo.texture = logo_tex
+	logo.texture = _get_localized_logo_texture()
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	logo.custom_minimum_size = Vector2(300, 78)
@@ -1101,9 +1122,31 @@ func show_title_screen() -> void:
 	start_btn.tree_exited.connect(s_tw.kill)
 	page.add_child(start_btn)
 
+	# Quiet ink-glass tray grouping secondary cloud sync & OAuth actions below the primary CTA
+	var account_tray := PanelContainer.new()
+	account_tray.name = "TitleAccountTray"
+	account_tray.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var tray_style := _panel(Color("0a1519", 0.78), 12, Color("2a4e58", 0.65))
+	tray_style.content_margin_left = 8
+	tray_style.content_margin_right = 8
+	tray_style.content_margin_top = 8
+	tray_style.content_margin_bottom = 8
+	account_tray.add_theme_stylebox_override("panel", tray_style)
+	var tray_vbox := VBoxContainer.new()
+	tray_vbox.name = "TitleAccountTrayVBox"
+	tray_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tray_vbox.add_theme_constant_override("separation", 6)
+	account_tray.add_child(tray_vbox)
+
+	var tray_hdr := _label(t("ui.title_account_section"), 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER)
+	tray_hdr.name = "TitleAccountSectionLabel"
+	tray_hdr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tray_vbox.add_child(tray_hdr)
+
 	# Secondary Cloud Account entry (44pt Apple HIG touch target; one-click device sync lives inside AuthModal)
 	var auth_row := HBoxContainer.new()
 	auth_row.name = "TitleAuthRow"
+	auth_row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	auth_row.add_theme_constant_override("separation", 6)
 
 	var auth_label: String = (t("ui.auth_switch_account") if is_linked else t("ui.auth_cloud_account"))
@@ -1122,7 +1165,7 @@ func show_title_screen() -> void:
 			s.content_margin_left = 6; s.content_margin_right = 6
 			auth_btn.add_theme_stylebox_override(st, s)
 	auth_row.add_child(auth_btn)
-	page.add_child(auth_row)
+	tray_vbox.add_child(auth_row)
 
 	# Quick OAuth stack: Apple HIG Sign in with Apple & Google buttons shown when not yet linked
 	if not is_linked:
@@ -1144,7 +1187,9 @@ func show_title_screen() -> void:
 			)
 		, "TitleGoogleBtn"))
 
-		page.add_child(oauth_stack)
+		tray_vbox.add_child(oauth_stack)
+
+	page.add_child(account_tray)
 
 	# Bottom utility row: Language & Settings (44pt Apple HIG) + centered Version row below
 	# TitleStartBtn already serves as the primary guest/adventure CTA, avoiding duplicate guest entry points.
@@ -1200,9 +1245,19 @@ func show_account_setup(from_rename: bool = false) -> void:
 
 	var crest_wrap := Control.new()
 	crest_wrap.name = "AccountCrestWrap"
-	crest_wrap.custom_minimum_size = Vector2(96, 80)
+	crest_wrap.custom_minimum_size = Vector2(96, 84)
 	crest_wrap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	crest_wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var acc_medallion := Panel.new()
+	acc_medallion.name = "AccountCrestMedallion"
+	acc_medallion.custom_minimum_size = Vector2(76, 76)
+	acc_medallion.size = acc_medallion.custom_minimum_size
+	acc_medallion.position = Vector2(10, 4)
+	acc_medallion.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var acc_med_style := _panel(Color("0a171c", 0.92), 38, GOLD)
+	acc_med_style.set_border_width_all(2)
+	acc_medallion.add_theme_stylebox_override("panel", acc_med_style)
+	crest_wrap.add_child(acc_medallion)
 	var crest_halo := TextureRect.new()
 	crest_halo.name = "AccountCrestHalo"
 	crest_halo.texture = _get_radial_glow_texture(
@@ -1216,20 +1271,21 @@ func show_account_setup(from_rename: bool = false) -> void:
 	crest_halo.stretch_mode = TextureRect.STRETCH_SCALE
 	crest_halo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	crest_halo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	crest_wrap.add_child(crest_halo)
+	acc_medallion.add_child(crest_halo)
 	var crest := TextureRect.new()
 	crest.texture = _get_character_texture("fox")
 	crest.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	crest.offset_top = 4; crest.offset_bottom = -4
+	crest.offset_left = 7; crest.offset_top = 7
+	crest.offset_right = -7; crest.offset_bottom = -7
 	crest.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	crest.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	crest.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	crest_wrap.add_child(crest)
+	acc_medallion.add_child(crest)
 	page.add_child(crest_wrap)
 
 	var setup_logo := TextureRect.new()
 	setup_logo.name = "TitleScreenLogo"
-	setup_logo.texture = load("res://assets/ui/spiritbound_logo.png")
+	setup_logo.texture = _get_localized_logo_texture()
 	setup_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	setup_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	setup_logo.custom_minimum_size = Vector2(240, 62)
@@ -2230,7 +2286,7 @@ func _refresh_battle_music_dynamics() -> void:
 	var mus_vol: float = float(profile.get("music_volume", 1.0)) if profile != null else 1.0
 	var drums_on: bool = (_low_hp_tension_active or _boss_phase_music_active) and not muted and mus_vol > 0.001 and not _shutting_down
 	var base_db: float = _music_base_db()
-	var target_tension_db: float = (base_db - 1.5 if _low_hp_tension_active else base_db - 2.5) if drums_on else MUSIC_SILENT_DB
+	var target_tension_db: float = (base_db - 4.5 if _low_hp_tension_active else base_db - 2.5) if drums_on else MUSIC_SILENT_DB
 	if _tension_tween != null and _tension_tween.is_valid():
 		_tension_tween.kill()
 	_tension_tween = null
@@ -2412,6 +2468,41 @@ func _bind_touch_guard(btn: Button, callback: Callable, slop: float = 14.0, clic
 		if not click_sfx.is_empty() and not _shutting_down and is_inside_tree():
 			play_sfx(click_sfx, 0.05, -7.0)
 		callback.call()
+	)
+
+func _bind_scroll_safe_tap(ctrl: Control, callback: Callable, slop: float = 12.0, click_sfx: String = "button") -> void:
+	if ctrl == null or not callback.is_valid():
+		return
+	var state := {
+		"pressed_inside": false,
+		"press_start": Vector2.ZERO,
+		"drag_cancelled": false,
+	}
+	ctrl.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventScreenTouch or (ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT):
+			if ev.pressed:
+				state.pressed_inside = true
+				state.press_start = ev.position
+				state.drag_cancelled = false
+			else:
+				var was_pressed: bool = bool(state.pressed_inside)
+				var was_cancelled: bool = bool(state.drag_cancelled)
+				state.pressed_inside = false
+				state.drag_cancelled = false
+				if not was_pressed or was_cancelled:
+					return
+				if (ev.position - Vector2(state.press_start)).length() > slop:
+					return
+				if TouchScrollContainer.is_any_dragging:
+					return
+				if TouchScrollContainer.last_drag_finish_msec > 0 and Time.get_ticks_msec() - TouchScrollContainer.last_drag_finish_msec < 220:
+					return
+				if not click_sfx.is_empty() and not _shutting_down and is_inside_tree():
+					play_sfx(click_sfx, 0.05, -7.0)
+				callback.call()
+		elif ev is InputEventScreenDrag or ev is InputEventMouseMotion:
+			if bool(state.pressed_inside) and not bool(state.drag_cancelled) and (ev.position - Vector2(state.press_start)).length() > slop:
+				state.drag_cancelled = true
 	)
 
 ## WCAG 2.1 relative luminance (sRGB). Used to decide text colour against an arbitrary fill.
@@ -2911,8 +3002,7 @@ func _header(title: String, subtitle: String, back := Callable(), currencies: Ar
 	if title == "SPIRITBOUND":
 		var logo := TextureRect.new()
 		logo.name = "SpiritboundLogo"
-		var logo_tex: Texture2D = load("res://assets/ui/spiritbound_logo.png")
-		logo.texture = logo_tex
+		logo.texture = _get_localized_logo_texture()
 		logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		logo.custom_minimum_size = Vector2(148.0, 44.0)
@@ -3565,11 +3655,13 @@ func show_treasury_inspector() -> void:
 	var can_dust: bool = int(profile.gold) >= 80
 	var btn_gold_dust := _button(t("ui.treasury_convert_gold_dust"), func():
 		if int(profile.gold) < 80:
+			play_sfx("error", 0.04, -4.0)
 			_toast(t("ui.convert_insufficient"))
 			return
 		profile.gold -= 80
 		profile.spirit_dust = int(profile.get("spirit_dust", 0)) + 35
 		SpiritSave.write(profile)
+		play_sfx("coin", 0.05, -2.0)
 		_toast(t("ui.convert_success"), JADE)
 		_haptic("tap")
 		if modal != null and modal.is_inside_tree():
@@ -3584,11 +3676,13 @@ func show_treasury_inspector() -> void:
 	var can_gold: bool = int(profile.get("spirit_jade", 0)) >= 10
 	var btn_jade_gold := _button(t("ui.treasury_convert_jade_gold"), func():
 		if int(profile.get("spirit_jade", 0)) < 10:
+			play_sfx("error", 0.04, -4.0)
 			_toast(t("ui.convert_insufficient"))
 			return
 		profile.spirit_jade = int(profile.get("spirit_jade", 0)) - 10
 		profile.gold = int(profile.gold) + 150
 		SpiritSave.write(profile)
+		play_sfx("coin", 0.05, -2.0)
 		_toast(t("ui.convert_success"), GOLD)
 		_haptic("tap")
 		if modal != null and modal.is_inside_tree():
@@ -3600,9 +3694,11 @@ func show_treasury_inspector() -> void:
 	btn_jade_gold.disabled = not can_gold
 	conv_box.add_child(btn_jade_gold)
 
-	var can_rech_stam: bool = int(profile.get("spirit_jade", 0)) >= 10
+	var cur_stam: int = int(profile.get("stamina", {}).get("current", 100))
+	var can_rech_stam: bool = int(profile.get("spirit_jade", 0)) >= 10 and cur_stam < STAMINA_OVERCAP_MAX
 	var btn_rech_stam := _button(t("ui.stamina_recharge_btn"), func():
 		if recharge_stamina_with_jade(10, 50):
+			play_sfx("buff", 0.04, -2.0)
 			_toast(t("ui.stamina_recharge_success"), Color("5ec5ff"))
 			_haptic("heavy")
 			if modal != null and modal.is_inside_tree():
@@ -3610,7 +3706,11 @@ func show_treasury_inspector() -> void:
 				modal.queue_free()
 			show_treasury_inspector()
 		else:
-			_toast(t("ui.stamina_recharge_no_jade"), Color("ff7070"))
+			play_sfx("error", 0.04, -4.0)
+			if int(profile.get("stamina", {}).get("current", 100)) >= STAMINA_OVERCAP_MAX:
+				_toast(t("ui.stamina_recharge_at_cap"), Color("ff7070"))
+			else:
+				_toast(t("ui.stamina_recharge_no_jade"), Color("ff7070"))
 	, Color("1a3d4d") if can_rech_stam else Color("222a2e"), Vector2(0, 44))
 	btn_rech_stam.name = "TreasuryRechargeStaminaBtn"
 	btn_rech_stam.disabled = not can_rech_stam
@@ -4946,7 +5046,7 @@ func _toggle_haptics() -> void:
 	profile.haptics_enabled = not current
 	_write_profile_if_progressed()
 	if profile.haptics_enabled:
-		Input.vibrate_handheld(20)
+		_haptic("tap")
 	_close_settings()
 	if is_inside_tree(): show_settings()
 
@@ -5131,10 +5231,14 @@ func spend_stamina(cost: int = 5) -> bool:
 	return true
 
 func recharge_stamina_with_jade(cost_jade: int = 10, gain_stamina: int = 50) -> bool:
-	if int(profile.get("spirit_jade", 0)) < cost_jade: return false
-	profile.spirit_jade = int(profile.get("spirit_jade", 0)) - cost_jade
 	_ensure_stamina_current()
-	profile.stamina.current = mini(150, int(profile.stamina.get("current", 100)) + gain_stamina)
+	var cur: int = int(profile.stamina.get("current", 100))
+	if cur >= STAMINA_OVERCAP_MAX:
+		return false
+	if int(profile.get("spirit_jade", 0)) < cost_jade:
+		return false
+	profile.spirit_jade = int(profile.get("spirit_jade", 0)) - cost_jade
+	profile.stamina.current = mini(STAMINA_OVERCAP_MAX, cur + gain_stamina)
 	SpiritSave.write(profile)
 	return true
 
@@ -5196,9 +5300,10 @@ func show_stamina_modal() -> void:
 		var full_time_text: String = tf("ui.stamina_full_time", full_time_str)
 		vbox.add_child(_label(full_time_text, 10, MUTED, HORIZONTAL_ALIGNMENT_CENTER))
 
-	var can_recharge: bool = int(profile.get("spirit_jade", 0)) >= 10
+	var can_recharge: bool = int(profile.get("spirit_jade", 0)) >= 10 and cur < STAMINA_OVERCAP_MAX
 	var rech_btn := _button(t("ui.stamina_recharge_btn"), func():
 		if recharge_stamina_with_jade(10, 50):
+			play_sfx("buff", 0.04, -2.0)
 			_toast(t("ui.stamina_recharge_success"), Color("5ec5ff"))
 			_haptic("heavy")
 			if modal != null and modal.is_inside_tree():
@@ -5206,7 +5311,11 @@ func show_stamina_modal() -> void:
 				modal.queue_free()
 			show_stamina_modal()
 		else:
-			_toast(t("ui.stamina_recharge_no_jade"), Color("ff7070"))
+			play_sfx("error", 0.04, -4.0)
+			if int(profile.get("stamina", {}).get("current", 100)) >= STAMINA_OVERCAP_MAX:
+				_toast(t("ui.stamina_recharge_at_cap"), Color("ff7070"))
+			else:
+				_toast(t("ui.stamina_recharge_no_jade"), Color("ff7070"))
 	, Color("1a3d4d") if can_recharge else Color("222a2e"), Vector2(0, 44))
 	rech_btn.name = "StaminaRechargeBtn"
 	rech_btn.disabled = not can_recharge
@@ -5869,8 +5978,13 @@ func _kind_element_line(card: Dictionary) -> String:
 	return base if tags.is_empty() else "%s  %s" % [base, tags]
 
 func _kind_element_compact_line(card: Dictionary) -> String:
-	var sep := "/" if lang == "en" else "·"
-	return "%s%s%s" % [t("kind.short.%s" % card.get("kind", "Skill")), sep, t("element.short.%s" % card.get("element", "spirit"))]
+	var kind_str: String = str(card.get("kind", "Skill"))
+	var elem_str: String = str(card.get("element", "spirit"))
+	if lang == "en":
+		if kind_str == "Curse":
+			return t("kind.Curse")
+		return t("element.%s" % elem_str)
+	return "%s·%s" % [t("kind.short.%s" % kind_str), t("element.short.%s" % elem_str)]
 
 func _rune_color(id: String, fallback: Color) -> Color:
 	var rune := content.rune(id); return fallback if rune.is_empty() else Color(rune.color)

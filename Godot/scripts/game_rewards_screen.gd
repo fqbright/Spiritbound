@@ -98,7 +98,7 @@ func show_reward() -> void:
 	chest.pivot_offset = Vector2(100, 90)
 	page.add_child(chest)
 
-	var open := g._button(g.t("ui.open_chest"), Callable(), g.EMBER, Vector2(220, 52))
+	var open := g._button(g.t("ui.open_chest"), Callable(), g.BTN_PRIMARY_LACQUER, Vector2(220, 52))
 	open.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	g._bind_touch_guard(open, func(): _open_chest(chest, atlas, open))
 	page.add_child(open)

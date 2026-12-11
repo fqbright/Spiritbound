@@ -846,13 +846,21 @@ func _build_compendium_codex(list: VBoxContainer) -> void:
 func _equip(item: Dictionary) -> void:
 	if g.profile.equipment_slots.get(item.slot,"") == item.id: g.profile.equipment_slots.erase(item.slot)
 	else: g.profile.equipment_slots[item.slot] = item.id
+	g.play_sfx("equip", 0.04, -2.0)
 	SpiritSave.write(g.profile); g.show_loadout()
 
 func _socket(card_id: String) -> void:
-	if g.selected_rune.is_empty(): g._toast(g.t("ui.loadout_select_first")); return
+	if g.selected_rune.is_empty():
+		g.play_sfx("error", 0.04, -4.0)
+		g._toast(g.t("ui.loadout_select_first"))
+		return
 	var available: int = int(g.profile.rune_inventory.get(g.selected_rune,0)) - g.profile.card_runes.values().count(g.selected_rune)
-	if available <= 0: return
-	g.profile.card_runes[card_id] = g.selected_rune; SpiritSave.write(g.profile); g.selected_rune=""; g.show_loadout()
+	if available <= 0:
+		g.play_sfx("error", 0.04, -4.0)
+		return
+	g.profile.card_runes[card_id] = g.selected_rune
+	g.play_sfx("equip", 0.04, -2.0)
+	SpiritSave.write(g.profile); g.selected_rune=""; g.show_loadout()
 
 func _format_countdown(target_unix: int) -> String:
 	var remaining: int = maxi(0, target_unix - g._now_unix())
@@ -918,7 +926,7 @@ func _quest_section(title: String, list_name: String, reset_at: int) -> Control:
 		if claimed:
 			action.add_child(g._label(g.t("ui.quest_claimed"), 10, g.MUTED))
 		else:
-			var claim_btn := g._button(g.t("ui.quest_claim") if done else g.tf("ui.quest_reward_fmt", int(quest.reward)), func(): g._claim_quest(list_name, quest.id), g.EMBER if done else Color("1a2f36"), Vector2(72, 44))
+			var claim_btn := g._button(g.t("ui.quest_claim") if done else g.tf("ui.quest_reward_fmt", int(quest.reward)), func(): g._claim_quest(list_name, quest.id), g.BTN_PRIMARY_LACQUER if done else Color("1a2f36"), Vector2(72, 44))
 			claim_btn.disabled = not done
 			action.add_child(claim_btn)
 	return section
@@ -1287,7 +1295,7 @@ func _login_reward_section() -> Control:
 		if is_claimed:
 			stack.add_child(g._label(g.t("ui.quest_claimed"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER))
 		else:
-			var claim_btn := g._button(g.t("ui.quest_claim"), func(): g._claim_login_reward(i), g.EMBER if is_ready else Color("1a2f36"), Vector2(0, 44))
+			var claim_btn := g._button(g.t("ui.quest_claim"), func(): g._claim_login_reward(i), g.BTN_PRIMARY_LACQUER if is_ready else Color("1a2f36"), Vector2(0, 44))
 			claim_btn.disabled = not is_ready
 			claim_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			stack.add_child(claim_btn)
@@ -1426,7 +1434,7 @@ func show_challenges() -> void:
 func _prestige_titles_section() -> Control:
 	var panel := PanelContainer.new()
 	panel.name = "PrestigeTitlesSection"
-	var pstyle := g._panel(Color("13182b"), 12, Color("a855f7"))
+	var pstyle := g._panel(Color("112026"), 12, Color("9e8249"))
 	pstyle.content_margin_left = 12
 	pstyle.content_margin_right = 12
 	pstyle.content_margin_top = 10
@@ -1441,9 +1449,9 @@ func _prestige_titles_section() -> Control:
 	var cur_title_str: String = g.t(cur_title_key)
 
 	var head := HBoxContainer.new()
-	head.add_child(g._label(g.t("ui.title_label"), 13, Color("d8b4fe")))
+	head.add_child(g._label(g.t("ui.title_label"), 13, g.GOLD))
 	var cur_tag := PanelContainer.new()
-	var tag_style := g._panel(Color("271d3f"), 6, g.GOLD)
+	var tag_style := g._panel(Color("1b2b2e"), 6, g.GOLD)
 	tag_style.content_margin_left = 6; tag_style.content_margin_right = 6
 	tag_style.content_margin_top = 2; tag_style.content_margin_bottom = 2
 	cur_tag.add_theme_stylebox_override("panel", tag_style)
@@ -2166,15 +2174,41 @@ func _hero_spotlight_section() -> Control:
 		h_btn.add_theme_stylebox_override("hover", btn_style)
 		h_btn.add_theme_stylebox_override("pressed", btn_style)
 		h_btn.text = ""
+		var rim_halo := TextureRect.new()
+		rim_halo.name = "HeroQuickRimHalo"
+		rim_halo.texture = g._get_radial_glow_texture(
+			"hero_quick_rim_%s" % ("gold" if is_cur else "jade"),
+			Color(0.86, 0.72, 0.42, 0.48) if is_cur else Color(0.37, 0.85, 0.72, 0.34),
+			Color(0.55, 0.44, 0.22, 0.16) if is_cur else Color(0.18, 0.50, 0.46, 0.12),
+			Color(0.06, 0.14, 0.17, 0.0),
+			48
+		)
+		rim_halo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		rim_halo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		rim_halo.stretch_mode = TextureRect.STRETCH_SCALE
+		rim_halo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h_btn.add_child(rim_halo)
 		var hero_port_path := "res://assets/characters/hero_%s.png" % str(other_h.id)
 		var port_tr := TextureRect.new()
 		port_tr.name = "HeroQuickPortrait"
-		port_tr.texture = load(hero_port_path) if ResourceLoader.exists(hero_port_path) else g._get_character_texture(str(other_h.get("sprite", "fox")))
+		var raw_port_tex: Texture2D = load(hero_port_path) if ResourceLoader.exists(hero_port_path) else g._get_character_texture(str(other_h.get("sprite", "fox")))
+		if raw_port_tex != null and raw_port_tex.get_width() > 0 and raw_port_tex.get_height() > 0:
+			var bust_atlas := AtlasTexture.new()
+			bust_atlas.atlas = raw_port_tex
+			var tex_w: float = float(raw_port_tex.get_width())
+			var tex_h: float = float(raw_port_tex.get_height())
+			var crop_h: float = tex_h * 0.55
+			var crop_w: float = minf(tex_w, crop_h)
+			var crop_x: float = (tex_w - crop_w) * 0.5
+			bust_atlas.region = Rect2(crop_x, 0.0, crop_w, crop_h)
+			port_tr.texture = bust_atlas
+		else:
+			port_tr.texture = raw_port_tex
 		port_tr.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		port_tr.offset_left = 4; port_tr.offset_top = 4
-		port_tr.offset_right = -4; port_tr.offset_bottom = -4
+		port_tr.offset_left = 3; port_tr.offset_top = 3
+		port_tr.offset_right = -3; port_tr.offset_bottom = -3
 		port_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		port_tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		port_tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		port_tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		h_btn.add_child(port_tr)
 		h_btn.tooltip_text = g.content.hero_name(other_h, g.lang)
@@ -3767,7 +3801,7 @@ func _season_pass_banner() -> Control:
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.add_child(bar)
 
-	var btn_view := g._button(g.t("ui.season_pass_view"), show_season_pass, g.EMBER, Vector2(110, 44))
+	var btn_view := g._button(g.t("ui.season_pass_view"), show_season_pass, g.BTN_PRIMARY_LACQUER, Vector2(110, 44))
 	btn_view.name = "SeasonPassViewBtn"
 	btn_view.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	if _has_claimable_season_pass_reward():
@@ -3957,7 +3991,7 @@ func show_season_pass() -> void:
 	var xp_in_level: int = xp % 200 if current_lvl < 20 else 200
 	top_info.add_child(g._label(g.tf("ui.season_pass_xp_fmt", [xp_in_level, 200]), 10, g.JADE))
 
-	var claim_all_btn := g._button(g.t("ui.season_pass_claim_all"), _claim_all_season_pass, g.EMBER, Vector2(108, 44))
+	var claim_all_btn := g._button(g.t("ui.season_pass_claim_all"), _claim_all_season_pass, g.BTN_PRIMARY_LACQUER, Vector2(108, 44))
 	claim_all_btn.name = "SeasonPassClaimAllBtn"
 	claim_all_btn.disabled = not _has_claimable_season_pass_reward()
 	claim_all_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -4055,7 +4089,7 @@ func _season_pass_tier_row(tier: int, current_lvl: int, claimed_free: Array, cla
 	if free_claimed:
 		free_box.add_child(g._label("✓ " + g.t("ui.season_pass_claimed"), 10, g.JADE))
 	elif unlocked:
-		var btn_f := g._button(g.t("ui.season_pass_claim"), func(): _claim_season_pass_tier(tier, false), g.EMBER, Vector2(0, 44))
+		var btn_f := g._button(g.t("ui.season_pass_claim"), func(): _claim_season_pass_tier(tier, false), g.BTN_PRIMARY_LACQUER, Vector2(0, 44))
 		btn_f.name = "ClaimFreeTierBtn_%d" % tier
 		free_box.add_child(btn_f)
 	else:
@@ -4107,7 +4141,7 @@ func _draft_arena_section() -> Control:
 		left.add_child(g._label(g.tf("ui.draft_win_fmt", [wins, losses]), 11, g.JADE))
 
 	var action_btn_text: String = g.tf("ui.draft_continue_btn", wins) if is_active else g.t("ui.draft_start_btn")
-	var btn := g._button(action_btn_text, show_spirit_draft, g.EMBER, Vector2(130, 44))
+	var btn := g._button(action_btn_text, show_spirit_draft, g.BTN_PRIMARY_LACQUER, Vector2(130, 44))
 	btn.name = "DraftArenaEnterBtn"
 	btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	left.add_child(btn)
@@ -4200,7 +4234,7 @@ func _show_draft_pick_phase() -> void:
 		tinfo.add_child(g._label(g.tf("ui.draft_card_cost_fmt", [cname, int(card.cost)]), 13, g.TEXT))
 		tinfo.add_child(g._label(g._card_description(card), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
-		var pick_btn := g._button(g.t("ui.claim"), func(): _pick_draft_card(card_id), g.EMBER, Vector2(74, 44))
+		var pick_btn := g._button(g.t("ui.claim"), func(): _pick_draft_card(card_id), g.BTN_PRIMARY_LACQUER, Vector2(74, 44))
 		pick_btn.name = "DraftPickBtn_" + card_id
 		pick_btn.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		trow.add_child(pick_btn)
@@ -4263,7 +4297,7 @@ func _show_draft_battle_ready() -> void:
 	var deck: Array = draft.get("deck", [])
 	col.add_child(g._label(_localized_deck_summary(deck), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
-	var start_battle_btn := g._button(g.tf("ui.draft_next_opponent_fmt", wins + 1), _start_draft_battle, g.EMBER, Vector2(0, 44))
+	var start_battle_btn := g._button(g.tf("ui.draft_next_opponent_fmt", wins + 1), _start_draft_battle, g.BTN_PRIMARY_LACQUER, Vector2(0, 44))
 	start_battle_btn.name = "DraftStartBattleBtn"
 	col.add_child(start_battle_btn)
 
@@ -5751,7 +5785,7 @@ func _endless_pagoda_section() -> Control:
 	btn_row.add_theme_constant_override("separation", 8)
 
 	var enter_str: String = g.tf("ui.pagoda_enter_btn", cur_fl)
-	var enter_btn := g._button(enter_str, func(): begin_pagoda_battle(cur_fl), g.EMBER, Vector2(0, 44))
+	var enter_btn := g._button(enter_str, func(): begin_pagoda_battle(cur_fl), g.BTN_PRIMARY_LACQUER, Vector2(0, 44))
 	enter_btn.name = "PagodaEnterBtn"
 	enter_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_row.add_child(enter_btn)

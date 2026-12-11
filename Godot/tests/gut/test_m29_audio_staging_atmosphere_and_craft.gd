@@ -647,7 +647,7 @@ func test_camp_spotlight_celestial_codex_deck_tile_and_settings_layout_craft():
 	if fav_art != null:
 		assert_eq(fav_art.custom_minimum_size, Vector2(36, 44), "CodexFavCardArt is 36x44")
 
-	# 3. Deck tile dimensions (176x284) & info_box.position.y == 136
+	# 3. Deck tile dimensions (176x304) & info_box.position.y == 152
 	g.show_deck()
 	await _settle(2)
 	var info_box: Control = g.root.find_child("CardInfoBox", true, false) as Control
@@ -655,8 +655,8 @@ func test_camp_spotlight_celestial_codex_deck_tile_and_settings_layout_craft():
 	if info_box != null:
 		var tile := info_box.get_parent() as Control
 		assert_not_null(tile, "CardInfoBox parent tile exists")
-		assert_eq(tile.custom_minimum_size, Vector2(176, 284), "Deck card tile is 176x284")
-		assert_almost_eq(info_box.position.y, 136.0, 0.5, "Deck CardInfoBox starts at y == 136")
+		assert_eq(tile.custom_minimum_size, Vector2(176, 304), "Deck card tile is 176x304")
+		assert_almost_eq(info_box.position.y, 152.0, 0.5, "Deck CardInfoBox starts at y == 152")
 
 	# 4. SettingsModal: Audio + Language + Account + Legal above the fold at scroll_vertical == 0
 	for is_linked in [false, true]:

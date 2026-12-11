@@ -109,7 +109,7 @@ func create(seed: int, encounter: Dictionary, deck: Array, player_health: int, u
 		"spirit_surge_active":false,
 		"bastion_form_active":false,
 		"shadow_clone_active":false,
-		"swift_used":false,"first_attack":false,"moon_used":false,"tide_used":false,"elements":{},"mist_hits":0,"soul_heals":0,"phoenix_used":false,
+		"swift_used":false,"first_attack":false,"moon_used":false,"tide_used":false,"elements":{},"mist_hits":0,"soul_heals":0,"phoenix_used":false,"phoenix_mail_used":false,"phoenix_feather_used":false,
 		"revive_chance":modifier.get("revive",0.0),"revives":1 if modifier.get("revive",0.0) > 0 else 0,"modifier":modifier,
 		"hero_bonuses":hero_bonuses.duplicate(true),
 		"equipment_tiers":equipment_tiers.duplicate(true),
@@ -1845,14 +1845,16 @@ func _damage_player(amount: int, pierce := false, is_retaliation := false) -> in
 	return dealt
 
 func _resolve_player_lethal() -> bool:
-	if state.equipment.has("phoenixMail") and not bool(state.get("phoenix_used", false)):
+	if state.equipment.has("phoenixMail") and not bool(state.get("phoenix_mail_used", false)):
 		var pm_hp: int = [15, 22, 30, 40][clampi(_equip_tier("phoenixMail"), 0, 3)]
 		state.player.health = mini(state.player.max_health, pm_hp)
+		state.phoenix_mail_used = true
 		state.phoenix_used = true
 		emit_signal("event","equipment",{"id":"phoenixMail"})
 		return false
-	elif _has_relic("phoenixFeather") and not bool(state.get("phoenix_used", false)):
+	elif _has_relic("phoenixFeather") and not bool(state.get("phoenix_feather_used", false)):
 		state.player.health = maxi(1, int(state.player.max_health * 0.2))
+		state.phoenix_feather_used = true
 		state.phoenix_used = true
 		emit_signal("event","relic",{"id":"phoenixFeather"})
 		return false
