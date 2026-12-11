@@ -91,7 +91,7 @@ private func findActiveKeyWindow() -> UIWindow? {
 
             let appleIDProvider = ASAuthorizationAppleIDProvider()
             let request = appleIDProvider.createRequest()
-            request.requestedScopes = [.fullName, .email]
+            request.requestedScopes = [.email]
             request.nonce = Self.sha256(rawNonce)
 
             self.signInTimeoutWorkItem?.cancel()
@@ -128,9 +128,6 @@ private func findActiveKeyWindow() -> UIWindow? {
             let idTokenData = appleIDCredential.identityToken
             let idTokenString = idTokenData.flatMap { String(data: $0, encoding: .utf8) } ?? ""
             let email = appleIDCredential.email ?? ""
-            let givenName = appleIDCredential.fullName?.givenName ?? ""
-            let familyName = appleIDCredential.fullName?.familyName ?? ""
-            let displayName = [givenName, familyName].filter { !$0.isEmpty }.joined(separator: " ")
 
             dict = [
                 "status": "success",
@@ -138,7 +135,7 @@ private func findActiveKeyWindow() -> UIWindow? {
                 "id_token": idTokenString,
                 "identity_token": idTokenString,
                 "email": email,
-                "display_name": displayName
+                "display_name": ""
             ]
             isAppleCredential = true
         } else {

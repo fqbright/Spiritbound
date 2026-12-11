@@ -199,7 +199,7 @@ static func load_profile(content: SpiritContent) -> Dictionary:
 	if not base.get("seven_day_journey") is Dictionary: base.seven_day_journey = {"unlocked_day": 1, "claimed": [], "progress": {}}
 	var last_stage: int = content.encounters.size() - 1
 	base.cultivation_realm = clampi(_safe_int(base.get("cultivation_realm", 0), 0), 0, 4)
-	base.unlocked = clampi(_safe_int(base.get("unlocked", 0), 0), 0, last_stage)
+	base.unlocked = clampi(_safe_int(base.get("unlocked", 0), 0), 0, content.encounters.size())
 	base.position = clampi(_safe_int(base.get("position", 0), 0), 0, last_stage)
 	if not base.has("intro_seen"): base.intro_seen = false
 	if not base.has("samsara_count"): base.samsara_count = 0
@@ -692,11 +692,15 @@ static func unlink_account(profile: Dictionary) -> void:
 	profile.account.linked_at = 0
 	profile.account.cloud_synced_at = 0
 	write(profile, true)
+	clear_backup()
+
+static func clear_backup() -> void:
+	if FileAccess.file_exists(PATH + ".tmp"): DirAccess.remove_absolute(PATH + ".tmp")
+	if FileAccess.file_exists(PATH + ".bak"): DirAccess.remove_absolute(PATH + ".bak")
 
 static func reset() -> void:
 	if FileAccess.file_exists(PATH): DirAccess.remove_absolute(PATH)
-	if FileAccess.file_exists(PATH + ".tmp"): DirAccess.remove_absolute(PATH + ".tmp")
-	if FileAccess.file_exists(PATH + ".bak"): DirAccess.remove_absolute(PATH + ".bak")
+	clear_backup()
 
 static func _merge_max_int_map(dst_raw: Variant, src_raw: Variant) -> Dictionary:
 	var out: Dictionary = {}

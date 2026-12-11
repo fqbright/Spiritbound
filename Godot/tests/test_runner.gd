@@ -2512,7 +2512,7 @@ func run() -> void:
 		"privacy policy discloses minimal gameplay funnel telemetry in both languages")
 	check(("排行榜" in priv_zh) and ("leaderboard" in priv_en.to_lower()),
 		"privacy policy discloses public leaderboards in both languages")
-	check(("注销账号" in priv_zh) and ("Delete Account" in priv_en),
+	check(("删除账号" in priv_zh) and ("Delete Account" in priv_en),
 		"privacy policy discloses in-app account deletion in both languages")
 
 	# PurchaseService.restore_purchases_flow() must propagate verified restore outcome to on_done
@@ -2846,6 +2846,28 @@ func run() -> void:
 		c_none.end_turn()
 		check(c_none.state.phase == "lost" and int(c_none.state.player.health) == 0,
 			"M18: lethal player %s without death-defiance sets phase=lost" % dot_kind)
+
+	# Milestone #024: unlocked == 250 persistence & .bak PII cleanup
+	var _m24_had_save: bool = FileAccess.file_exists(SpiritSave.PATH)
+	var _m24_save_raw: String = FileAccess.open(SpiritSave.PATH, FileAccess.READ).get_as_text() if _m24_had_save else ""
+	var _m24_had_bak: bool = FileAccess.file_exists(SpiritSave.PATH + ".bak")
+	var _m24_bak_raw: String = FileAccess.open(SpiritSave.PATH + ".bak", FileAccess.READ).get_as_text() if _m24_had_bak else ""
+	SpiritSave.reset()
+	var m24_prof: Dictionary = SpiritSave.defaults(content)
+	m24_prof.unlocked = 250
+	m24_prof.position = 250
+	SpiritSave.link_account(m24_prof, "apple", "12345678-1234-4abc-9def-0123456789ab", "m24@example.com", "M24Tester")
+	SpiritSave.write(m24_prof, true) # populates .bak
+	var m24_loaded: Dictionary = SpiritSave.load_profile(content)
+	check(int(m24_loaded.unlocked) == 250, "M24: SpiritSave.load_profile() preserves unlocked == 250 for Samsara reachability")
+	check(int(m24_loaded.position) == 249, "M24: SpiritSave.load_profile() clamps position <= 249 when unlocked == 250")
+	SpiritSave.unlink_account(m24_loaded)
+	check(not FileAccess.file_exists(SpiritSave.PATH + ".bak"), "M24: SpiritSave.unlink_account() clears .bak backup containing prior account PII")
+	SpiritSave.reset()
+	if _m24_had_save:
+		FileAccess.open(SpiritSave.PATH, FileAccess.WRITE).store_string(_m24_save_raw)
+	if _m24_had_bak:
+		FileAccess.open(SpiritSave.PATH + ".bak", FileAccess.WRITE).store_string(_m24_bak_raw)
 
 	print("SPIRITBOUND TESTS: %d checks, %d failures" % [checks,failures])
 	await process_frame

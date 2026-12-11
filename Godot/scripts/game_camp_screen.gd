@@ -3140,7 +3140,7 @@ func _sandbox_section() -> Control:
 	left.add_child(g._label(g.t("ui.sandbox_title"), 15, Color("7fe3ee"), HORIZONTAL_ALIGNMENT_LEFT))
 	left.add_child(g._label(g.t("ui.sandbox_sub"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
-	var max_stage: int = int(g.profile.unlocked)
+	var max_stage: int = mini(int(g.profile.unlocked), g.content.encounters.size() - 1)
 	g.sandbox_stage = clampi(g.sandbox_stage, 0, max_stage)
 
 	var picker := HBoxContainer.new()
@@ -3169,7 +3169,7 @@ func _sandbox_section() -> Control:
 
 func begin_sandbox_battle(stage: int) -> void:
 	g.in_sandbox = true
-	g.current_stage = clampi(stage, 0, int(g.profile.unlocked))
+	g.current_stage = clampi(stage, 0, mini(int(g.profile.unlocked), g.content.encounters.size() - 1))
 	var seed := g._battle_seed()
 	g.active_modifier = {}
 	g.combat = SpiritCombat.new(g.content)
@@ -4337,7 +4337,7 @@ func show_friends_modal() -> void:
 	var code_input := LineEdit.new()
 	code_input.name = "FriendsCodeInput"
 	if g.font_cjk: code_input.add_theme_font_override("font", g.font_cjk)
-	code_input.max_length = 32
+	code_input.max_length = 64
 	code_input.placeholder_text = g.t("ui.friends_code_placeholder")
 	code_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	code_input.custom_minimum_size = Vector2(0, 44)
@@ -5163,14 +5163,14 @@ func _cultivation_realm_section() -> Control:
 	trib_btn.name = "TribulationBattleBtn"
 	row.add_child(trib_btn)
 
-	var preview_btn := g._button(g.t("ui.realm_ceremony_btn"), func(): _show_realm_breakthrough_ceremony(realm_idx), Color("1e293b"), Vector2(100, 44))
+	var preview_btn := g._button(g.t("ui.realm_ceremony_btn"), func(): _show_realm_breakthrough_ceremony(realm_idx, true), Color("1e293b"), Vector2(100, 44))
 	preview_btn.name = "RealmCeremonyPreviewBtn"
 	row.add_child(preview_btn)
 
 	vbox.add_child(row)
 	return panel
 
-func _show_realm_breakthrough_ceremony(realm_idx: int) -> void:
+func _show_realm_breakthrough_ceremony(realm_idx: int, preview_only: bool = false) -> void:
 	if g.overlay == null: return
 	var modal := g._modal_dialog("BreakthroughCeremonyModal", func():
 		var ex: Node = g.overlay.get_node_or_null("BreakthroughCeremonyModal")
@@ -5183,7 +5183,7 @@ func _show_realm_breakthrough_ceremony(realm_idx: int) -> void:
 	modal.add_child(center)
 
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(330, 460)
+	panel.custom_minimum_size = Vector2(330, 0)
 	panel.add_theme_stylebox_override("panel", g._panel(Color("0b151e"), 16, g.GOLD))
 	panel.scale = Vector2(0.85, 0.85)
 	panel.pivot_offset = Vector2(160, 180)
@@ -5223,59 +5223,84 @@ func _show_realm_breakthrough_ceremony(realm_idx: int) -> void:
 	]
 
 	for p_text in perks:
-		d_vbox.add_child(g._label(p_text, 11, Color("cbd5e1"), HORIZONTAL_ALIGNMENT_LEFT))
+		d_vbox.add_child(g._label(p_text, 11, Color("cbd5e1"), HORIZONTAL_ALIGNMENT_LEFT, true))
 	vbox.add_child(desc_box)
 
-	# 3-Choice Destiny Boon Selection (突破本命仙命三选一)
 	var owned_boons: Array = g.profile.get("destiny_boons", [])
-	var candidate_keys: Array = []
-	for bk in SpiritContent.DESTINY_BOONS:
-		if not owned_boons.has(bk):
-			candidate_keys.append(bk)
-	candidate_keys.shuffle()
-	var boon_choices: Array = candidate_keys.slice(0, 3)
+	if preview_only:
+		if not owned_boons.is_empty():
+			vbox.add_child(g._label(g.t("ui.breakthrough_attuned_boons_title"), 12, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER))
+			var attuned_box := VBoxContainer.new()
+			attuned_box.name = "AttunedDestinyBoonsBox"
+			attuned_box.add_theme_constant_override("separation", 4)
+			for b_id_raw in owned_boons:
+				var b_id: String = str(b_id_raw)
+				var b_data: Dictionary = g.content.destiny_boon(b_id)
+				if b_data.is_empty(): continue
+				var b_name: String = g.content.destiny_boon_name(b_data, g.lang)
+				var b_desc: String = g.content.destiny_boon_desc(b_data, g.lang)
+				var b_icon: String = str(b_data.get("icon", "✦"))
+				attuned_box.add_child(g._label("%s %s · %s" % [b_icon, b_name, b_desc], 10, Color("cbd5e1"), HORIZONTAL_ALIGNMENT_LEFT, true))
+			vbox.add_child(attuned_box)
+		var hint_lbl := g._label(g.t("ui.breakthrough_preview_boon_hint"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_CENTER, true)
+		hint_lbl.name = "BreakthroughPreviewHint"
+		vbox.add_child(hint_lbl)
+	else:
+		# 3-Choice Destiny Boon Selection (突破本命仙命三选一)
+		var candidate_keys: Array = []
+		for bk in SpiritContent.DESTINY_BOONS:
+			if not owned_boons.has(bk):
+				candidate_keys.append(bk)
+		candidate_keys.shuffle()
+		var boon_choices: Array = candidate_keys.slice(0, 3)
 
-	if not boon_choices.is_empty():
-		vbox.add_child(g._label(g.t("ui.breakthrough_boon_prompt"), 12, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER))
-		var boons_box := VBoxContainer.new()
-		boons_box.name = "DestinyBoonsChoiceBox"
-		boons_box.add_theme_constant_override("separation", 6)
-		vbox.add_child(boons_box)
+		if not boon_choices.is_empty():
+			vbox.add_child(g._label(g.t("ui.breakthrough_boon_prompt"), 12, g.GOLD, HORIZONTAL_ALIGNMENT_CENTER))
+			var boons_box := VBoxContainer.new()
+			boons_box.name = "DestinyBoonsChoiceBox"
+			boons_box.add_theme_constant_override("separation", 6)
+			vbox.add_child(boons_box)
 
-		for b_id in boon_choices:
-			var b_data: Dictionary = g.content.destiny_boon(b_id)
-			var b_name: String = g.content.destiny_boon_name(b_data, g.lang)
-			var b_desc: String = g.content.destiny_boon_desc(b_data, g.lang)
-			var b_icon: String = str(b_data.get("icon", "✦"))
+			var boon_picked := [false]
+			for b_id in boon_choices:
+				var b_data: Dictionary = g.content.destiny_boon(b_id)
+				var b_name: String = g.content.destiny_boon_name(b_data, g.lang)
+				var b_desc: String = g.content.destiny_boon_desc(b_data, g.lang)
+				var b_icon: String = str(b_data.get("icon", "✦"))
 
-			var b_card := PanelContainer.new()
-			b_card.add_theme_stylebox_override("panel", g._panel(Color("15222d"), 8, Color("2e5466")))
-			var b_pad := MarginContainer.new()
-			for s in ["left", "right", "top", "bottom"]: b_pad.add_theme_constant_override("margin_%s" % s, 6)
-			b_card.add_child(b_pad)
+				var b_card := PanelContainer.new()
+				b_card.add_theme_stylebox_override("panel", g._panel(Color("15222d"), 8, Color("2e5466")))
+				var b_pad := MarginContainer.new()
+				for s in ["left", "right", "top", "bottom"]: b_pad.add_theme_constant_override("margin_%s" % s, 6)
+				b_card.add_child(b_pad)
 
-			var b_row := HBoxContainer.new()
-			b_row.add_theme_constant_override("separation", 8)
-			b_pad.add_child(b_row)
+				var b_row := HBoxContainer.new()
+				b_row.add_theme_constant_override("separation", 8)
+				b_pad.add_child(b_row)
 
-			var b_info := VBoxContainer.new()
-			b_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			b_info.add_child(g._label("%s %s" % [b_icon, b_name], 11, g.GOLD))
-			b_info.add_child(g._label(b_desc, 9, Color("94a3b8"), HORIZONTAL_ALIGNMENT_LEFT, true))
-			b_row.add_child(b_info)
+				var b_info := VBoxContainer.new()
+				b_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				b_info.add_child(g._label("%s %s" % [b_icon, b_name], 11, g.GOLD))
+				b_info.add_child(g._label(b_desc, 9, Color("94a3b8"), HORIZONTAL_ALIGNMENT_LEFT, true))
+				b_row.add_child(b_info)
 
-			var pick_btn := g._button(g.t("ui.breakthrough_boon_attune"), func():
-				if not g.profile.get("destiny_boons", []).has(b_id):
-					g.profile.destiny_boons.append(b_id)
-					SpiritSave.write(g.profile)
-				g._toast(g.tf("ui.destiny_boon_chosen", b_name), g.GOLD)
-				g._haptic("heavy")
-				modal.queue_free()
-			, Color("059669"), Vector2(64, 44))
-			pick_btn.name = "PickBoonBtn_%s" % b_id
-			b_row.add_child(pick_btn)
+				var pick_btn := g._button(g.t("ui.breakthrough_boon_attune"), func():
+					if boon_picked[0]:
+						return
+					boon_picked[0] = true
+					if not (g.profile.get("destiny_boons") is Array):
+						g.profile["destiny_boons"] = []
+					if not g.profile.destiny_boons.has(b_id):
+						g.profile.destiny_boons.append(b_id)
+						SpiritSave.write(g.profile)
+					g._toast(g.tf("ui.destiny_boon_chosen", b_name), g.GOLD)
+					g._haptic("heavy")
+					modal.queue_free()
+				, Color("059669"), Vector2(64, 44))
+				pick_btn.name = "PickBoonBtn_%s" % b_id
+				b_row.add_child(pick_btn)
 
-			boons_box.add_child(b_card)
+				boons_box.add_child(b_card)
 
 	var confirm_btn := g._button(g.t("ui.breakthrough_confirm"), func():
 		modal.queue_free()

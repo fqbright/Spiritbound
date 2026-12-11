@@ -287,6 +287,8 @@ plist_path = sys.argv[1]
 with open(plist_path, "rb") as f:
     data = plistlib.load(f)
 
+modified = False
+
 url_types = data.get("CFBundleURLTypes")
 if not isinstance(url_types, list):
     url_types = []
@@ -305,11 +307,24 @@ if not has_scheme:
         "CFBundleURLSchemes": ["spiritbound"],
     })
     data["CFBundleURLTypes"] = url_types
-    with open(plist_path, "wb") as f:
-        plistlib.dump(data, f)
+    modified = True
     print("   ✓ Added URL Scheme (spiritbound) under CFBundleURLTypes in Spiritbound-Info.plist")
 else:
     print("   ✓ URL Scheme (spiritbound) already registered under CFBundleURLTypes")
+
+empty_usage_keys = [
+    k for k, v in list(data.items())
+    if k.startswith("NS") and k.endswith("UsageDescription") and isinstance(v, str) and not v.strip()
+]
+if empty_usage_keys:
+    for k in empty_usage_keys:
+        del data[k]
+    modified = True
+    print(f"   ✓ Stripped empty NS*UsageDescription keys from Spiritbound-Info.plist: {', '.join(sorted(empty_usage_keys))}")
+
+if modified:
+    with open(plist_path, "wb") as f:
+        plistlib.dump(data, f)
 PYEOF
 
     if ! python3 - "$PLIST" << 'PYEOF'
@@ -325,6 +340,24 @@ sys.exit(0 if found else 1)
 PYEOF
     then
         echo -e "${RED}✗ Exported Info.plist is missing CFBundleURLTypes scheme 'spiritbound' — OAuth callback deep-links would fail.${NC}"
+        exit 1
+    fi
+
+    if ! python3 - "$PLIST" << 'PYEOF'
+import plistlib, sys
+with open(sys.argv[1], "rb") as f:
+    data = plistlib.load(f)
+bad = [
+    k for k, v in data.items()
+    if k.startswith("NS") and k.endswith("UsageDescription") and isinstance(v, str) and not v.strip()
+]
+if bad:
+    print("Empty NS*UsageDescription keys still present:", ", ".join(sorted(bad)), file=sys.stderr)
+    sys.exit(1)
+sys.exit(0)
+PYEOF
+    then
+        echo -e "${RED}✗ Exported Info.plist still contains empty NS*UsageDescription keys (ITMS-90683 / Guideline 5.1.1(ii)).${NC}"
         exit 1
     fi
 

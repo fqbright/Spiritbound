@@ -4605,6 +4605,7 @@ func _run() -> void:
 	await _milestone_013_icon_unity_checks(game)
 	await _milestone_014_runtime_and_hud_checks(game)
 	await _milestone_015_checks(game)
+	await _milestone_024_checks(game)
 	await _ui_readability_checks(game)
 
 	_restore_save()
@@ -6359,6 +6360,75 @@ func _milestone_015_checks(game: Control) -> void:
 	game.lang = saved_lang
 	game.profile = saved_prof
 	game.test_seed_override = saved_seed
+
+func _milestone_024_checks(game: Control) -> void:
+	section("== Milestone #024: Deck Search, Rune Card Detail, Friends UUID & Realm Preview ==")
+	var saved_lang: String = game.lang
+	var saved_prof: Dictionary = game.profile.duplicate(true)
+	var saved_query: String = str(game.deck_search_query)
+	var saved_camp_tab: String = str(game.camp_tab)
+
+	game.profile = SpiritSave.defaults(game.content)
+	game.profile.tutorial_seen = true
+	game.profile.tutorials_seen = {"shop_overview": true, "deck_synergies": true, "card_exchange": true, "rest_purify": true}
+	game.profile.unlocked = 10
+	game.lang = "en"
+	game.profile.language = "en"
+
+	# 1. Deck Builder search with non-empty query does not crash
+	var sample_card: Dictionary = game.content.cards[0]
+	var sample_id: String = str(sample_card.id)
+	game.profile.collection[sample_id] = maxi(1, int(game.profile.collection.get(sample_id, 0)))
+	game.deck_search_query = game._card_name(sample_card).substr(0, 2)
+	game.show_deck()
+	await process_frame
+	check(game.root.find_child("DeckSearchInput", true, false) != null or game.root.get_child_count() > 0, "M24: show_deck() with non-empty deck_search_query renders cleanly")
+
+	# 2. Rune-socketed card detail modal renders cleanly without crashing
+	var rune_id: String = str(SpiritContent.RUNES[0].id)
+	game.profile.card_runes[sample_id] = rune_id
+	game._shop_deck_screen._show_card_detail_modal(sample_card)
+	await process_frame
+	var card_modal: Node = game.overlay.get_node_or_null("CardDetailModal")
+	check(card_modal != null, "M24: CardDetailModal opens cleanly with a socketed rune")
+	if card_modal != null:
+		card_modal.queue_free()
+		await process_frame
+
+	# 3. Friends UUID input accepts full 36-char UUID
+	game.profile.account.provider = "apple"
+	game.profile.account.user_id = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+	game.show_friends_modal()
+	await process_frame
+	var f_modal: Node = game.overlay.get_node_or_null("FriendsModal")
+	var f_input: LineEdit = f_modal.find_child("FriendsCodeInput", true, false) as LineEdit if f_modal != null else null
+	check(f_input != null and f_input.max_length >= 36, "M24: FriendsCodeInput.max_length >= 36 for Supabase UUIDs")
+	if f_modal != null:
+		f_modal.queue_free()
+		await process_frame
+
+	# 4. RealmCeremonyPreviewBtn is read-only (no PickBoonBtn_* and no boon grant)
+	game.profile.destiny_boons = []
+	game.camp_tab = "character"
+	game.show_camp()
+	await process_frame
+	var prev_btn: Button = game.root.find_child("RealmCeremonyPreviewBtn", true, false) as Button
+	check(prev_btn != null, "M24: RealmCeremonyPreviewBtn exists on Camp screen")
+	if prev_btn != null:
+		tap_button(prev_btn, "RealmCeremonyPreviewBtn")
+		await process_frame
+		var c_modal: Node = game.overlay.get_node_or_null("BreakthroughCeremonyModal")
+		check(c_modal != null, "M24: RealmCeremonyPreviewBtn opens BreakthroughCeremonyModal")
+		check(c_modal != null and c_modal.find_child("DestinyBoonsChoiceBox", true, false) == null, "M24: preview ceremony omits interactive DestinyBoonsChoiceBox")
+		check(game.profile.destiny_boons.is_empty(), "M24: preview ceremony does not grant free destiny boons")
+		if c_modal != null:
+			c_modal.queue_free()
+			await process_frame
+
+	game.camp_tab = saved_camp_tab
+	game.deck_search_query = saved_query
+	game.lang = saved_lang
+	game.profile = saved_prof
 
 func _find_all_texture_rects(node: Node) -> Array:
 	var out: Array = []

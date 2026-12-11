@@ -6,6 +6,9 @@ class_name BattleScreen
 # screen's function goes through it.
 var g: SpiritGame
 var auto_stepping: bool = false
+var _hitstop_tween: Tween = null
+var _last_banner_combat_id: int = 0
+var _last_banner_turn: int = -1
 const TargetingArcScript := preload("res://scripts/targeting_arc.gd")
 const TargetLockReticleScript := preload("res://scripts/target_lock_reticle.gd")
 const RealmAuraScript := preload("res://scripts/realm_aura.gd")
@@ -55,6 +58,7 @@ func _apply_difficulty(base: Dictionary, tier_mod: Dictionary) -> Dictionary:
 	return merged
 
 func begin_battle(index: int) -> void:
+	_reset_hitstop()
 	g.resolving = false
 	auto_stepping = false
 	g.battle_telemetry = {"turns": 1, "dmg_dealt": 0, "dmg_blocked": 0, "card_impact": {}}
@@ -325,7 +329,13 @@ func show_battle() -> void:
 	g._clear(); g._play_music(true, stage_lvl); g.enemy_boxes.clear()
 	_setup_battle_background(encounter, stage_lvl)
 	_update_danger_vignette()
-	_show_turn_banner(true)
+	if g.combat != null and g.combat.state != null and g.combat.state.phase == "player":
+		var c_id: int = g.combat.get_instance_id()
+		var c_turn: int = int(g.combat.state.get("turn", 1))
+		if c_id != _last_banner_combat_id or c_turn != _last_banner_turn:
+			_last_banner_combat_id = c_id
+			_last_banner_turn = c_turn
+			_show_turn_banner(true)
 	var page := g._create_page(4)
 
 	var top_panel := PanelContainer.new()
@@ -1395,7 +1405,9 @@ func _build_player_stage() -> Control:
 		fam_ready.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		fam_btn.add_child(fam_ready)
 	fam_btn.pressed.connect(func():
-		if g.combat and can_fam_ult:
+		if g.resolving or g.combat == null or g.combat.state.phase != "player":
+			return
+		if can_fam_ult:
 			var res: Dictionary = g.combat.activate_familiar_ultimate()
 			if res.get("ok", false):
 				g._toast(g.t("ui.familiar_ultimate_ready"), g.GOLD)
@@ -1529,7 +1541,7 @@ func _build_player_stage() -> Control:
 			q_center.add_child(g._lock_icon(15.0, Color("8aa2a6")))
 		quick_btn.add_child(q_center)
 		quick_btn.pressed.connect(func():
-			if not pill_used and g.combat:
+			if not pill_used and not g.resolving and g.combat != null and g.combat.state.phase == "player":
 				_show_combat_quick_pill_confirm_modal(quick_pk)
 		)
 		pouch_holder.add_child(quick_btn)
@@ -1990,9 +2002,11 @@ func _add_hand(page: VBoxContainer) -> void:
 	var ult_bg := Color("7a3e08") if can_ult else Color("16242c")
 	var ult_border := Color("ffd700") if can_ult else g.GOLD
 	var ult_btn := g._button("", func():
-		if g.combat and g.combat.can_cast_ultimate():
+		if g.resolving or g.combat == null or g.combat.state == null or g.combat.state.phase != "player":
+			return
+		if g.combat.can_cast_ultimate():
 			_cast_hero_ultimate(0)
-		elif g.combat and g.combat.state:
+		else:
 			var cur_qi: int = int(g.combat.state.get("qi_gauge", 0))
 			var hero_class: String = str(g.combat.state.get("hero_class", "fox_spirit"))
 			var ult_info: Dictionary = g.content.HERO_ULTIMATES.get(hero_class, {})
@@ -2135,7 +2149,7 @@ func _add_hand(page: VBoxContainer) -> void:
 
 	if g.combat and g.combat.can_undo():
 		var undo_btn := g._button("", func():
-			if g.combat and g.combat.undo_last_card():
+			if not g.resolving and g.combat != null and g.combat.state.phase == "player" and g.combat.undo_last_card():
 				g._toast(g.t("ui.combat_undo_toast"), g.GOLD)
 				show_battle()
 		, Color("2d2218"), Vector2(44, 44))
@@ -4021,7 +4035,7 @@ func _spawn_ultimate_cinematic(hero_class: String, ult_name: String) -> void:
 	tw.tween_callback(cinem.queue_free)
 
 func _cast_hero_ultimate(target_index: int = 0) -> void:
-	if g.combat == null or not g.combat.can_cast_ultimate():
+	if g.resolving or g.combat == null or g.combat.state.phase != "player" or not g.combat.can_cast_ultimate():
 		return
 	var hero_class: String = str(g.combat.state.get("hero_class", "fox_spirit"))
 	var ult_info: Dictionary = g.content.HERO_ULTIMATES.get(hero_class, {})
@@ -4054,10 +4068,9 @@ func _micro_hit_stop(freeze_time: float = 0.07) -> void:
 	if bool(g.profile.get("reduce_motion", false)): return
 	if Engine.time_scale != 1.0: return
 	if g.get_tree() == null: return
-	var prev_scale: float = Engine.time_scale
 	Engine.time_scale = 0.15
 	g.get_tree().create_timer(freeze_time, true, false, true).timeout.connect(func():
-		Engine.time_scale = prev_scale
+		Engine.time_scale = 1.0
 	)
 
 func _target_ring(hot: bool) -> StyleBoxFlat:
@@ -4219,6 +4232,7 @@ func _resolve_play(hand_index: int, before: Array, player_shield_before: int = 0
 	if g.battle_session != session: return
 	show_battle()
 	await _maybe_end_turn()
+	if g.battle_session != session: return
 	g.resolving = false
 	# Auto-Battle's real re-trigger point. show_battle()'s own internal check (its
 	# "if g.auto_battle_active: _maybe_step_auto_battle()" branch) fires from *inside* this
@@ -4673,14 +4687,21 @@ func _animate_player_shield_gain(amount: int) -> void:
 # the hand is empty or every card costs more than remaining energy). A separate manual Pass
 # button (`_pass_turn()`) also lets the player end a turn early with unspent cards.
 func _maybe_end_turn() -> void:
+	var session: int = g.battle_session
 	var guard := 0
-	while g.combat != null and g.combat.state.phase == "player" and guard < 12:
+	while session == g.battle_session and g.combat != null and g.is_inside_tree() and g.combat.state.phase == "player" and guard < 12:
 		guard += 1
 		if _has_playable_card(): return
 		if g.combat.state.hand.size() > 0: g._toast(g.t("ui.no_playable"))
+		var prev_resolving: bool = g.resolving
+		g.resolving = true
 		await g.get_tree().create_timer(g._battle_delay(0.65)).timeout
-		if g.combat == null or g.combat.state.phase != "player": return
+		if session != g.battle_session: return
+		if g.combat == null or not g.is_inside_tree() or g.combat.state.phase != "player":
+			g.resolving = prev_resolving
+			return
 		await _enemy_turn()
+		if session != g.battle_session or g.combat == null or not g.is_inside_tree(): return
 
 func _maybe_step_auto_battle() -> void:
 	if not g.auto_battle_active or g.combat == null or g.combat.state.phase != "player" or g.resolving or auto_stepping:
@@ -4954,6 +4975,7 @@ func _animate_heavy_damage_vignette() -> void:
 	)
 
 func _advance_to_reward() -> void:
+	_reset_hitstop()
 	# show_battle can run several times while the win is on screen; only one hand-off.
 	if g.advancing_to_reward: return
 	g.advancing_to_reward = true
@@ -4980,7 +5002,7 @@ func _advance_to_reward() -> void:
 			if realm_advanced:
 				g._toast(g.tf("ui.spiritual_root_point_earned_toast", 2), g.JADE)
 			if g._camp_screen and g._camp_screen.has_method("_show_realm_breakthrough_ceremony"):
-				g._camp_screen._show_realm_breakthrough_ceremony(int(g.profile.get("cultivation_realm", 0)))
+				g._camp_screen._show_realm_breakthrough_ceremony(int(g.profile.get("cultivation_realm", 0)), not realm_advanced)
 			return
 		elif bool(mod.get("is_pagoda", false)):
 			var cleared_floor: int = maxi(1, int(mod.get("pagoda_floor", int(g.profile.get("pagoda_highest_floor", 1)))))
@@ -5017,6 +5039,8 @@ func _advance_to_reward() -> void:
 	g.show_reward()
 
 func _enemy_turn() -> void:
+	if g.combat == null or not g.is_inside_tree() or g.combat.state.phase != "player": return
+	var session: int = g.battle_session
 	g.resolving = true
 	g.selected_card = -1
 	_show_turn_banner(false)
@@ -5024,16 +5048,27 @@ func _enemy_turn() -> void:
 	# the animation for what it actually promised.
 	var planned: Array = []
 	for enemy in g.combat.state.enemies:
-		planned.append(str(enemy.get("intent", {}).get("kind", "attack")) if enemy.health > 0 else "")
+		var can_act: bool = int(enemy.get("health", 0)) > 0 and int(enemy.get("stun", 0)) <= 0
+		planned.append(str(enemy.get("intent", {}).get("kind", "attack")) if can_act else "")
 	for box in g.enemy_boxes:
+		if session != g.battle_session or g.combat == null or not g.is_inside_tree(): return
 		if box == null or not is_instance_valid(box): continue
 		var index := int(box.get_meta("enemy_index"))
 		if index >= planned.size() or str(planned[index]).is_empty(): continue
+		if index >= g.combat.state.enemies.size(): continue
 		await _animate_enemy_action(box, str(planned[index]), g.combat.state.enemies[index])
-		if str(planned[index]) == "curse": await _animate_player_curse()
+		if session != g.battle_session or g.combat == null or not g.is_inside_tree(): return
+		if str(planned[index]) == "curse":
+			await _animate_player_curse()
+			if session != g.battle_session or g.combat == null or not g.is_inside_tree(): return
 		# Add a deliberate pause between multiple enemies' actions!
 		await g.get_tree().create_timer(g._battle_delay(0.35)).timeout
+		if session != g.battle_session or g.combat == null or not g.is_inside_tree(): return
 
+	if session != g.battle_session or g.combat == null or not g.is_inside_tree(): return
+	if g.combat.state.phase != "player":
+		g.resolving = false
+		return
 	var before_health: int = g.combat.state.player.health
 	var before_shield: int = int(g.combat.state.player.shield)
 	g.combat.end_turn()
@@ -5041,6 +5076,7 @@ func _enemy_turn() -> void:
 	var after_shield: int = int(g.combat.state.player.shield)
 	if before_shield > 0 and after_shield == 0 and after_health < before_health:
 		await _animate_shield_break()
+		if session != g.battle_session or g.combat == null or not g.is_inside_tree(): return
 	if after_health < before_health:
 		var dmg: int = before_health - after_health
 		var max_hp: int = int(g.combat.state.player.get("max_health", 60))
@@ -5048,12 +5084,13 @@ func _enemy_turn() -> void:
 			_animate_heavy_damage_vignette()
 		g._haptic("heavy")
 		await _animate_player_hit(dmg)
+		if session != g.battle_session or g.combat == null or not g.is_inside_tree(): return
 		if after_health <= 25 and after_health > 0:
 			g._maybe_show_tutorial("combat_survival")
 
 	# Give a brief pause after all enemy actions and damage resolve before player can act
 	await g.get_tree().create_timer(g._battle_delay(0.30)).timeout
-	_show_turn_banner(true)
+	if session != g.battle_session or g.combat == null or not g.is_inside_tree(): return
 	show_battle()
 	g.resolving = false
 	if g.auto_battle_active and g.combat != null and g.combat.state.phase == "player":
@@ -5474,14 +5511,28 @@ func _spawn_combo_counter(enemy_index: int, combo_hits: int) -> void:
 	tw.tween_property(badge, "modulate:a", 0.0, 0.2).set_delay(0.28)
 	tw.chain().tween_callback(badge.queue_free)
 
+func _reset_hitstop() -> void:
+	if _hitstop_tween != null and _hitstop_tween.is_valid():
+		_hitstop_tween.kill()
+	_hitstop_tween = null
+	Engine.time_scale = 1.0
+
 func _trigger_finisher_hitstop() -> void:
 	_shake_screen(12.0, 0.35)
+	if bool(g.profile.get("reduce_motion", false)): return
 	if not g.is_inside_tree() or g.get_tree() == null: return
-	var old_scale: float = Engine.time_scale
+	if _hitstop_tween != null and _hitstop_tween.is_valid():
+		_hitstop_tween.kill()
+	_hitstop_tween = null
 	Engine.time_scale = 0.2
 	var tw := g.get_tree().create_tween()
-	tw.tween_interval(0.12 * 0.2)
-	tw.tween_callback(func(): Engine.time_scale = old_scale)
+	tw.set_ignore_time_scale(true)
+	_hitstop_tween = tw
+	tw.tween_interval(0.12)
+	tw.tween_callback(func():
+		_hitstop_tween = null
+		Engine.time_scale = 1.0
+	)
 
 func _show_epiphany_dialog() -> void:
 	if not g.is_inside_tree() or g.overlay == null or g.combat == null: return
@@ -6357,7 +6408,7 @@ func _show_retreat_confirm_modal() -> void:
 	col.add_child(buttons)
 
 func _leave_battle() -> void:
-	Engine.time_scale = 1.0
+	_reset_hitstop()
 	if g.has_method("_set_low_hp_tension_audio"):
 		g._set_low_hp_tension_audio(false)
 	if g.combat != null and g.combat.state != null and g.combat.state.phase != "won":
@@ -6533,7 +6584,7 @@ func _spawn_boss_bark(enemy_idx: int, text: String) -> void:
 	tw.chain().tween_callback(bubble.queue_free)
 
 func _show_combat_pill_modal() -> void:
-	if g.overlay == null or g.combat == null: return
+	if g.overlay == null or g.combat == null or g.resolving or g.combat.state.phase != "player": return
 	_clear_combat_pill_modal()
 	var modal := g._modal_dialog("CombatPillModal", _clear_combat_pill_modal)
 
@@ -6574,11 +6625,13 @@ func _show_combat_pill_modal() -> void:
 		row.add_child(info_col)
 
 		var use_btn := g._button(g.t("ui.pill_quick_use"), func():
-			if count > 0 and g.combat.use_alchemy_pill(recipe_id):
+			if not g.resolving and g.combat != null and g.combat.state.phase == "player" and count > 0 and g.combat.use_alchemy_pill(recipe_id):
 				SpiritSave.consume_pill(g.profile, recipe_id)
 				g._toast(g.tf("ui.pill_used_fmt", r_name), g.GOLD)
 				_clear_combat_pill_modal()
 				show_battle()
+			else:
+				_clear_combat_pill_modal()
 		, Color("059669") if count > 0 else Color("1e293b"), Vector2(60, 44))
 		use_btn.name = "CombatPillUseBtn_%s" % recipe_id
 		use_btn.disabled = count <= 0
@@ -6597,7 +6650,7 @@ func _clear_combat_pill_modal() -> void:
 		old.queue_free()
 
 func _show_combat_quick_pill_confirm_modal(pill_id: String) -> void:
-	if g.overlay == null or g.combat == null: return
+	if g.overlay == null or g.combat == null or g.resolving or g.combat.state.phase != "player": return
 	_clear_combat_quick_pill_confirm_modal()
 	var pills_inv: Dictionary = g.profile.get("alchemy_pills", {})
 	var count: int = int(pills_inv.get(pill_id, 0))
@@ -6644,7 +6697,7 @@ func _show_combat_quick_pill_confirm_modal(pill_id: String) -> void:
 	btn_row.add_child(cancel_btn)
 
 	var confirm_btn := g._button(g.t("ui.pill_quick_confirm_btn"), func():
-		if g.combat and g.combat.use_alchemy_pill(pill_id):
+		if not g.resolving and g.combat != null and g.combat.state.phase == "player" and g.combat.use_alchemy_pill(pill_id):
 			SpiritSave.consume_pill(g.profile, pill_id)
 			g._toast(g.tf("ui.pill_used_fmt", r_name), g.GOLD)
 			g.play_sfx("card_play")

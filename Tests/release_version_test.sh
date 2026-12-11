@@ -449,5 +449,108 @@ else
     bad "stale spiritbound-internal reference found"
 fi
 
+# --- 9: M24 App Store Compliance: NS*UsageDescription strip, branded launch screen, Apple scopes ---
+for sc_label in "release_ios.sh:$RELEASE_SCRIPT" "deploy_ios.sh:$DEPLOY_SCRIPT"; do
+    sc_name="${sc_label%%:*}"
+    sc_path="${sc_label#*:}"
+    if grep -qF 'UsageDescription' "$sc_path" && grep -qF 'if modified:' "$sc_path"; then
+        ok "$sc_name strips empty NS*UsageDescription keys and writes on modified"
+    else
+        bad "$sc_name missing empty NS*UsageDescription stripping or modified write guard"
+    fi
+done
+
+if grep -qF 'ITMS-90683' "$RELEASE_SCRIPT"; then
+    ok "release_ios.sh asserts no empty NS*UsageDescription keys remain post-patch"
+else
+    bad "release_ios.sh missing post-patch empty NS*UsageDescription assertion"
+fi
+
+TMP_PLIST_USAGE="$(mktemp)"
+python3 - "$TMP_PLIST_USAGE" "$RELEASE_SCRIPT" "$DEPLOY_SCRIPT" << 'PYEOF'
+import plistlib, re, subprocess, sys
+
+plist_path, release_sh, deploy_sh = sys.argv[1], sys.argv[2], sys.argv[3]
+
+def extract_patch_python(sh_path):
+    with open(sh_path, "r", encoding="utf-8") as f:
+        src = f.read()
+    m = re.search(r"python3 - \"\$PLIST\" << 'PYEOF'\n(.*?)\nPYEOF", src, re.S)
+    assert m is not None, f"Could not find plist patch block in {sh_path}"
+    return m.group(1)
+
+for label, sh_path in [("release_ios.sh", release_sh), ("deploy_ios.sh", deploy_sh)]:
+    patch_code = extract_patch_python(sh_path)
+
+    # Case 1: spiritbound URL scheme MISSING + empty NS*UsageDescription keys present
+    case1 = {
+        "CFBundleIdentifier": "com.jiacong.spiritbound",
+        "NSCameraUsageDescription": "",
+        "NSMicrophoneUsageDescription": "   ",
+        "NSPhotoLibraryUsageDescription": "",
+        "NSUserTrackingUsageDescription": "Non-empty preserved",
+    }
+    with open(plist_path, "wb") as f:
+        plistlib.dump(case1, f)
+    res1 = subprocess.run([sys.executable, "-c", patch_code, plist_path], capture_output=True, text=True)
+    assert res1.returncode == 0, f"{label} case1 failed: {res1.stderr}"
+    with open(plist_path, "rb") as f:
+        out1 = plistlib.load(f)
+    for k in ("NSCameraUsageDescription", "NSMicrophoneUsageDescription", "NSPhotoLibraryUsageDescription"):
+        assert k not in out1, f"{label} case1 left empty key {k}"
+    assert out1.get("NSUserTrackingUsageDescription") == "Non-empty preserved", f"{label} case1 dropped non-empty usage key"
+    assert any("spiritbound" in e.get("CFBundleURLSchemes", []) for e in out1.get("CFBundleURLTypes", [])), f"{label} case1 missing spiritbound scheme"
+
+    # Case 2: spiritbound URL scheme ALREADY PRESENT + empty NS*UsageDescription keys present
+    case2 = {
+        "CFBundleIdentifier": "com.jiacong.spiritbound",
+        "CFBundleURLTypes": [{
+            "CFBundleURLName": "com.jiacong.spiritbound",
+            "CFBundleURLSchemes": ["spiritbound"],
+        }],
+        "NSCameraUsageDescription": "",
+        "NSMicrophoneUsageDescription": "",
+        "NSPhotoLibraryUsageDescription": "\t\n",
+    }
+    with open(plist_path, "wb") as f:
+        plistlib.dump(case2, f)
+    res2 = subprocess.run([sys.executable, "-c", patch_code, plist_path], capture_output=True, text=True)
+    assert res2.returncode == 0, f"{label} case2 failed: {res2.stderr}"
+    with open(plist_path, "rb") as f:
+        out2 = plistlib.load(f)
+    for k in ("NSCameraUsageDescription", "NSMicrophoneUsageDescription", "NSPhotoLibraryUsageDescription"):
+        assert k not in out2, f"{label} case2 left empty key {k} when spiritbound scheme already existed"
+PYEOF
+if [ $? -eq 0 ]; then
+    ok "release_ios.sh and deploy_ios.sh strip empty NS*UsageDescription keys both when spiritbound URL scheme is missing and when already present"
+else
+    bad "empty NS*UsageDescription stripping test failed"
+fi
+rm -f "$TMP_PLIST_USAGE"
+
+if grep -qF 'storyboard/custom_image@2x="res://icon.png"' "$PRESET" \
+    && grep -qF 'storyboard/custom_image@3x="res://icon.png"' "$PRESET" \
+    && grep -qF 'storyboard/use_custom_bg_color=true' "$PRESET" \
+    && grep -qF 'storyboard/image_scale_mode=2' "$PRESET"; then
+    ok "Godot/export_presets.cfg configures branded iOS Launch Screen storyboard with icon.png & custom bg color"
+else
+    bad "Godot/export_presets.cfg missing branded iOS Launch Screen storyboard settings"
+fi
+
+if grep -qF 'boot_splash/image="res://icon.png"' "$PROJECT_GODOT" \
+    && grep -qF 'boot_splash/show_image=true' "$PROJECT_GODOT"; then
+    ok "Godot/project.godot configures branded boot_splash/image=res://icon.png"
+else
+    bad "Godot/project.godot missing branded boot_splash/image"
+fi
+
+if [ -f "$BRIDGE_SWIFT" ]; then
+    if grep -qF '.fullName' "$BRIDGE_SWIFT"; then
+        bad "scripts/ios_native_bridge.swift still requests or reads .fullName (violates Privacy Policy)"
+    else
+        ok "scripts/ios_native_bridge.swift does not request or read .fullName"
+    fi
+fi
+
 echo "== $PASS passed, $FAIL failed =="
 [ "$FAIL" -eq 0 ] || exit 1
