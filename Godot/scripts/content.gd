@@ -4612,7 +4612,26 @@ const UI_TEXT = {
 	"ui.return_challenges": {"zh-Hans":"返回试炼场", "en":"Return to Challenges"},
 	"ui.ghost_arena_stage_label_fmt": {"zh-Hans":"幻影对决 · %s", "en":"Ghost Duel · %s"},
 	"ui.draft_stage_label_fmt": {"zh-Hans":"轮抽试炼 · %d/%d", "en":"Spirit Draft · %d/%d"},
-	"ui.auto_rest_forage_toast": {"zh-Hans":"篝火搜寻物资 +%d 金币", "en":"Campfire Foraged +%d Gold"}
+	"ui.auto_rest_forage_toast": {"zh-Hans":"篝火搜寻物资 +%d 金币", "en":"Campfire Foraged +%d Gold"},
+	"ui.shop_upgrade_stone_all_maxed": {"zh-Hans":"卡组中所有卡牌均已满级，无需强化", "en":"All cards in your deck are already maxed"},
+	"ui.archetype_gale": {"zh-Hans":"御风疾影流", "en":"Gale Tempest"},
+	"ui.archetype_water": {"zh-Hans":"玄冰灵潮流", "en":"Frost Tide"},
+	"ui.preset_arch_fire": {"zh-Hans":"火", "en":"F"},
+	"ui.preset_arch_water": {"zh-Hans":"霜", "en":"I"},
+	"ui.preset_arch_wind": {"zh-Hans":"雷", "en":"V"},
+	"ui.preset_arch_stone": {"zh-Hans":"岩", "en":"S"},
+	"ui.preset_arch_poison": {"zh-Hans":"毒", "en":"P"},
+	"ui.preset_arch_balanced": {"zh-Hans":"剑", "en":"★"},
+	"ui.return_camp": {"zh-Hans":"返回营地", "en":"Return to Camp"},
+	"ui.list_separator": {"zh-Hans":"、", "en":", "},
+	"ui.astral_roots_cost_sub": {"zh-Hans":"每次点亮消耗 1 星魄（星魄为 0 时消耗 40 灵尘）", "en":"Costs 1 Astral Spark per level (or 40 Spirit Dust when Sparks are 0)"},
+	"ui.astral_dust_confirm_title": {"zh-Hans":"灵尘点亮灵脉", "en":"Attune with Spirit Dust"},
+	"ui.astral_dust_confirm_body_fmt": {"zh-Hans":"当前星魄为 0，是否消耗 40 灵尘将【%s】由 Lv.%d 提升至 Lv.%d？", "en":"Astral Sparks are 0. Spend 40 Spirit Dust to raise %s from Lv.%d to Lv.%d?"},
+	"ui.astral_dust_confirm_btn": {"zh-Hans":"消耗 40 灵尘", "en":"Spend 40 Dust"},
+	"ui.spiritual_roots_info_title": {"zh-Hans":"五行灵根详解", "en":"Five Elements Root Perks"},
+	"ui.spiritual_roots_info_earn": {"zh-Hans":"获取途径：境界突破 +2 造化点 · 轮回重修 +3 造化点", "en":"Earn Root Points: Realm Breakthrough +2 · Samsara +3"},
+	"ui.spiritual_roots_info_row_fmt": {"zh-Hans":"%s (Lv.%d)：%s", "en":"%s (Lv.%d): %s"},
+	"ui.alchemy_cost_fmt": {"zh-Hans":"耗材: %s", "en":"Cost: %s"}
 }
 
 static func load_game_font() -> Font:

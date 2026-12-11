@@ -36,6 +36,7 @@ var resolving := false
 # current — silently replacing the map (or wherever _leave_battle() navigated to) with the old
 # battle's UI. See _resolve_play()'s own guard for where this is checked.
 var battle_session := 0
+var battle_result_recorded_session: int = -1
 # Bumped by _clear() itself — the one shared choke point every screen transition goes through
 # (show_map/show_camp/show_battle/show_shop/... all call it). A general-purpose cancellation
 # token for any fire-and-forget coroutine that survives past a point where the player could
@@ -2871,7 +2872,7 @@ func _reward_card_row(card: Dictionary) -> Control: return _rewards_screen._rewa
 # Thin delegators onto ShopDeckScreen (scripts/game_shop_deck_screen.gd) — see MapScreen's
 # header comment (game_map_screen.gd) for why composition rather than inheritance.
 func show_deck_purge(return_callback: Callable, cost := 0, on_done := Callable()) -> void: _shop_deck_screen.show_deck_purge(return_callback, cost, on_done)
-func show_deck_upgrade(return_callback: Callable, on_done := Callable()) -> void: _shop_deck_screen.show_deck_upgrade(return_callback, on_done)
+func show_deck_upgrade(return_callback: Callable, on_done := Callable(), before_apply := Callable()) -> void: _shop_deck_screen.show_deck_upgrade(return_callback, on_done, before_apply)
 func _shop_period() -> Dictionary: return _shop_deck_screen._shop_period()
 func _shop_price(card: Dictionary, owned: int) -> int: return _shop_deck_screen._shop_price(card, owned)
 func show_shop() -> void:
@@ -2918,7 +2919,9 @@ func show_quests() -> void:
 func show_camp() -> void:
 	current_screen_name = "camp"
 	_camp_screen.show_camp()
-func show_challenges() -> void: _camp_screen.show_challenges()
+func show_challenges() -> void:
+	current_screen_name = "challenges"
+	_camp_screen.show_challenges()
 func begin_daily_trial() -> void: _camp_screen.begin_daily_trial()
 func begin_daily_challenge() -> void: _camp_screen.begin_daily_challenge()
 func begin_weekly_challenge() -> void: _camp_screen.begin_weekly_challenge()
@@ -2931,7 +2934,9 @@ func begin_curse_run_battle() -> void: _camp_screen.begin_curse_run_battle()
 func begin_world_event_battle() -> void: _camp_screen.begin_world_event_battle()
 func begin_sandbox_battle(stage: int) -> void: _camp_screen.begin_sandbox_battle(stage)
 func show_abyss_boon_draft() -> void: _camp_screen.show_abyss_boon_draft()
-func show_season_pass() -> void: _camp_screen.show_season_pass()
+func show_season_pass() -> void:
+	current_screen_name = "season_pass"
+	_camp_screen.show_season_pass()
 func show_spirit_draft() -> void: _camp_screen.show_spirit_draft()
 func begin_phantom_arena() -> void: _camp_screen.begin_phantom_arena()
 func begin_ghost_arena_battle() -> void: _camp_screen.begin_ghost_arena_battle()
@@ -4433,7 +4438,10 @@ func _change_language(new_lang: String) -> void:
 	_write_profile_if_progressed()
 	_close_settings()
 	match current_screen_name:
+		"title": show_title_screen()
 		"camp": show_camp()
+		"challenges": show_challenges()
+		"season_pass": show_season_pass()
 		"quests": show_quests()
 		"shop": show_shop()
 		"deck": show_deck()
@@ -4983,11 +4991,14 @@ func _record_battle_result(won: bool) -> void:
 	cs.total_battles = int(cs.get("total_battles", 0)) + 1
 	if won:
 		cs.victories = int(cs.get("victories", 0)) + 1
-		var streak: int = int(cs.get("current_win_streak", 0)) + 1
+		var streak: int = int(profile.get("win_streak", 0)) + 1
+		profile.win_streak = streak
+		profile.max_win_streak = maxi(int(profile.get("max_win_streak", 0)), streak)
 		cs.current_win_streak = streak
 		cs.longest_win_streak = maxi(int(cs.get("longest_win_streak", 0)), streak)
 	else:
 		cs.defeats = int(cs.get("defeats", 0)) + 1
+		profile.win_streak = 0
 		cs.current_win_streak = 0
 
 	# Chronicles of Past Journeys (Phase 15)
@@ -5024,7 +5035,8 @@ func _record_battle_result(won: bool) -> void:
 	cs.total_shield_gained = int(cs.get("total_shield_gained", 0)) + shd
 	cs.total_cards_played = int(cs.get("total_cards_played", 0)) + cards
 
-	var node_k: String = get_node_kind(current_stage) if (not in_abyss and not in_daily_trial and not in_weekly_challenge and current_stage >= 0 and current_stage < content.encounters.size()) else ""
+	var is_campaign: bool = not is_special_battle_mode()
+	var node_k: String = get_node_kind(current_stage) if (is_campaign and current_stage >= 0 and current_stage < content.encounters.size()) else ""
 	if won:
 		if node_k == "elite" or in_weekly_challenge:
 			cs.elites_slain = int(cs.get("elites_slain", 0)) + 1
@@ -5037,7 +5049,7 @@ func _record_battle_result(won: bool) -> void:
 		fav_cards[cid] = int(fav_cards.get(cid, 0)) + int(c_tally[cid])
 	cs.favorite_cards = fav_cards
 
-	if won and (content.is_boss_kind(node_k) or in_boss_rush or in_abyss or (current_stage % 5 == 4)):
+	if won and (content.is_boss_kind(node_k) or in_boss_rush or in_abyss or (is_campaign and current_stage % 5 == 4)):
 		var hof_entry: Dictionary = {
 			"stage": current_stage if not in_abyss else int(profile.get("abyss_floor", 1)),
 			"mode": "abyss" if in_abyss else ("trial" if in_daily_trial else ("challenge" if in_weekly_challenge else "campaign")),

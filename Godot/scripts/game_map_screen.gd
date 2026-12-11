@@ -1973,6 +1973,8 @@ func _show_branch_picker(index: int, options: Array[String]) -> void:
 			g.make_map_choice(index, chosen_kind)
 			if g.profile.get("relics", []).has("spiritCompass"):
 				g.profile.gold = int(g.profile.get("gold", 0)) + 15
+				g._advance_quest("earn_gold", 15)
+				SpiritSave.write(g.profile)
 				g._toast(g.t("ui.branch_picker_compass_gold"), g.GOLD)
 			if backdrop != null and is_instance_valid(backdrop) and backdrop.is_inside_tree():
 				backdrop.queue_free()

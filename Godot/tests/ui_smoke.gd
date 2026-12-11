@@ -3529,7 +3529,7 @@ func _run() -> void:
 	var en_cost_label: String = game.content.ui("ui.draft_card_cost_fmt", "en") % [game.content.text(en_card.nameKey, "en"), int(en_card.cost)]
 	check(_find_label_text(game.root, en_cost_label), "draft pick tile's cost label is in English, not hardcoded Chinese")
 	var en_deck: Array = game.profile.draft_arena.deck
-	var en_progress_label: String = game.content.ui("ui.draft_deck_progress_fmt", "en") % [en_deck.size(), ", ".join(en_deck)]
+	var en_progress_label: String = game.content.ui("ui.draft_deck_progress_fmt", "en") % [en_deck.size(), game._camp_screen._localized_deck_summary(en_deck)]
 	check(_find_label_text(game.root, en_progress_label), "draft deck-progress label is in English")
 	game.profile.draft_arena.round = 8
 	game.profile.draft_arena.active = true
@@ -4607,6 +4607,7 @@ func _run() -> void:
 	await _milestone_015_checks(game)
 	await _milestone_024_checks(game)
 	await _milestone_025_checks(game)
+	await _milestone_026_checks(game)
 	await _ui_readability_checks(game)
 
 	_restore_save()
@@ -6474,6 +6475,137 @@ func _milestone_025_checks(game: Control) -> void:
 	check(not game.auto_battle_active, "M25: special-mode _finish_reward disables auto_battle_active")
 	check(int(game.profile.stamina.current) == 45, "M25: special-mode _finish_reward spends 0 Stamina")
 	check(int(game.profile.position) == 10, "M25: special-mode _finish_reward preserves profile.position")
+
+	game.lang = saved_lang
+	game.profile = saved_prof
+
+func _milestone_026_checks(game: Control) -> void:
+	section("== Milestone #026: Economy, Routing, Draft & Camp UX Polish ==")
+	var saved_lang: String = game.lang
+	var saved_prof: Dictionary = game.profile.duplicate(true)
+
+	game.profile = SpiritSave.defaults(game.content)
+	game.profile.tutorial_seen = true
+	game.profile.tutorials_seen = {"shop_overview": true, "deck_synergies": true, "card_exchange": true, "rest_purify": true, "abyss": true, "daily_trial": true}
+	game.profile.unlocked = 25
+	game.profile.gold = 400
+	game.profile.spirit_dust = 80
+	game.profile.astral_sparks = 0
+	game.profile.spiritual_root_points = 0
+	game.lang = "en"
+	game.profile.language = "en"
+
+	# 1. Shop upgrade_stone cancel leaves Gold untouched; confirm charges Gold
+	game.shop_tab = "curated"
+	game.show_shop()
+	await process_frame
+	var upg_btn: Button = game.root.find_child("ShopItemBuyBtn_upgrade_stone", true, false) as Button
+	check(upg_btn != null, "M26: ShopItemBuyBtn_upgrade_stone renders")
+	if upg_btn != null:
+		tap_button(upg_btn, "ShopItemBuyBtn_upgrade_stone")
+		await process_frame
+		var conf: Node = game.overlay.get_node_or_null("ShopConfirmItem_upgrade_stone")
+		var conf_ok: Button = conf.find_child("ShopConfirmItem_upgrade_stoneConfirmBtn", true, false) as Button if conf != null else null
+		check(conf_ok != null, "M26: upgrade_stone confirm modal opens")
+		if conf_ok != null:
+			tap_button(conf_ok, "ShopConfirmItem_upgrade_stone OK")
+			await process_frame
+			check(int(game.profile.gold) == 400, "M26: entering show_deck_upgrade does not deduct Gold yet")
+			var back_b := _find_button_containing(game.root, "←")
+			if back_b != null:
+				tap_button(back_b, "Upgrade Back")
+				await process_frame
+			check(int(game.profile.gold) == 400, "M26: cancelling upgrade_stone preserves Gold")
+
+		# Now confirm and pick a card upgrade branch -> deducts Gold
+		var upg_btn2: Button = game.root.find_child("ShopItemBuyBtn_upgrade_stone", true, false) as Button
+		if upg_btn2 != null:
+			tap_button(upg_btn2, "ShopItemBuyBtn_upgrade_stone (confirm)")
+			await process_frame
+			var conf2: Node = game.overlay.get_node_or_null("ShopConfirmItem_upgrade_stone")
+			var conf_ok2: Button = conf2.find_child("ShopConfirmItem_upgrade_stoneConfirmBtn", true, false) as Button if conf2 != null else null
+			if conf_ok2 != null:
+				tap_button(conf_ok2, "ShopConfirmItem_upgrade_stone OK 2")
+				await process_frame
+				var flow_b := _find_button_containing(game.root, game.t("ui.upgrade_branch_flow"))
+				check(flow_b != null, "M26: Flow branch button exists in show_deck_upgrade")
+				if flow_b != null:
+					tap_button(flow_b, "Upgrade Flow Branch")
+					await process_frame
+					check(int(game.profile.gold) == 400 - 140, "M26: confirming upgrade branch deducts 140 Gold")
+
+	# 2. _change_language preserves Title, Challenges & Season Pass
+	game.show_title_screen()
+	await process_frame
+	await game._change_language("zh-Hans")
+	await process_frame
+	check(game.current_screen_name == "title", "M26: _change_language preserves title screen")
+	game._close_settings()
+
+	game.show_challenges()
+	await process_frame
+	await game._change_language("en")
+	await process_frame
+	check(game.current_screen_name == "challenges", "M26: _change_language preserves challenges screen")
+	game._close_settings()
+
+	game.show_season_pass()
+	await process_frame
+	await game._change_language("zh-Hans")
+	await process_frame
+	check(game.current_screen_name == "season_pass", "M26: _change_language preserves season_pass screen")
+	game._close_settings()
+	game.lang = "en"
+	game.profile.language = "en"
+
+	# 3. Special-mode DefeatReturnBtn label & _leave_battle routing
+	game.begin_abyss_battle()
+	await process_frame
+	game.combat.state.phase = "lost"
+	game.show_battle()
+	await process_frame
+	var def_btn: Button = game.root.find_child("DefeatReturnBtn", true, false) as Button
+	check(def_btn != null and def_btn.text == game.t("ui.return_challenges"), "M26: Abyss DefeatReturnBtn shows Return to Challenges")
+	game._leave_battle()
+	await process_frame
+	check(game.current_screen_name == "challenges", "M26: Abyss _leave_battle routes to challenges")
+
+	# 4. Draft Arena localized deck summary
+	game.profile.draft_arena = {"active": true, "round": 8, "wins": 0, "losses": 0, "deck": ["strike", "emberClaw", "gale_barrier"], "current_pool": []}
+	game._camp_screen._show_draft_battle_ready()
+	await process_frame
+	check(not _find_label_containing(game.root, "emberClaw"), "M26: Draft Arena deck summary hides raw card IDs")
+	check(_find_label_containing(game.root, game._card_name(game.content.card("emberClaw"), "emberClaw")), "M26: Draft Arena deck summary shows localized card names")
+
+	# 5. Camp: Astral Roots dust confirmation, Spiritual Roots info modal, Alchemy herb costs
+	game.camp_tab = "character"
+	game.show_camp()
+	await process_frame
+	check(game.root.find_child("AstralRootsCostSub", true, false) != null, "M26: AstralRootsCostSub renders")
+	var att_m: Button = game.root.find_child("AttuneBtn_metal", true, false) as Button
+	if att_m != null:
+		tap_button(att_m, "AttuneBtn_metal")
+		await process_frame
+		var dust_m: Node = game.overlay.get_node_or_null("AstralDustConfirmModal")
+		check(dust_m != null, "M26: AttuneBtn_metal opens AstralDustConfirmModal when sparks == 0")
+		var dust_c: Button = dust_m.find_child("AstralDustCancelBtn", true, false) as Button if dust_m != null else null
+		if dust_c != null:
+			tap_button(dust_c, "AstralDustCancelBtn")
+			await process_frame
+	check(int(game.profile.spirit_dust) == 80, "M26: Cancelling AstralDustConfirmModal preserves Spirit Dust")
+
+	var sr_info: Button = game.root.find_child("SpiritualRootsInfoBtn", true, false) as Button
+	check(sr_info != null and sr_info.size.x >= 44.0 and sr_info.size.y >= 44.0, "M26: SpiritualRootsInfoBtn is >= 44x44pt")
+	if sr_info != null:
+		tap_button(sr_info, "SpiritualRootsInfoBtn")
+		await process_frame
+		var sr_m: Node = game.overlay.get_node_or_null("SpiritualRootsInfoModal")
+		check(sr_m != null, "M26: SpiritualRootsInfoModal opens cleanly")
+		var sr_x: Button = sr_m.find_child("SpiritualRootsInfoCloseBtn", true, false) as Button if sr_m != null else null
+		if sr_x != null:
+			tap_button(sr_x, "SpiritualRootsInfoCloseBtn")
+			await process_frame
+	check(game.root.find_child("PillCostLabel_qi_pill", true, false) != null, "M26: Alchemy Cauldron renders PillCostLabel_qi_pill")
 
 	game.lang = saved_lang
 	game.profile = saved_prof

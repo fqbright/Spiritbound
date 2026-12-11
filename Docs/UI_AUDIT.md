@@ -20,7 +20,31 @@ holding a phone. Nothing here would have failed a headless test — a 26-pixel-t
 Thresholds are borrowed, not invented: 44x44 pt is Apple's HIG minimum for a hit target; 4.5:1 and
 3.0:1 are WCAG 2.1 AA for normal and large text.
 
-## Measured state (Milestone #025 — 14 screens × 2 locales = 28 audits)
+## Measured state (Milestone #026 — 14 screens × 2 locales = 28 audits)
+
+Milestone #026 resolved all code-solvable P0, P1, and P2 gameplay, economy, combat-engine, navigation, persistence, and bilingual mobile UX bugs surfaced in the Milestone #025 Playtest Report: deferred Shop `upgrade_stone` currency deduction & quest credit via `before_apply` in `show_deck_upgrade()` and blocked maxed-deck purchases with `ui.shop_upgrade_stone_all_maxed` while preserving discounted button pricing; unified win-streak & career-stats recording inside `SpiritGame._record_battle_result()` with session-idempotent `battle_result_recorded_session` gating, Campaign-only elite/boss/Hall-of-Fame classification, deduplicated `elites_slain`/`bosses_slain`, and zero-stakes isolation (`_is_zero_stakes_battle()`) for Sandbox Practice, Training Dummy, and Lethal Puzzles; fixed `"gale"`/`"wind"` and `"water"`/`"frost"` archetype parity across `combat.gd` and `ShopDeckScreen` (`_evaluate_deck_archetype`, `_calc_preset_archetype` migrated to `UI_TEXT`), invalidated `undo_state` on `use_alchemy_pill()`, `claim_epiphany()`, `cast_ultimate()`, and `activate_familiar_ultimate()`, tracked `stats.shield_gained` across familiar ultimate / shield pills / epiphany shield, and scaled `elixir_focus` Turn-1 draw by `2 * c_eng`; preserved `title`, `challenges`, and `season_pass` across `_change_language()`; unified special-mode `_battle_return_destination()` across `DefeatReturnBtn`, `_leave_battle()`, and Sandbox Practice wins while preserving `current_map_chapter` in Draft Arena; localized Draft Arena deck summaries (`_localized_deck_summary()`), added explicit Astral Roots cost subtitle & 44pt HIG `AstralDustConfirmModal` for 40-Dust fallback, added 44×44 `SpiritualRootsInfoBtn` & `SpiritualRootsInfoModal`, rendered localized Alchemy Cauldron herb ingredient costs, tracked Compendium card discovery on Shop Exchange crafting & Hero Switch, persisted `spiritCompass` +15 Gold fork bonus with `earn_gold` quest progress, and uplifted remaining 9pt labels in Shop Exchange and Camp Card Fusion to 10pt.
+
+| Screen | `zh-Hans` touch<44 | `en` touch<44 | cut off / overflow | low contrast | truncated | `≤ 8pt` nodes |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 01 map | 0 | 0 | 0 | 0 | 0 | 0 |
+| 02 battle | 0 | 0 | 0 | 0 | 0 | 0 |
+| 03 rewards | 0 | 0 | 0 | 0 | 0 | 0 |
+| 04 shop | 0 | 0 | 0 | 0 | 0 | 0 |
+| 05 deck | 0 | 0 | 0 | 0 | 0 | 0 |
+| 06 camp | 0 | 0 | 0 | 0 | 0 | 0 |
+| 07 treasury | 0 | 0 | 0 | 0 | 0 | 0 |
+| 08 codex | 0 | 0 | 0 | 0 | 0 | 0 |
+| 09 challenges | 0 | 0 | 0 | 0 | 0 | 0 |
+| 10 title | 0 | 0 | 0 | 0 | 0 | 0 |
+| 11 account setup | 0 | 0 | 0 | 0 | 0 | 0 |
+| 12 settings modal | 0 | 0 | 0 | 0 | 0 | 0 |
+| 13 season pass | 0 | 0 | 0 | 0 | 0 | 0 |
+| 14 deck expanded | 0 | 0 | 0 | 0 | 0 | 0 |
+| **total (28 audits)** | **0** | **0** | **0** | **0** | **0** | **0** |
+
+Font-size distribution across all 28 audits: **0** nodes at ≤ 8pt, **22** nodes at 9pt (unchanged — only the 22 compact 5-card Battle fan card labels; 13 of 14 screens have zero 9pt nodes), **660** at 10pt, **298** at 11pt, **693** at 12pt+.
+
+## Historical measured state (Milestone #025 — 14 screens × 2 locales = 28 audits)
 
 Milestone #025 closed every remaining code-solvable P0, P1, and P2 bug from the Milestone #024 Playtest Report: added shared `BattleScreen.prepare_battle_session()` and `_clear_all_mode_flags()` across `begin_battle()`, all 13 special-mode launchers, and `_leave_battle()` (eliminating stale `in_*` mode flag and `active_modifier` leaks on entry/retreat); added `battle_session` / `screen_generation` / single-claim / in-flight guards to `_advance_to_reward()`, `_animate_finishing_blow()` (including `reduce_motion` slow-mo bypass), `RewardsScreen` (`_auto_handle_chest`, `_open_chest`, `show_reward_details`, `_auto_handle_card_reward`, `_finish_reward`, `_auto_handle_stage_event`), `_show_branch_picker()`, and `_buy_season_pass()` / `_restore_season_pass()`; strictly isolated Auto-Battle & special-mode reward routing across all 9 non-campaign modes (`RewardReturnChallengesBtn` with 0 Stamina spent and `profile.position` preserved); rebalanced `phantom_arena_encounter()` and `world_event_encounter()` to chapter-scaled parity via `_chapter_factor()`; removed sentinel chapter prefixes (`99-`..`999-`) from special-mode `BattleStageLabel` headers with live encounter resolution for Phantom Arena, Ghost Arena, Draft Arena, and Sandbox sub-modes; added `card_inscriptions` & `card_affixes` readout plus a 44pt HIG `FoilConfirmModal` confirmation dialog in `CardDetailModal`; and migrated all remaining inline `zh-Hans`/`en` ternaries to `UI_TEXT`.
 

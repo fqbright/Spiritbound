@@ -2882,6 +2882,59 @@ func run() -> void:
 	if _m24_had_bak:
 		FileAccess.open(SpiritSave.PATH + ".bak", FileAccess.WRITE).store_string(_m24_bak_raw)
 
+	# Milestone #026: Gale archetype trigger, Undo invalidation & Shield stats consistency
+	var c_m26_gale := SpiritCombat.new(content)
+	c_m26_gale.create(2601, encounter(40, 6), ["gale_barrier", "windReverb", "zephyr_blade", "cyclone_veil", "strike", "ward"], 60)
+	check(str(c_m26_gale.state.get("deck_archetype", "")) == "archetype_wind",
+		"M26: 4+ gale non-Starter cards activate deck_archetype == 'archetype_wind'")
+
+	# Undo invalidation on use_alchemy_pill + shield_gained stat
+	var c_m26_pill := SpiritCombat.new(content)
+	c_m26_pill.create(2602, encounter(40, 6), content.raw.startingDeck, 60)
+	_force_hand(c_m26_pill, "strike")
+	c_m26_pill.state.energy = 3
+	c_m26_pill.play(0, 0)
+	check(c_m26_pill.can_undo(), "M26: can_undo() is true after card play before pill")
+	var m26_sh_pill: int = int(c_m26_pill.state.stats.get("shield_gained", 0))
+	check(c_m26_pill.use_alchemy_pill("iron_shield_pill"), "M26: iron_shield_pill succeeds")
+	check(not c_m26_pill.can_undo(), "M26: use_alchemy_pill() invalidates undo_state")
+	check(int(c_m26_pill.state.stats.get("shield_gained", 0)) == m26_sh_pill + 25, "M26: iron_shield_pill increments stats.shield_gained by +25")
+
+	# Undo invalidation on claim_epiphany + shield_gained stat
+	var c_m26_ep := SpiritCombat.new(content)
+	c_m26_ep.create(2603, encounter(40, 6), content.raw.startingDeck, 60)
+	_force_hand(c_m26_ep, "strike")
+	c_m26_ep.state.energy = 3
+	c_m26_ep.play(0, 0)
+	c_m26_ep.state.epiphany_triggered = true
+	c_m26_ep.state.epiphany_claimed = false
+	var m26_sh_ep: int = int(c_m26_ep.state.stats.get("shield_gained", 0))
+	check(c_m26_ep.claim_epiphany("shield"), "M26: claim_epiphany('shield') succeeds")
+	check(not c_m26_ep.can_undo(), "M26: claim_epiphany() invalidates undo_state")
+	check(int(c_m26_ep.state.stats.get("shield_gained", 0)) == m26_sh_ep + 15, "M26: claim_epiphany('shield') increments stats.shield_gained by +15")
+
+	# Undo invalidation on cast_ultimate
+	var c_m26_ult := SpiritCombat.new(content)
+	c_m26_ult.create(2604, encounter(40, 6), content.raw.startingDeck, 60)
+	_force_hand(c_m26_ult, "strike")
+	c_m26_ult.state.energy = 3
+	c_m26_ult.play(0, 0)
+	c_m26_ult.state.qi_gauge = 100
+	check(c_m26_ult.cast_ultimate(0), "M26: cast_ultimate() succeeds")
+	check(not c_m26_ult.can_undo(), "M26: cast_ultimate() invalidates undo_state")
+
+	# Undo invalidation on activate_familiar_ultimate + shield_gained (+14)
+	var c_m26_fam := SpiritCombat.new(content)
+	c_m26_fam.create(2605, encounter(40, 6), content.raw.startingDeck, 60)
+	_force_hand(c_m26_fam, "strike")
+	c_m26_fam.state.energy = 3
+	c_m26_fam.play(0, 0)
+	c_m26_fam.state.familiar_qi = 100
+	var m26_sh_fam: int = int(c_m26_fam.state.stats.get("shield_gained", 0))
+	check(bool(c_m26_fam.activate_familiar_ultimate().get("ok", false)), "M26: activate_familiar_ultimate() succeeds")
+	check(not c_m26_fam.can_undo(), "M26: activate_familiar_ultimate() invalidates undo_state")
+	check(int(c_m26_fam.state.stats.get("shield_gained", 0)) == m26_sh_fam + 14, "M26: activate_familiar_ultimate() increments stats.shield_gained by +14")
+
 	print("SPIRITBOUND TESTS: %d checks, %d failures" % [checks,failures])
 	await process_frame
 	await create_timer(0.25).timeout
