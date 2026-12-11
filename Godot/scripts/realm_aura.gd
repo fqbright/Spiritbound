@@ -22,16 +22,29 @@ func _process(delta: float) -> void:
 	rot += delta * (0.8 + float(realm_tier) * 0.2)
 	queue_redraw()
 
+func get_ellipse_radii() -> Vector2:
+	return Vector2(size.x * 0.44, size.y * 0.38)
+
+func _draw_ellipse_ring(center: Vector2, rx: float, ry: float, col: Color, width: float, segments: int = 40) -> void:
+	var seg_count: int = maxi(8, segments)
+	var pts := PackedVector2Array()
+	pts.resize(seg_count + 1)
+	for i in range(seg_count + 1):
+		var a: float = float(i) * (TAU / float(seg_count))
+		pts[i] = center + Vector2(cos(a) * rx, sin(a) * ry)
+	draw_polyline(pts, col, width, true)
+
 func _draw() -> void:
 	var center := size * 0.5
 	var tier := clampi(realm_tier, 0, 5)
 	var col: Color = REALM_COLORS[tier]
-	var rx := size.x * 0.44
-	var ry := size.y * 0.38
+	var radii: Vector2 = get_ellipse_radii()
+	var rx: float = radii.x
+	var ry: float = radii.y
 
 	# Elliptical ground perspective aura
 	var base_ring_col := Color(col.r, col.g, col.b, 0.35)
-	draw_arc(center, rx, 0.0, TAU, 32, base_ring_col, 2.0)
+	_draw_ellipse_ring(center, rx, ry, base_ring_col, 2.0, 40)
 
 	# Tier-specific orbital formations
 	var points := 4 + tier * 2
@@ -44,7 +57,7 @@ func _draw() -> void:
 	if tier >= 3:
 		# Inner rotating sacred ring for Nascent Soul and above
 		var inner_col := Color(col.r, col.g, col.b, 0.5)
-		draw_arc(center, rx * 0.65, 0.0, TAU, 24, inner_col, 1.5)
+		_draw_ellipse_ring(center, rx * 0.65, ry * 0.65, inner_col, 1.5, 32)
 
 	if tier == 5:
 		# Tribulation Taiji Core

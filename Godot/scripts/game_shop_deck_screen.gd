@@ -897,8 +897,8 @@ func _shop_specialties_shelf() -> Control:
 
 		var item_name: String = str(item.get("en" if g.lang == "en" else "zh", ""))
 		var item_desc: String = str(item.get("detail_en" if g.lang == "en" else "detail_zh", ""))
-		texts.add_child(g._label(item_name, 11, g.TEXT))
-		texts.add_child(g._label(item_desc, 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+		texts.add_child(g._label(item_name, 12, g.TEXT))
+		texts.add_child(g._label(item_desc, 11, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 
 		var p_gold: int = int(item.get("price_gold", 0))
 		if str(item.get("id", "")) == "upgrade_stone" and p_gold > 0:
@@ -992,7 +992,7 @@ func _build_shop_exchange(page: VBoxContainer) -> void:
 	var recycle_header := VBoxContainer.new()
 	recycle_header.add_theme_constant_override("separation", 2)
 	recycle_header.add_child(g._label(g.t("ui.shop_recycle_card"), 14, g.GOLD))
-	recycle_header.add_child(g._label(g.content.ui("tutorial.card_exchange.desc", g.lang), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	recycle_header.add_child(g._label(g.content.ui("tutorial.card_exchange.desc", g.lang), 11, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	content_box.add_child(recycle_header)
 
 	var recycle_list := VBoxContainer.new()
@@ -2118,11 +2118,17 @@ func show_deck() -> void:
 			kind_chips.add_child(chip)
 		drawer.add_child(kind_chips)
 
-		# 6. Element Filter Chips
+		# 6. Element Filter Chips (compact single-row horizontal scroll so deck cards stay visible)
+		var elem_scroll := TouchScrollContainer.new()
+		elem_scroll.name = "DeckElementScroll"
+		elem_scroll.allow_horizontal = true
+		elem_scroll.allow_vertical = false
+		elem_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		elem_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		elem_scroll.custom_minimum_size = Vector2(0, 48)
 		var elem_chips := GridContainer.new()
 		elem_chips.name = "DeckElementChips"
-		elem_chips.columns = 3
-		elem_chips.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		elem_chips.columns = 9
 		elem_chips.add_theme_constant_override("h_separation", 4)
 		elem_chips.add_theme_constant_override("v_separation", 4)
 		for item in [
@@ -2139,22 +2145,23 @@ func show_deck() -> void:
 			var e_id: String = item[0]
 			var e_name: String = item[1]
 			var active: bool = g.deck_filter_element == e_id
-			var chip := g._button(e_name, func(): g.deck_filter_element = e_id; show_deck(), Color("164b46") if active else Color("112226"), Vector2(0, 44))
+			var chip := g._button(e_name, func(): g.deck_filter_element = e_id; show_deck(), Color("164b46") if active else Color("112226"), Vector2(56, 44))
 			chip.name = "DeckElemChip_%s" % e_id
 			chip.add_theme_font_size_override("font_size", 11)
 			if active:
 				chip.add_theme_color_override("font_color", Color("fff5dc"))
-			chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			chip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 			for st_name in ["normal", "hover", "pressed", "disabled"]:
 				var sb: StyleBox = chip.get_theme_stylebox(st_name)
 				if sb is StyleBoxFlat:
-					(sb as StyleBoxFlat).content_margin_left = 4
-					(sb as StyleBoxFlat).content_margin_right = 4
+					(sb as StyleBoxFlat).content_margin_left = 8
+					(sb as StyleBoxFlat).content_margin_right = 8
 					if active and st_name != "disabled":
 						(sb as StyleBoxFlat).border_color = g.GOLD
 						(sb as StyleBoxFlat).set_border_width_all(2)
 			elem_chips.add_child(chip)
-		drawer.add_child(elem_chips)
+		elem_scroll.add_child(elem_chips)
+		drawer.add_child(elem_scroll)
 
 		# 7. Synergy Compass & Deck Analytics
 		_render_archetype_synergy_compass(drawer)
@@ -3219,7 +3226,7 @@ func _tab_bar(tabs: Array, active: String, on_pick: Callable) -> Control:
 		var font_sz: int = base_font_sz
 		if g.font_cjk:
 			btn.add_theme_font_override("font", g.font_cjk)
-			while font_sz > 9 and g.font_cjk.get_string_size(label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_sz).x > approx_tab_w - 6.0:
+			while font_sz > 10 and g.font_cjk.get_string_size(label_text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_sz).x > approx_tab_w - 6.0:
 				font_sz -= 1
 		btn.add_theme_font_size_override("font_size", font_sz)
 		btn.add_theme_color_override("font_color", Color("fff5dc") if is_active else g.MUTED)

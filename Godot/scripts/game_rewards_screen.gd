@@ -14,13 +14,14 @@ func _init(game: SpiritGame) -> void:
 	g = game
 
 func show_reward() -> void:
+	g.current_screen_name = "reward"
 	g._clear(); g._play_music(false)
 	g._add_screen_atmosphere(Color("dab56e"), "lantern-marsh-v1.jpg", 0.17)
 	# Idempotent fallback settlement (primary settlement runs in _record_battle_result on win)
 	g._settle_battle_card_mastery(true)
 	var page := g._create_page(10)
 	page.alignment = BoxContainer.ALIGNMENT_CENTER
-	page.add_child(g._label(g.t("ui.battle_won"), 26, g.TEXT, HORIZONTAL_ALIGNMENT_CENTER))
+	page.add_child(g._display_label(g.t("ui.battle_won"), 26, g.TEXT, HORIZONTAL_ALIGNMENT_CENTER))
 	_spawn_victory_coin_fountain(page)
 	_spawn_victory_spirit_radiance(page)
 	g.play_sfx("battle_victory")
@@ -99,7 +100,7 @@ func show_reward() -> void:
 
 	var open := g._button(g.t("ui.open_chest"), Callable(), g.EMBER, Vector2(220, 52))
 	open.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	open.pressed.connect(func(): _open_chest(chest, atlas, open))
+	g._bind_touch_guard(open, func(): _open_chest(chest, atlas, open))
 	page.add_child(open)
 	if g.auto_battle_active:
 		_auto_handle_chest(chest, atlas, open)
@@ -696,12 +697,13 @@ func _grant_stage_rewards() -> void:
 	SpiritSave.write(g.profile)
 
 func show_reward_details() -> void:
+	g.current_screen_name = "reward"
 	g._clear(); g._play_music(false)
 	g._add_screen_atmosphere(Color("dab56e"), "lantern-marsh-v1.jpg", 0.16)
 	_reward_details_gen = g.screen_generation
 	_reward_details_claimed = false
 	var page := g._create_page(8)
-	page.add_child(g._label(g.t("ui.battle_won"), 24, g.TEXT, HORIZONTAL_ALIGNMENT_CENTER))
+	page.add_child(g._display_label(g.t("ui.battle_won"), 24, g.TEXT, HORIZONTAL_ALIGNMENT_CENTER))
 
 	var aux_grid := GridContainer.new()
 	aux_grid.name = "RewardAuxActionsGrid"
@@ -1139,6 +1141,7 @@ func _finish_reward() -> void:
 		return
 	_finishing_reward_gen = gen
 	SpiritSave.write(g.profile)
+	g.combat = null
 	if not _is_campaign_reward():
 		if g.auto_battle_active:
 			g.auto_battle_active = false

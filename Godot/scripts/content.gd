@@ -4702,18 +4702,30 @@ const UI_TEXT = {
 	"ui.countdown_hours_mins_fmt": {"zh-Hans":"%d时%02d分", "en":"%dh%02dm"}
 }
 
-static func load_game_font() -> Font:
+static func load_body_font() -> Font:
+	var cjk_font: FontFile = load("res://assets/fonts/LXGWWenKai-Medium.ttf")
+	if cjk_font:
+		return cjk_font
+	var en_font: FontFile = load("res://assets/fonts/Cinzel-SemiBold.ttf")
+	if en_font:
+		return en_font
+	return null
+
+static func load_display_font() -> Font:
 	var en_font: FontFile = load("res://assets/fonts/Cinzel-SemiBold.ttf")
 	var cjk_font: FontFile = load("res://assets/fonts/LXGWWenKai-Medium.ttf")
 	if en_font and cjk_font:
 		var arr: Array[Font] = [cjk_font]
 		en_font.fallbacks = arr
 		return en_font
-	elif cjk_font:
-		return cjk_font
 	elif en_font:
 		return en_font
+	elif cjk_font:
+		return cjk_font
 	return null
+
+static func load_game_font() -> Font:
+	return load_body_font()
 
 static func ui_text(key: String, lang_code: String = "zh-Hans") -> String:
 	var entry: Dictionary = UI_TEXT.get(key, {})

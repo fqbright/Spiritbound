@@ -109,7 +109,7 @@ func test_deck_element_filters_cover_all_core_json_elements() -> void:
 		var elem_grid: GridContainer = game.root.find_child("DeckElementChips", true, false) as GridContainer
 		assert_not_null(elem_grid, "[%s] DeckElementChips GridContainer exists" % lang_code)
 		if elem_grid != null:
-			assert_eq(elem_grid.columns, 3, "[%s] DeckElementChips uses 3 columns for 9 chips" % lang_code)
+			assert_eq(elem_grid.columns, 9, "[%s] DeckElementChips uses 9 columns in compact horizontal scroll for 9 chips" % lang_code)
 			assert_eq(elem_grid.get_child_count(), 9, "[%s] DeckElementChips renders 9 element chips" % lang_code)
 			assert_null(elem_grid.find_child("DeckElemChip_", true, false), "[%s] Broken empty '' filter chip is removed" % lang_code)
 			for chip_id: String in ["all", "spirit", "fire", "water", "gale", "stone", "poison", "thunder", "void"]:

@@ -9,11 +9,13 @@ var chapter_title: String = "青云初试"
 var realm_sub: String = ""
 var _lang: String = "zh-Hans"
 var _font: Font = null
+var _display_font: Font = null
 
-func _init(chap: int = 1, title: String = "", sub: String = "", lang_code: String = "zh-Hans", font: Font = null) -> void:
+func _init(chap: int = 1, title: String = "", sub: String = "", lang_code: String = "zh-Hans", font: Font = null, display_font: Font = null) -> void:
 	chapter_num = chap
 	_lang = lang_code
 	_font = font
+	_display_font = display_font
 	if not title.is_empty():
 		chapter_title = title
 	elif _lang == "en":
@@ -24,7 +26,8 @@ func _init(chap: int = 1, title: String = "", sub: String = "", lang_code: Strin
 	z_index = 600
 
 func _ready() -> void:
-	var display_font: Font = _font if _font != null else SpiritContent.load_game_font()
+	var body_font: Font = _font if _font != null else SpiritContent.load_body_font()
+	var title_font: Font = _display_font if _display_font != null else SpiritContent.load_display_font()
 
 	var bg := ColorRect.new()
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -50,8 +53,8 @@ func _ready() -> void:
 	seal_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	seal_lbl.add_theme_font_size_override("font_size", 14)
 	seal_lbl.add_theme_color_override("font_color", Color("ffd700"))
-	if display_font != null:
-		seal_lbl.add_theme_font_override("font", display_font)
+	if body_font != null:
+		seal_lbl.add_theme_font_override("font", body_font)
 	vbox.add_child(seal_lbl)
 
 	# Chapter Heading
@@ -62,9 +65,9 @@ func _ready() -> void:
 	title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var title_fs: int = 28
-	if display_font != null:
-		title_lbl.add_theme_font_override("font", display_font)
-		while title_fs > 20 and display_font.get_string_size(title_lbl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, title_fs).x > 342.0 * 1.65:
+	if title_font != null:
+		title_lbl.add_theme_font_override("font", title_font)
+		while title_fs > 20 and title_font.get_string_size(title_lbl.text, HORIZONTAL_ALIGNMENT_LEFT, -1, title_fs).x > 342.0 * 1.65:
 			title_fs -= 1
 	title_lbl.add_theme_font_size_override("font_size", title_fs)
 	title_lbl.add_theme_color_override("font_color", Color("fef08a"))
@@ -81,8 +84,8 @@ func _ready() -> void:
 	sub_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub_lbl.add_theme_font_size_override("font_size", 13)
 	sub_lbl.add_theme_color_override("font_color", Color("94a3b8"))
-	if display_font != null:
-		sub_lbl.add_theme_font_override("font", display_font)
+	if body_font != null:
+		sub_lbl.add_theme_font_override("font", body_font)
 	vbox.add_child(sub_lbl)
 
 	# Smooth in-and-out curtain animation

@@ -113,15 +113,15 @@ func _claim_compendium_milestone(target: int) -> void:
 # real color as the border accent; undiscovered ones fall back to a flat, uninformative gray
 # so nothing about a locked entry's rarity or theme leaks through before it's actually found.
 func _compendium_row(badge: Control, title: String, detail: String, discovered: bool, accent: Color, locked_label := "") -> Control:
-	var panel := Panel.new()
-	panel.custom_minimum_size.y = 68
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size.y = 74
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var border: Color = accent if discovered else Color("2a3d42")
 	panel.add_theme_stylebox_override("panel", g._panel(Color("13282e") if discovered else Color("0e191d"), 12, border))
 
 	var pad := MarginContainer.new()
-	pad.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for side in ["left", "right"]: pad.add_theme_constant_override("margin_%s" % side, 10)
+	for side in ["top", "bottom"]: pad.add_theme_constant_override("margin_%s" % side, 6)
 	panel.add_child(pad)
 
 	var row := HBoxContainer.new()
@@ -140,7 +140,7 @@ func _compendium_row(badge: Control, title: String, detail: String, discovered: 
 	row.add_child(texts)
 	texts.add_child(g._label(title if discovered else (locked_label if not locked_label.is_empty() else g.t("ui.compendium_locked")), 13, g.TEXT if discovered else g.MUTED))
 	if discovered and not detail.is_empty():
-		var detail_lbl := g._label(detail, 10, g.JADE, HORIZONTAL_ALIGNMENT_LEFT, true)
+		var detail_lbl := g._label(detail, 11, g.JADE, HORIZONTAL_ALIGNMENT_LEFT, true)
 		detail_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		texts.add_child(detail_lbl)
 
@@ -558,7 +558,7 @@ func _build_compendium_achievements(list: VBoxContainer) -> void:
 
 		texts.add_child(g._label(g.content.ui(ach.descKey, g.lang), 10, g.JADE if unlocked else g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 		if not unlocked:
-			var bar := g._stat_bar(120.0, 14.0, progress, int(ach.target), g.GOLD, "%d / %d" % [progress, int(ach.target)], 9)
+			var bar := g._stat_bar(120.0, 16.0, progress, int(ach.target), g.GOLD, "%d / %d" % [progress, int(ach.target)], 10)
 			bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			texts.add_child(bar)
 
@@ -908,7 +908,7 @@ func _quest_section(title: String, list_name: String, reset_at: int) -> Control:
 		texts.add_child(g._label(g.content.quest_name(quest, g.lang), 12, g.TEXT))
 		# g._stat_bar sizes itself fixed-width (like the health bars it was built for); give it
 		# a sane floor and let size_flags stretch it across the row, or it renders at 0 width.
-		var bar := g._stat_bar(120.0, 16.0, progress, target, g.JADE if done else g.GOLD, "%d / %d" % [progress, target], 9)
+		var bar := g._stat_bar(120.0, 16.0, progress, target, g.JADE if done else g.GOLD, "%d / %d" % [progress, target], 10)
 		bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		texts.add_child(bar)
 
@@ -1056,7 +1056,7 @@ func _seven_day_journey_section() -> Control:
 	box.add_child(hdr)
 
 	# Progress bar
-	var bar := g._stat_bar(120.0, 14.0, claimed.size(), tasks.size(), Color("ffd700"), "%d / %d" % [claimed.size(), tasks.size()], 9)
+	var bar := g._stat_bar(120.0, 16.0, claimed.size(), tasks.size(), Color("ffd700"), "%d / %d" % [claimed.size(), tasks.size()], 10)
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_child(bar)
 
@@ -1177,7 +1177,7 @@ func _novice_journey_section() -> Control:
 	box.add_child(hdr)
 
 	# Progress bar
-	var bar := g._stat_bar(120.0, 14.0, claimed.size(), SpiritContent.NOVICE_JOURNEY_TASKS.size(), Color("ffd700"), "%d / %d" % [claimed.size(), SpiritContent.NOVICE_JOURNEY_TASKS.size()], 9)
+	var bar := g._stat_bar(120.0, 16.0, claimed.size(), SpiritContent.NOVICE_JOURNEY_TASKS.size(), Color("ffd700"), "%d / %d" % [claimed.size(), SpiritContent.NOVICE_JOURNEY_TASKS.size()], 10)
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_child(bar)
 
@@ -1223,9 +1223,9 @@ func _novice_journey_section() -> Control:
 
 		var rew_row := HBoxContainer.new()
 		rew_row.add_theme_constant_override("separation", 4)
-		rew_row.add_child(g._currency_amount("gold", int(task.gold), 13, g.GOLD, 9))
-		rew_row.add_child(g._currency_amount("jade", int(task.jade), 13, Color("78e9c0"), 9))
-		rew_row.add_child(g._currency_amount("dust", int(task.dust), 13, Color("c79bff"), 9))
+		rew_row.add_child(g._currency_amount("gold", int(task.gold), 13, g.GOLD, 10))
+		rew_row.add_child(g._currency_amount("jade", int(task.jade), 13, Color("78e9c0"), 10))
+		rew_row.add_child(g._currency_amount("dust", int(task.dust), 13, Color("c79bff"), 10))
 		inner.add_child(rew_row)
 
 		if is_ready:
@@ -1257,7 +1257,7 @@ func _login_reward_section() -> Control:
 	var days_logged: int = record.get("days", []).size()
 	var claimed: Array = record.get("claimed", [])
 
-	var bar := g._stat_bar(120.0, 16.0, days_logged, 7, g.JADE, g.tf("ui.login_reward_progress_fmt", days_logged), 9)
+	var bar := g._stat_bar(120.0, 16.0, days_logged, 7, g.JADE, g.tf("ui.login_reward_progress_fmt", days_logged), 10)
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	section.add_child(bar)
 
@@ -2055,6 +2055,23 @@ func _hero_spotlight_section() -> Control:
 	backdrop_halo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage_holder.add_child(backdrop_halo)
 
+	var pedestal_ring := TextureRect.new()
+	pedestal_ring.name = "HeroSpotlightPedestalRing"
+	pedestal_ring.texture = g._get_radial_glow_texture(
+		"camp_hero_dais_" + current_class_id,
+		Color(spotlight_halo_col.r, spotlight_halo_col.g, spotlight_halo_col.b, 0.34),
+		Color(g.GOLD.r, g.GOLD.g, g.GOLD.b, 0.16),
+		Color(0.04, 0.10, 0.12, 0.0),
+		64
+	)
+	pedestal_ring.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pedestal_ring.stretch_mode = TextureRect.STRETCH_SCALE
+	pedestal_ring.position = Vector2(6, 98)
+	pedestal_ring.size = Vector2(80, 22)
+	pedestal_ring.custom_minimum_size = Vector2(80, 22)
+	pedestal_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stage_holder.add_child(pedestal_ring)
+
 	var contact_shadow := TextureRect.new()
 	contact_shadow.name = "HeroSpotlightContactShadow"
 	contact_shadow.texture = g._get_radial_glow_texture(
@@ -2066,24 +2083,10 @@ func _hero_spotlight_section() -> Control:
 	)
 	contact_shadow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	contact_shadow.stretch_mode = TextureRect.STRETCH_SCALE
-	contact_shadow.position = Vector2(14, 104)
+	contact_shadow.position = Vector2(14, 102)
 	contact_shadow.size = Vector2(64, 16)
 	contact_shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	stage_holder.add_child(contact_shadow)
-
-	var pedestal_ring := Panel.new()
-	pedestal_ring.name = "HeroSpotlightPedestalRing"
-	pedestal_ring.position = Vector2(10, 100)
-	pedestal_ring.size = Vector2(72, 18)
-	pedestal_ring.custom_minimum_size = Vector2(72, 18)
-	pedestal_ring.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var ped_ring_style := g._panel(
-		Color(spotlight_halo_col.r, spotlight_halo_col.g, spotlight_halo_col.b, 0.14),
-		9,
-		Color(spotlight_halo_col.r, spotlight_halo_col.g, spotlight_halo_col.b, 0.72)
-	)
-	pedestal_ring.add_theme_stylebox_override("panel", ped_ring_style)
-	stage_holder.add_child(pedestal_ring)
 
 	var portrait_holder := Control.new()
 	portrait_holder.name = "HeroPortraitHolder"
@@ -3760,7 +3763,7 @@ func _season_pass_banner() -> Control:
 	progress_row.add_child(xp_lbl)
 	left.add_child(progress_row)
 
-	var bar := g._stat_bar(130.0, 10.0, xp_in_level, xp_req, g.GOLD, "", 9)
+	var bar := g._stat_bar(130.0, 10.0, xp_in_level, xp_req, g.GOLD, "", 10)
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.add_child(bar)
 
@@ -4930,11 +4933,11 @@ func show_leaderboard(default_category: String = "abyss") -> void:
 		var btn := g._button(tab_names[cat_id], Callable(), Color("122228"), Vector2(0, 44))
 		btn.name = "LeaderboardTab_" + cat_id
 		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		btn.pressed.connect(update_view.bind(cat_id))
+		g._bind_touch_guard(btn, update_view.bind(cat_id), 14.0, "tab_switch")
 		tab_buttons[cat_id] = btn
 		tab_row.add_child(btn)
 
-	refresh_btn.pressed.connect(func(): update_view.call(current_category[0]))
+	g._bind_touch_guard(refresh_btn, func(): update_view.call(current_category[0]), 14.0, "button")
 
 	var scope_names := {
 		"global": g.t("ui.leaderboard_scope_global"),
@@ -4944,7 +4947,7 @@ func show_leaderboard(default_category: String = "abyss") -> void:
 		var sbtn := g._button(scope_names[scope_id], Callable(), Color("122228"), Vector2(0, 44))
 		sbtn.name = "LeaderboardScope_" + scope_id
 		sbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		sbtn.pressed.connect(_set_leaderboard_scope.bind(scope_id, current_scope, update_view, current_category))
+		g._bind_touch_guard(sbtn, _set_leaderboard_scope.bind(scope_id, current_scope, update_view, current_category), 14.0, "tab_switch")
 		scope_buttons[scope_id] = sbtn
 		scope_row.add_child(sbtn)
 
@@ -4972,7 +4975,7 @@ func _meridian_cultivation_section() -> Control:
 	title_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title_box.add_theme_constant_override("separation", 2)
 	title_box.add_child(g._label(g.t("ui.meridian_title"), 14, g.GOLD, HORIZONTAL_ALIGNMENT_LEFT))
-	title_box.add_child(g._label(g.t("ui.meridian_sub"), 10, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
+	title_box.add_child(g._label(g.t("ui.meridian_sub"), 11, g.MUTED, HORIZONTAL_ALIGNMENT_LEFT, true))
 	top_row.add_child(title_box)
 
 	var unlocked: bool = int(g.profile.unlocked) >= 15
@@ -5173,10 +5176,10 @@ func show_meridian_modal() -> void:
 		"nodes_list": nodes_list,
 	}
 
-	reset_btn.pressed.connect(func():
+	g._bind_touch_guard(reset_btn, func():
 		g.reset_meridians()
 		_refresh_meridian_modal(str(meridian_state["current_branch"]), meridian_state)
-	)
+	, 14.0, "button")
 
 	for b in branches:
 		var branch_key: String = b
@@ -5190,7 +5193,7 @@ func show_meridian_modal() -> void:
 			if sb is StyleBoxFlat:
 				(sb as StyleBoxFlat).content_margin_left = 4
 				(sb as StyleBoxFlat).content_margin_right = 4
-		tab_b.pressed.connect(func(): _refresh_meridian_modal(branch_key, meridian_state))
+		g._bind_touch_guard(tab_b, func(): _refresh_meridian_modal(branch_key, meridian_state), 14.0, "tab_switch")
 		tab_buttons[branch_key] = tab_b
 		tab_row.add_child(tab_b)
 
@@ -5279,11 +5282,11 @@ func _refresh_meridian_modal(branch: String, state: Dictionary) -> void:
 		up_btn.name = "MeridianUpgradeBtn_" + node_id
 		up_btn.disabled = is_max or (cur_dust < cost)
 		var target_id: String = node_id
-		up_btn.pressed.connect(func():
+		g._bind_touch_guard(up_btn, func():
 			var ok: bool = g.upgrade_meridian_node(target_id)
 			if ok:
 				_refresh_meridian_modal(str(state["current_branch"]), state)
-		)
+		, 14.0, "button")
 		c_bot.add_child(up_btn)
 		card_v.add_child(c_bot)
 
@@ -6193,7 +6196,7 @@ func show_card_fusion_modal() -> void:
 		var card_btn := g._button(g.tf("ui.card_fusion_opt_fmt", [c_name, c_cost]), Callable(), Color("132d36"), Vector2(0, 44))
 		card_btn.name = "CardFusionOptBtn_%d" % idx
 		card_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		card_btn.pressed.connect(func():
+		g._bind_touch_guard(card_btn, func():
 			if pick_state.c1 == idx:
 				pick_state.c1 = -1
 			elif pick_state.c2 == idx:
