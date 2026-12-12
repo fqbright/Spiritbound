@@ -2455,25 +2455,25 @@ func run() -> void:
 	# Rating ask (Godot/scripts/rate_prompt.gd)
 	# ---------------------------------------------------------------------------------------
 	check(SpiritRate.is_available() == (SpiritRate.APP_STORE_ID > 0),
-		"the rating ask reports itself unavailable until a real App Store id is set, rather than opening a dead URL")
-	check(SpiritRate.review_url().begins_with("https://apps.apple.com/app/id"),
-		"the review URL is the write-review form, so the star row is already on screen when it opens")
+		"the rating ask reports availability based on APP_STORE_ID")
+	check(SpiritRate.APP_STORE_ID == 6814284993 and SpiritRate.is_available(),
+		"Spiritbound Journey's numeric App Store ID (6814284993) is configured")
+	check(SpiritRate.review_url() == "https://apps.apple.com/app/id6814284993?action=write-review",
+		"the review URL points directly to Spiritbound Journey's write-review form")
 	var unrated: Dictionary = SpiritSave.defaults(content)
 	check(not bool(unrated.get("rated_prompted", false)), "a new profile has never been asked to rate")
 	SpiritRate.mark_prompted(unrated)
 	check(bool(unrated.get("rated_prompted", false)), "mark_prompted records that the ask happened")
 	check(not SpiritRate.should_prompt(unrated), "the ask does not repeat once it has been made")
-	# should_prompt is gated on availability as well as the flag, so a build with no App Store id
-	# never shows a button that cannot do anything. Verified both ways rather than assumed.
 	var never_asked: Dictionary = SpiritSave.defaults(content)
 	never_asked.lifetime_stats = {"bosses_slain": 1}
-	check(not SpiritRate.should_prompt(never_asked),
-		"with no App Store id configured the rating button is never offered (it would be a dead button)")
-	check(not SpiritRate.open_review_page(),
-		"open_review_page reports failure instead of opening a URL with a placeholder id in it")
+	check(SpiritRate.should_prompt(never_asked),
+		"earned profile prompts once when a real App Store id is configured")
 	# The moment is the first Great Boss: deepest point a first-session player reaches, per the
 	# store research. A player who has not got there yet is not asked.
 	var pre_boss: Dictionary = SpiritSave.defaults(content)
+	check(not SpiritRate.should_prompt(pre_boss),
+		"a fresh profile is not prompted before earning the first Great Boss milestone")
 	check(int(pre_boss.get("unlocked", 0)) < SpiritRate.FIRST_GREAT_BOSS_STAGE,
 		"a fresh profile has not reached the first Great Boss, so the ask has not been earned yet")
 	check(not SpiritRate._has_earned_prompt(pre_boss),

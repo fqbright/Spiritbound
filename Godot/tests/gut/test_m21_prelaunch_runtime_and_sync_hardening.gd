@@ -643,19 +643,20 @@ func test_w4_w5_rate_prompt_hud_badge_anchoring_and_bilingual_keys() -> void:
 	assert_true(del_zh != "ui.account_deleting" and not del_zh.is_empty(), "ui.account_deleting localized in zh-Hans")
 	assert_true(del_en != "ui.account_deleting" and not del_en.is_empty(), "ui.account_deleting localized in en")
 
-	# 2. SpiritRate._has_earned_prompt() stat paths + fail-closed APP_STORE_ID == 0
+	# 2. SpiritRate._has_earned_prompt() stat paths + real APP_STORE_ID (6814284993)
 	var fresh: Dictionary = SpiritSave.defaults(content)
 	assert_false(SpiritRate._has_earned_prompt(fresh), "Fresh profile has not earned rating prompt")
+	assert_false(SpiritRate.should_prompt(fresh), "Fresh profile should not prompt before earning Great Boss")
 
 	var p_career: Dictionary = SpiritSave.defaults(content)
 	p_career.career_stats.bosses_slain = 1
 	assert_true(SpiritRate._has_earned_prompt(p_career), "career_stats.bosses_slain > 0 earns prompt")
-	assert_false(SpiritRate.should_prompt(p_career), "should_prompt stays fail-closed when APP_STORE_ID == 0")
+	assert_true(SpiritRate.should_prompt(p_career), "should_prompt activates once earned with live APP_STORE_ID")
 
 	var p_lifetime: Dictionary = SpiritSave.defaults(content)
 	p_lifetime.lifetime_stats = {"defeat_great_boss": 1}
 	assert_true(SpiritRate._has_earned_prompt(p_lifetime), "lifetime_stats.defeat_great_boss > 0 earns prompt")
-	assert_false(SpiritRate.should_prompt(p_lifetime), "should_prompt stays fail-closed when APP_STORE_ID == 0")
+	assert_true(SpiritRate.should_prompt(p_lifetime), "should_prompt activates for lifetime_stats boss kill with live APP_STORE_ID")
 
 	var p_legacy: Dictionary = SpiritSave.defaults(content)
 	p_legacy.lifetime_stats = {"bosses_slain": 1}

@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/volt_shield.png-30f99d349c8d77968f77d79319604
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.88
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

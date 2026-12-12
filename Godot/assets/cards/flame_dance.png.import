@@ -15,9 +15,9 @@ dest_files=["res://.godot/imported/flame_dance.png-6360cea29dd7bbc5da7984b8a7551
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.88
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1

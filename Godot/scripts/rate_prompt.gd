@@ -12,11 +12,8 @@ class_name SpiritRate
 # first launch, switching apps once, at a moment the player has just earned, is an acceptable
 # trade for not blocking the feature on a plugin.
 
-# Must be set to the real numeric App Store id before this does anything. It cannot be known
-# until the app exists in App Store Connect, so it is deliberately left at 0 with
-# `is_available()` returning false rather than shipping a URL that 404s — see
-# Docs/NOTIFICATIONS.md's "before you submit" list.
-const APP_STORE_ID := 0
+# Numeric Apple App Store ID for Spiritbound Journey (com.jiacong.spiritbound).
+const APP_STORE_ID := 6814284993
 
 # The stage the first Great Boss sits on. Used only to describe the moment in comments/tests; the
 # actual trigger is `pending_rewards.great_boss_kill`, which is set by the reward flow itself.
