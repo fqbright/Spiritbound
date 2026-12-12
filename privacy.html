@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Spiritbound Journey — Privacy Policy / 隐私保护指引</title>
+  <style>
+    :root { --bg: #081216; --card: #0e1d22; --border: #2a464e; --gold: #e2c275; --text: #e7efe9; --muted: #9eb3b0; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", sans-serif; background: var(--bg); color: var(--text); line-height: 1.65; }
+    main { max-width: 780px; margin: 0 auto; padding: 36px 20px 64px; }
+    h1 { color: var(--gold); margin-bottom: 4px; font-size: 1.9rem; }
+    h2 { color: var(--gold); margin-top: 28px; font-size: 1.2rem; }
+    .meta { color: var(--muted); font-size: 0.92rem; margin-bottom: 24px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 24px; margin-bottom: 24px; }
+    a { color: #7fe0c3; }
+    nav { margin-bottom: 24px; font-size: 0.95rem; }
+    nav a { margin-right: 16px; text-decoration: none; }
+  </style>
+</head>
+<body>
+<main>
+  <nav><a href="./index.html">Home</a> <a href="./privacy.html">Privacy Policy</a> <a href="./support.html">Support</a></nav>
+  <h1>Spiritbound Journey — Privacy Policy</h1>
+  <p class="meta">Effective Date: December 11, 2026 &middot; Developer: Jiacong Xu</p>
+
+  <div class="card">
+    <p><strong>Spiritbound Journey</strong> (<em>《灵界之契：修仙卡牌》</em>) respects and protects your privacy.</p>
+
+    <h2>1. Account Identifiers &amp; Cloud Saves</h2>
+    <p>You can play immediately in offline Guest mode without creating an account. When you optionally sign in with Apple, Google, or Email (or play with an anonymous guest identifier), we collect only the email address (including Apple Hide My Email relay addresses), your chosen in-game cultivator nickname, and your account identifier needed to sync your game saves and progression across devices. We never collect real legal names, precise location, contacts, photos, microphone, or camera data.</p>
+
+    <h2>2. Public Leaderboards</h2>
+    <p>If you submit scores to global or friends leaderboards, your chosen in-game cultivator nickname, hero selection, and leaderboard scores are visible to other players by design.</p>
+
+    <h2>3. Purchase Verification, Diagnostics &amp; Minimal Gameplay Telemetry</h2>
+    <p>If optional Season Pass purchases are enabled in future updates, verified entitlement records are stored in our cloud <code>entitlements</code> table to support Restore Purchases. We upload crash-adjacent session log tails only if a prior session exited unexpectedly, and record minimal gameplay funnel events (such as tutorial completion, stage milestones, and retention days) in <code>client_events</code> strictly to improve stability and game balance. Spiritbound Journey contains <strong>no third-party advertising SDKs</strong> and performs <strong>no cross-app tracking</strong>.</p>
+
+    <h2>4. Sub-processor &amp; Data Security</h2>
+    <p>We use <strong>Supabase</strong> as our cloud database and authentication sub-processor. All network communication is encrypted in transit using HTTPS/TLS.</p>
+
+    <h2>5. Account Deletion &amp; Data Removal</h2>
+    <p>You may permanently delete your account and associated cloud data at any time directly inside the app via <strong>Settings &rarr; Delete Account</strong>. Confirming deletion permanently removes your authentication account (<code>auth.users</code>) and associated cloud rows in <code>player_saves</code>, <code>leaderboards</code>, and <code>entitlements</code>, and cleans or de-identifies associated <code>client_events</code> records, then resets your local save.</p>
+
+    <h2>6. Contact Us</h2>
+    <p>If you have any privacy questions or data requests, please contact us at <a href="mailto:jiacongxu@gmail.com">jiacongxu@gmail.com</a>.</p>
+  </div>
+
+  <div class="card" lang="zh-Hans">
+    <h1>《灵界之契：修仙卡牌》隐私保护指引</h1>
+    <p class="meta">生效日期：2026年12月11日 &middot; 开发者：Jiacong Xu</p>
+    <p><strong>《灵界之契：修仙卡牌》（Spiritbound Journey）</strong>尊重并保护您的隐私。</p>
+    <h2>1. 账户标识与云端存档</h2>
+    <p>您无需注册即可直接以游客身份畅玩。当您选择使用 Apple、Google 或邮箱登录时，我们仅收集必要的邮箱（含 Apple 隐藏邮件地址中继）、您自选的游戏内道号昵称及账户标识，用于跨设备同步游戏存档与进度。本游戏绝不收集真实姓名、地理位置、通讯录、相册、相机或麦克风信息。</p>
+    <h2>2. 公开天梯排行榜</h2>
+    <p>排行榜中展示的玩家游戏内道号昵称与战绩分数按功能设计对其他玩家公开可见。</p>
+    <h2>3. 购买核验、崩溃诊断与精简玩法遥测</h2>
+    <p>若您购买了可选的赛季通行证，我们会在云端 <code>entitlements</code> 表中记录经核验的权益凭证以支持恢复购买；我们仅在上一次会话异常退出时上传崩溃相关日志尾部记录，并通过精简玩法漏斗事件记录至 <code>client_events</code> 表，严格用于修复稳定性问题与平衡性调优。本游戏不含任何广告 SDK 或跨应用追踪。</p>
+    <h2>4. 数据处理方与安全保障</h2>
+    <p>本游戏使用 <strong>Supabase</strong> 作为云端数据库与身份认证服务分处理方（Sub-processor），所有网络传输均通过 HTTPS/TLS 加密保护。</p>
+    <h2>5. 账号删除与数据清理</h2>
+    <p>您可以随时在游戏 <strong>【设置 &rarr; 删除账号】</strong> 中永久删除您的账号（<code>auth.users</code>）及相关云端数据（<code>player_saves</code>、<code>leaderboards</code>、<code>entitlements</code>，并清理或去标识化关联的 <code>client_events</code> 记录）。</p>
+    <h2>6. 联系我们</h2>
+    <p>如有任何隐私疑问，请致信 <a href="mailto:jiacongxu@gmail.com">jiacongxu@gmail.com</a>。</p>
+  </div>
+</main>
+</body>
+</html>
